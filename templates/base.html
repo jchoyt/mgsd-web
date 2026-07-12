@@ -15,15 +15,18 @@
         <span class="brand-mark">§</span> notebook
       </a>
 
-      <form class="search" action="{{ url_for('search') }}" method="get">
-        <input type="text" name="q" placeholder="search tiddlers…" value="{{ search_query or '' }}">
-      </form>
+      <nav class="sidebar-tabs" role="tablist">
+        <button type="button" class="sidebar-tab active" data-tab="work">Work</button>
+        <button type="button" class="sidebar-tab" data-tab="review">Review</button>
+        <button type="button" class="sidebar-tab" data-tab="tags">Tags</button>
+      </nav>
 
-      <a class="new-btn" href="{{ url_for('new_tiddler') }}">+ new tiddler</a>
-
-      <div class="gtd-nav">
-        <h3>gtd</h3>
-        <ul>
+      <div class="sidebar-panel active" data-panel="work">
+        <form class="search" action="{{ url_for('search') }}" method="get">
+          <input type="text" name="q" placeholder="search tiddlers…" value="{{ search_query or '' }}">
+        </form>
+        <a class="new-btn" href="{{ url_for('new_tiddler') }}">+ new tiddler</a>
+        <ul class="nav-list">
           <li><a href="{{ url_for('gtd_dashboard') }}">dashboard</a></li>
           <li><a href="{{ url_for('gtd_actions') }}">actions</a></li>
           <li><a href="{{ url_for('gtd_projects') }}">projects</a></li>
@@ -37,9 +40,14 @@
         </div>
       </div>
 
-      <div class="tag-cloud">
-        <h3>tags</h3>
-        <ul>
+      <div class="sidebar-panel" data-panel="review">
+        <ul class="nav-list">
+          <li><a href="#" onclick="return false;">Projects Dashboard</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-panel" data-panel="tags">
+        <ul class="tag-list">
           {% for tag, count in tags.items() %}
           <li>
             <a href="{{ url_for('by_tag', tag=tag) }}" class="{{ 'active' if active_tag == tag else '' }}">

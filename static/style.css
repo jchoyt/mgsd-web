@@ -55,7 +55,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 14px;
 }
 
 .brand {
@@ -95,40 +95,33 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .new-btn:hover { background: rgba(255,255,255,0.1); text-decoration: none; }
 
-.tag-cloud h3 {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: rgba(255,255,255,0.55);
-  margin: 0 0 10px;
+/* ---------- sidebar tabs ---------- */
+
+.sidebar-tabs { display: flex; gap: 2px; border-bottom: 1px solid rgba(255,255,255,0.18); }
+.sidebar-tab {
+  flex: 1; background: none; border: none; cursor: pointer;
+  font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.02em;
+  color: rgba(255,255,255,0.6); padding: 7px 4px;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
 }
-.tag-cloud ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.tag-cloud a {
-  display: flex;
-  justify-content: space-between;
-  color: rgba(255,255,255,0.85);
-  font-size: 13.5px;
-  padding: 5px 6px;
-  border-radius: 3px;
+.sidebar-tab:hover { color: #fff; }
+.sidebar-tab.active { color: #fff; border-bottom-color: #fff; }
+
+.sidebar-panel { display: none; flex-direction: column; gap: 10px; }
+.sidebar-panel.active { display: flex; }
+
+.nav-list, .tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.nav-list a { color: rgba(255,255,255,0.85); font-size: 13.5px; padding: 4px 6px; border-radius: 3px; display: block; }
+.nav-list a:hover { background: rgba(255,255,255,0.12); text-decoration: none; }
+
+.tag-list a {
+  display: flex; justify-content: space-between;
+  color: rgba(255,255,255,0.85); font-size: 13px; padding: 3px 6px; border-radius: 3px;
 }
-.tag-cloud a:hover, .tag-cloud a.active { background: rgba(255,255,255,0.12); text-decoration: none; }
-.tag-cloud .count { color: rgba(255,255,255,0.45); font-family: var(--font-mono); font-size: 11.5px; }
+.tag-list a:hover, .tag-list a.active { background: rgba(255,255,255,0.12); text-decoration: none; }
+.tag-list .count { color: rgba(255,255,255,0.45); font-family: var(--font-mono); font-size: 11.5px; }
 .muted { color: rgba(255,255,255,0.45); font-size: 13px; }
 
-/* ---------- gtd sidebar nav ---------- */
-
-.gtd-nav h3 {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: rgba(255,255,255,0.55);
-  margin: 0 0 10px;
-}
-.gtd-nav ul { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.gtd-nav a { color: rgba(255,255,255,0.85); font-size: 13.5px; padding: 5px 6px; border-radius: 3px; display: block; }
-.gtd-nav a:hover { background: rgba(255,255,255,0.12); text-decoration: none; }
 .quick-create { display: flex; gap: 6px; flex-wrap: wrap; }
 .quick-create a {
   font-family: var(--font-mono); font-size: 11px; color: rgba(255,255,255,0.75);

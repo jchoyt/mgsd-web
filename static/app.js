@@ -180,7 +180,29 @@
     });
   }
 
+  // Sidebar tabs — remember the active tab across full-page navigations.
+  function initSidebarTabs() {
+    var tabs = document.querySelectorAll(".sidebar-tab");
+    if (!tabs.length) return;
+    function activate(name) {
+      document.querySelectorAll(".sidebar-tab").forEach(function (t) {
+        t.classList.toggle("active", t.dataset.tab === name);
+      });
+      document.querySelectorAll(".sidebar-panel").forEach(function (p) {
+        p.classList.toggle("active", p.dataset.panel === name);
+      });
+      try { sessionStorage.setItem("sidebarTab", name); } catch (e) {}
+    }
+    tabs.forEach(function (t) {
+      t.addEventListener("click", function () { activate(t.dataset.tab); });
+    });
+    var saved;
+    try { saved = sessionStorage.getItem("sidebarTab"); } catch (e) {}
+    if (saved) activate(saved);
+  }
+
   document.addEventListener("keydown", onKey);
   bindMain();
   applyContextFilter();
+  initSidebarTabs();
 })();
