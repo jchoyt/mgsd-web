@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Cleanup · Wiki{% endblock %}
+
+{% block content %}
+  <header class="page-header">
+    <h1>Cleanup</h1>
+    <p class="subtle">Actions, Projects, and Ticklers marked done more than {{ days }} days ago</p>
+  </header>
+
+  {% for type_name, items in grouped.items() %}
+  <section class="gtd-panel">
+    <h2>{{ type_name }}s <span class="panel-count">{{ items | length }}</span>
+      <form action="{{ url_for('cleanup_delete', type_name=type_name) }}" method="post" class="panel-delete-form"
+            onsubmit="return confirm('Delete {{ items | length }} old {{ type_name.lower() }}(s)? This cannot be undone.')">
+        <button type="submit" class="panel-delete-btn">delete all</button>
+      </form>
+    </h2>
+    <ul class="gtd-list">
+      {% for t in items %}
+      <li class="gtd-row">
+        <a class="gtd-title" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
+        <span class="tickler-due">done {{ t.completed }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <p class="empty-state">Nothing to clean up yet.</p>
+  {% endfor %}
+{% endblock %}

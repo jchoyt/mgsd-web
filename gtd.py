@@ -17,13 +17,14 @@ Adds GTD (mGSD-style) capability on top of the plain tiddler model:
 This module only knows about storage.Tiddler — no Flask dependency.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 
 import storage
 
 ACTION_STATUSES = ["Next", "Waiting For", "Future", "Done"]
 PROJECT_STATUSES = ["Active", "Someday/Maybe", "Complete"]
+DONE_STATUSES = {"Done", "Complete"}
 
 REPEAT_INTERVALS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Yearly"]
 
@@ -62,20 +63,35 @@ def project_status(t: storage.Tiddler) -> str | None:
     return next((s for s in PROJECT_STATUSES if s in t.tags), None)
 
 
-def cycle_status(t: storage.Tiddler) -> list[str] | None:
-    """Returns the new tag list with the status advanced one step, or
-    None if this tiddler isn't an Action or Project."""
+def set_status(t: storage.Tiddler, new_status: str) -> list[str] | None:
+    """Directly set an Action's or Project's status tag, rather than
+    cycling through the sequence. Returns the new tag list, or None if
+    `t` isn't an Action/Project or `new_status` isn't valid for it."""
     if is_action(t):
-        cycle, current = ACTION_STATUSES, action_status(t)
+        cycle = ACTION_STATUSES
     elif is_project(t):
-        cycle, current = PROJECT_STATUSES, project_status(t)
+        cycle = PROJECT_STATUSES
     else:
         return None
 
-    idx = cycle.index(current) if current in cycle else -1
-    new_status = cycle[(idx + 1) % len(cycle)]
+    if new_status not in cycle:
+        return None
+
     kept = [tag for tag in t.tags if tag not in cycle]
     return kept + [new_status]
+
+
+def completed_date(prev_tags: list[str], new_tags: list[str], prev_completed: str) -> str:
+    """The `completed` date to persist for a save: stamps today when a
+    Done/Complete tag is newly applied, clears it if removed, otherwise
+    keeps the existing date unchanged."""
+    was_done = bool(DONE_STATUSES & set(prev_tags))
+    is_done = bool(DONE_STATUSES & set(new_tags))
+    if is_done and not was_done:
+        return date.today().isoformat()
+    if not is_done:
+        return ""
+    return prev_completed
 
 
 # --- context / project grouping -----------------------------------------
@@ -94,6 +110,17 @@ def context_of(t: storage.Tiddler, known_contexts: set[str]) -> str:
 
 def project_of(t: storage.Tiddler, known_projects: set[str]) -> str:
     return next((tag for tag in t.tags if tag in known_projects), "No project")
+
+
+def context_tags(t: storage.Tiddler, known_contexts: set[str]) -> list[str]:
+    """All of t's tags that are registered context names (usually one, but
+    nothing stops tagging an action with more than one)."""
+    return [tag for tag in t.tags if tag in known_contexts]
+
+
+def project_tags(t: storage.Tiddler, known_projects: set[str]) -> list[str]:
+    """All of t's tags that are registered project names."""
+    return [tag for tag in t.tags if tag in known_projects]
 
 
 # --- tickler scheduling ---------------------------------------------------
@@ -159,3 +186,36 @@ def ticklers_upcoming() -> list[storage.Tiddler]:
     items = [t for t in storage.list_tiddlers() if is_tickler(t) and "Done" not in t.tags]
     upcoming = [t for t in items if t.due and not is_overdue(t)]
     return sorted(upcoming, key=lambda t: t.due)
+
+
+# --- cleanup -------------------------------------------------------------
+
+def old_completed(days: int = 30) -> list[storage.Tiddler]:
+    """Actions, Projects, and Ticklers marked Done/Complete more than
+    `days` ago."""
+    cutoff = date.today() - timedelta(days=days)
+    items = []
+    for t in storage.list_tiddlers():
+        if not t.completed or not (DONE_STATUSES & set(t.tags)):
+            continue
+        if not (is_action(t) or is_project(t) or is_tickler(t)):
+            continue
+        try:
+            completed_on = date.fromisoformat(t.completed)
+        except ValueError:
+            continue
+        if completed_on <= cutoff:
+            items.append(t)
+    return sorted(items, key=lambda t: t.completed)
+
+
+def group_old_completed(items: list[storage.Tiddler]) -> dict[str, list[storage.Tiddler]]:
+    groups: dict[str, list[storage.Tiddler]] = {"Action": [], "Project": [], "Tickler": []}
+    for t in items:
+        if is_action(t):
+            groups["Action"].append(t)
+        elif is_project(t):
+            groups["Project"].append(t)
+        elif is_tickler(t):
+            groups["Tickler"].append(t)
+    return {name: group for name, group in groups.items() if group}

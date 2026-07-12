@@ -1,12 +1,27 @@
-{% macro action_row(t) %}
-{% set status = gtd.action_status(t) or 'none' %}
+{% macro action_row(t, known_projects, known_contexts, hide_project=False, hide_context=False) %}
+{% set status = gtd.action_status(t) %}
+{% set proj_tags = gtd.project_tags(t, known_projects) %}
+{% set ctx_tags = gtd.context_tags(t, known_contexts) %}
+{% set exclude = ['Action', 'Next', 'Waiting For', 'Future', 'Done'] + proj_tags + ctx_tags %}
+{% set other_tags = t.tags | reject('in', exclude) | list %}
 <li class="gtd-row">
-  <form action="{{ url_for('gtd_cycle', slug=t.slug) }}" method="post" class="status-form">
-    <button type="submit" class="status-pill status-{{ status | lower | replace(' ', '-') }}" title="click to advance status">{{ status }}</button>
+  <form action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post" class="status-form done-form">
+    <input type="hidden" name="status" value="{{ 'Next' if status == 'Done' else 'Done' }}">
+    <label class="done-checkbox" title="{{ 'Mark not done' if status == 'Done' else 'Mark complete' }}">
+      <input type="checkbox" onchange="this.form.submit()" {{ 'checked' if status == 'Done' }}>
+    </label>
   </form>
-  <a class="gtd-title" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
+  <span class="status-switch">
+    {% for code, letter, cls in [('Next', 'n', 'btn-next'), ('Waiting For', 'w', 'btn-waiting'), ('Future', 'f', 'btn-future')] %}
+    <form action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post" class="status-form">
+      <input type="hidden" name="status" value="{{ code }}">
+      <button type="submit" class="status-btn {{ cls }}{{ ' active' if status == code }}" title="Mark {{ code }}">{{ letter }}</button>
+    </form>
+    {% endfor %}
+  </span>
+  <a class="gtd-title{{ ' is-done' if status == 'Done' }}" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}{% if not hide_project and proj_tags %} <span class="row-indicator" title="{{ proj_tags | join('\n') }}">[P]</span>{% endif %}{% if not hide_context and ctx_tags %} <span class="row-indicator" title="{{ ctx_tags | join('\n') }}">[C]</span>{% endif %}</a>
   <span class="gtd-row-tags">
-    {% for tag in t.tags if tag not in ['Action', 'Next', 'Waiting For', 'Future', 'Done'] %}
+    {% for tag in other_tags %}
     <a class="tag" href="{{ url_for('by_tag', tag=tag) }}">{{ tag }}</a>
     {% endfor %}
   </span>
@@ -14,12 +29,23 @@
 {% endmacro %}
 
 {% macro project_row(t) %}
-{% set status = gtd.project_status(t) or 'none' %}
+{% set status = gtd.project_status(t) %}
 <li class="gtd-row">
-  <form action="{{ url_for('gtd_cycle', slug=t.slug) }}" method="post" class="status-form">
-    <button type="submit" class="status-pill status-{{ status | lower | replace('/', '-') | replace(' ', '-') }}" title="click to advance status">{{ status }}</button>
+  <form action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post" class="status-form done-form">
+    <input type="hidden" name="status" value="{{ 'Active' if status == 'Complete' else 'Complete' }}">
+    <label class="done-checkbox" title="{{ 'Mark not complete' if status == 'Complete' else 'Mark complete' }}">
+      <input type="checkbox" onchange="this.form.submit()" {{ 'checked' if status == 'Complete' }}>
+    </label>
   </form>
-  <a class="gtd-title" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
+  <span class="status-switch">
+    {% for code, letter, cls in [('Active', 'A', 'btn-active'), ('Someday/Maybe', 'S', 'btn-someday')] %}
+    <form action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post" class="status-form">
+      <input type="hidden" name="status" value="{{ code }}">
+      <button type="submit" class="status-btn {{ cls }}{{ ' active' if status == code }}" title="Mark {{ code }}">{{ letter }}</button>
+    </form>
+    {% endfor %}
+  </span>
+  <a class="gtd-title{{ ' is-done' if status == 'Complete' }}" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
   <span class="gtd-row-tags">
     {% for tag in t.tags if tag not in ['Project', 'Active', 'Someday/Maybe', 'Complete'] %}
     <a class="tag" href="{{ url_for('by_tag', tag=tag) }}">{{ tag }}</a>

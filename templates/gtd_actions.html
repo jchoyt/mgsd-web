@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% import "_gtd_macros.html" as gm %}
+{% set known_projects = gtd.project_names() %}
+{% set known_contexts = gtd.context_names() %}
 {% block title %}{{ status }} Actions · Wiki{% endblock %}
 
 {% block content %}
@@ -17,7 +19,7 @@
   <section class="gtd-panel">
     <h2>{{ context }} <span class="panel-count">{{ items | length }}</span></h2>
     <ul class="gtd-list">
-      {% for t in items %}{{ gm.action_row(t) }}{% endfor %}
+      {% for t in items %}{{ gm.action_row(t, known_projects, known_contexts, hide_context=True) }}{% endfor %}
     </ul>
   </section>
   {% else %}

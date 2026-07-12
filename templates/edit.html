@@ -9,8 +9,22 @@
            value="{{ t.title if t else '' }}" required autofocus>
 
     <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
-           value="{{ t.tags | join(', ') if t else (prefill_tags or '') }}">
+           value="{{ prefill_tags or '' }}">
 
+    {% if is_action or is_tickler %}
+    <div class="gtd-fields">
+      <label>project
+        <select name="project">
+          <option value="">— none —</option>
+          {% for proj in known_projects %}
+          <option value="{{ proj }}" {{ 'selected' if proj == selected_project }}>{{ proj }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    {% endif %}
+
+    {% if is_tickler %}
     <div class="gtd-fields">
       <label>due <input type="date" name="due" value="{{ t.due if t else '' }}"></label>
       <label>repeat
@@ -21,8 +35,19 @@
           {% endfor %}
         </select>
       </label>
-      <span class="gtd-fields-hint">only used for Ticklers</span>
     </div>
+    {% endif %}
+
+    {% if is_action %}
+    <div class="gtd-fields">
+      <span class="gtd-fields-label">contexts</span>
+      {% for ctx in known_contexts %}
+      <label><input type="checkbox" name="context" value="{{ ctx }}" {{ 'checked' if ctx in checked_contexts }}> {{ ctx }}</label>
+      {% else %}
+      <span class="gtd-fields-hint">no contexts yet — tag a tiddler "Context" to create one</span>
+      {% endfor %}
+    </div>
+    {% endif %}
 
     <textarea class="body-input" name="body" rows="20"
               placeholder="Write in markdown. Use [[Wikilinks]] to connect tiddlers, and &lt;&lt;macros&gt;&gt; for dynamic content.">{{ t.body if t else '' }}</textarea>

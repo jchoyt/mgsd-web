@@ -38,6 +38,7 @@ class Tiddler:
     modified: str = ""
     due: str = ""      # ISO date, only meaningful for tiddlers tagged "Tickler"
     repeat: str = ""   # Once/Daily/Weekly/Fortnightly/Monthly/Yearly
+    completed: str = ""  # ISO date the item was marked Done/Complete
 
 
 def slugify(title: str) -> str:
@@ -66,6 +67,7 @@ def _parse(raw: str, slug: str) -> Tiddler:
         modified=str(meta.get("modified", "")),
         due=str(meta.get("due", "") or ""),
         repeat=str(meta.get("repeat", "") or ""),
+        completed=str(meta.get("completed", "") or ""),
     )
 
 
@@ -80,6 +82,8 @@ def _serialize(t: Tiddler) -> str:
         meta["due"] = t.due
     if t.repeat:
         meta["repeat"] = t.repeat
+    if t.completed:
+        meta["completed"] = t.completed
     front = yaml.safe_dump(meta, sort_keys=False).strip()
     return f"---\n{front}\n---\n{t.body.strip()}\n"
 
@@ -108,6 +112,7 @@ def save_tiddler(
     slug: str | None = None,
     due: str = "",
     repeat: str = "",
+    completed: str = "",
 ) -> Tiddler:
     """Create a new tiddler, or update an existing one if slug is given."""
     now = datetime.now().isoformat(timespec="seconds")
@@ -121,7 +126,7 @@ def save_tiddler(
 
     t = Tiddler(
         slug=slug, title=title, body=body, tags=tags,
-        created=created, modified=now, due=due, repeat=repeat,
+        created=created, modified=now, due=due, repeat=repeat, completed=completed,
     )
     _path(slug).write_text(_serialize(t), encoding="utf-8")
     return t
