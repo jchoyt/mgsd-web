@@ -445,6 +445,40 @@
             "completed": "",
             "parent": "",
             "depends_on": ""
+        },
+        {
+            "slug": "create-color-pallets",
+            "title": "Create color pallets",
+            "body": "blue, dark gray, orange, purple\r\ncreate a \"settings\" link at the bottom of the sidebar with the pallet choice as the only current setting. ",
+            "tags": [
+                "Action",
+                "Next",
+                "UI changes for Claud to make"
+            ],
+            "created": "2026-07-12T14:43:15",
+            "modified": "2026-07-12T14:44:58",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "group-tags-by-type",
+            "title": "Group tags by type",
+            "body": "Projects, status, gtd tiddler type, context, ",
+            "tags": [
+                "Action",
+                "Next",
+                "UI changes for Claud to make"
+            ],
+            "created": "2026-07-12T14:44:20",
+            "modified": "2026-07-12T14:44:40",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
         }
     ]
 }
