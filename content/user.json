@@ -1,0 +1,449 @@
+{
+    "schema": 1,
+    "username": "user",
+    "config": {},
+    "tiddlers": [
+        {
+            "slug": "apply-changes-as-they-are-clicked-instead-of-using-a-save-button",
+            "title": "Apply changes as they are clicked, instead of using a save button",
+            "body": "",
+            "tags": [
+                "Action",
+                "Nasty changes for Claud to make",
+                "Next"
+            ],
+            "created": "2026-07-12T08:59:24",
+            "modified": "2026-07-12T09:46:30",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": "Make it behave like a real tiddlywiki"
+        },
+        {
+            "slug": "are-you-done",
+            "title": "Are you done?",
+            "body": "",
+            "tags": [
+                "Action",
+                "Call",
+                "Errand",
+                "Reorganize the garage and build floor-to-ceiling shelving",
+                "Done"
+            ],
+            "created": "2026-07-11T22:43:00",
+            "modified": "2026-07-12T09:46:36",
+            "due": "",
+            "repeat": "",
+            "completed": "2026-07-12",
+            "parent": "",
+            "depends_on": "Buy paint and brushes"
+        },
+        {
+            "slug": "buy-paint-and-brushes",
+            "title": "Buy paint and brushes",
+            "body": "See [[Paint the fence]].",
+            "tags": [
+                "Action",
+                "Paint the fence",
+                "Next",
+                "Call",
+                "Errand"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-11T22:52:44",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "buy-shelving-brackets-and-screws-from-the-hardware-store",
+            "title": "Buy shelving brackets and screws from the hardware store",
+            "body": "See [[Reorganize the garage and build floor-to-ceiling shelving]].",
+            "tags": [
+                "Action",
+                "Reorganize the garage and build floor-to-ceiling shelving",
+                "Next",
+                "Home"
+            ],
+            "created": "2026-07-11T22:26:53",
+            "modified": "2026-07-11T22:51:51",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "call-dad-about-the-ladder",
+            "title": "Call Dad about the ladder",
+            "body": "See [[Paint the fence]].",
+            "tags": [
+                "Action",
+                "Paint the fence",
+                "Call",
+                "Next"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-12T09:46:32",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "call",
+            "title": "Call",
+            "body": "",
+            "tags": [
+                "Context"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-12T01:15:49",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "change-data-storage-to-be-one-file",
+            "title": "Change data storage to be one file",
+            "body": "",
+            "tags": [
+                "Action",
+                "Nasty changes for Claud to make",
+                "Next"
+            ],
+            "created": "2026-07-12T08:57:30",
+            "modified": "2026-07-12T09:46:29",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "errand",
+            "title": "Errand",
+            "body": "",
+            "tags": [
+                "Context"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-12T01:15:49",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "for-depends-on-drop-down-only-show-actions-from-the-current-project",
+            "title": "For \"depends on\" drop down, only show actions from the current project",
+            "body": "",
+            "tags": [
+                "Action",
+                "Next",
+                "UI changes for Claud to make"
+            ],
+            "created": "2026-07-12T08:58:50",
+            "modified": "2026-07-12T08:58:50",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "get-quote-from-contractor-for-garage-shelving-installation",
+            "title": "Get quote from contractor for garage shelving installation",
+            "body": "See [[Reorganize the garage and build floor-to-ceiling shelving]].",
+            "tags": [
+                "Action",
+                "Waiting For",
+                "Reorganize the garage and build floor-to-ceiling shelving"
+            ],
+            "created": "2026-07-11T22:26:53",
+            "modified": "2026-07-11T22:26:53",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "home",
+            "title": "Home",
+            "body": "",
+            "tags": [
+                "Context"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-12T01:15:49",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "make-it-behave-like-a-real-tiddlywiki",
+            "title": "Make it behave like a real tiddlywiki",
+            "body": "",
+            "tags": [
+                "Action",
+                "Nasty changes for Claud to make",
+                "Future"
+            ],
+            "created": "2026-07-12T08:58:11",
+            "modified": "2026-07-12T08:58:11",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": "Change data storage to be one file"
+        },
+        {
+            "slug": "nasty-changes-for-claud-to-make",
+            "title": "Nasty changes for Claud to make",
+            "body": "Set of next three changes I'll need",
+            "tags": [
+                "Project",
+                "Active"
+            ],
+            "created": "2026-07-12T08:56:37",
+            "modified": "2026-07-12T08:56:37",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "only-update-when-i-click-save",
+            "title": "Only update when I click save",
+            "body": "",
+            "tags": [
+                "Action",
+                "Next",
+                "Urgent",
+                "Nasty changes for Claud to make"
+            ],
+            "created": "2026-07-12T09:05:49",
+            "modified": "2026-07-12T09:06:29",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "paint-the-fence",
+            "title": "Paint the fence",
+            "body": "Front yard fence, before it rains again.",
+            "tags": [
+                "Project",
+                "Active"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-11T22:09:55",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "plan-the-neighborhood-block-party",
+            "title": "Plan the neighborhood block party",
+            "body": "Get the whole block together before summer ends.",
+            "tags": [
+                "Project",
+                "Active"
+            ],
+            "created": "2026-07-11T22:26:53",
+            "modified": "2026-07-11T22:26:53",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "project-ideas",
+            "title": "Project Ideas",
+            "body": "- Build a wiki that replaces TiddlyWiki\n- Automate the boring parts of tax season\n- Learn to bind a book by hand\n\nSee also [[Welcome]].",
+            "tags": [
+                "project"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-12T01:15:49",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "renew-passport",
+            "title": "Renew passport",
+            "body": "Expires next year.",
+            "tags": [
+                "Tickler",
+                "Done"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-11T21:41:08",
+            "due": "2026-08-11",
+            "repeat": "Once",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "reorganize-the-garage-and-build-floor-to-ceiling-shelving",
+            "title": "Reorganize the garage and build floor-to-ceiling shelving",
+            "body": "Long-overdue garage overhaul.",
+            "tags": [
+                "Project",
+                "Active"
+            ],
+            "created": "2026-07-11T22:26:53",
+            "modified": "2026-07-11T22:42:24",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "research-garage-flooring-options",
+            "title": "Research garage flooring options",
+            "body": "See [[Reorganize the garage and build floor-to-ceiling shelving]].",
+            "tags": [
+                "Action",
+                "Reorganize the garage and build floor-to-ceiling shelving",
+                "Next"
+            ],
+            "created": "2026-07-11T22:26:53",
+            "modified": "2026-07-12T09:46:34",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "reserve-the-community-center-for-the-block-party",
+            "title": "Reserve the community center for the block party",
+            "body": "See [[Plan the neighborhood block party]].",
+            "tags": [
+                "Action",
+                "Plan the neighborhood block party",
+                "Next"
+            ],
+            "created": "2026-07-11T22:26:53",
+            "modified": "2026-07-11T23:09:39",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "this-is-a-second-next-action",
+            "title": "This is a second next action",
+            "body": "",
+            "tags": [
+                "Action",
+                "Waiting For"
+            ],
+            "created": "2026-07-11T22:14:37",
+            "modified": "2026-07-11T22:15:54",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "this-is-a-tiddler",
+            "title": "This is a tiddler",
+            "body": "",
+            "tags": [],
+            "created": "2026-07-11T22:14:55",
+            "modified": "2026-07-11T22:14:55",
+            "due": "2026-07-12",
+            "repeat": "Fortnightly",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "ui-changes-for-claud-to-make",
+            "title": "UI changes for Claud to make",
+            "body": "",
+            "tags": [
+                "Project",
+                "Active"
+            ],
+            "created": "2026-07-12T08:58:21",
+            "modified": "2026-07-12T08:58:21",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "urgent",
+            "title": "Urgent",
+            "body": "",
+            "tags": [
+                "Context"
+            ],
+            "created": "2026-07-12T09:06:05",
+            "modified": "2026-07-12T09:06:05",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "water-the-plants",
+            "title": "Water the plants",
+            "body": "",
+            "tags": [
+                "Tickler",
+                "Plan the neighborhood block party"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-11T22:55:38",
+            "due": "2026-09-12",
+            "repeat": "Weekly",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        },
+        {
+            "slug": "welcome",
+            "title": "Welcome",
+            "body": "This is your notebook. It's just markdown files on disk — open `content/tiddlers/` in any editor if you ever want to work outside the browser.\n\nLink to another tiddler with [[Project Ideas]], or use a label: [[my ideas list|Project Ideas]].\n\nDynamic content comes from macros:\n\n<<list tag:\"project\">>\n\nToday is <<today>>.",
+            "tags": [
+                "meta"
+            ],
+            "created": "2026-07-12T01:15:49",
+            "modified": "2026-07-12T01:15:49",
+            "due": "",
+            "repeat": "",
+            "completed": "",
+            "parent": "",
+            "depends_on": ""
+        }
+    ]
+}

@@ -1,55 +1,47 @@
 """
 storage.py
 
-Flat-file tiddler storage. Each tiddler is a single markdown file with a
-YAML frontmatter block, living under content/tiddlers/<slug>.md:
+Per-user document storage. All of a user's content — every tiddler plus a
+`config` section reserved for later — lives in one JSON document keyed by
+username:
 
-    ---
-    title: My Note
-    tags: [project, idea]
-    created: 2026-07-11T10:00:00
-    modified: 2026-07-11T10:00:00
-    ---
-    Body text here, with [[Wikilinks]] and <<macros>>.
+    content/<username>.json
 
-This module has no Flask/web dependency on purpose — it's plain Python so
-it can be reused, tested, or swapped for a different frontend later.
+    {
+      "schema": 1,
+      "username": "user",
+      "config": {},
+      "tiddlers": [ {"slug": ..., "title": ..., "body": ..., ...}, ... ]
+    }
+
+Persistence is split into two layers so the storage medium can change without
+touching anything above this module:
+
+  - the *document backend* (_load_doc / _save_doc) is the only code that knows
+    the document lives in a JSON file. Swapping it for a document store later
+    (Mongo/Dynamo/Firestore, keyed by username) is the whole migration.
+  - everything else operates on the in-memory document dict.
+
+Writes are serialized with a lock and written atomically (temp file + rename),
+since one file now holds everything a user owns. No Flask/web dependency here.
 """
 
 import re
-import yaml
+import json
+import threading
 import contextvars
 from datetime import datetime
 from pathlib import Path
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, asdict
 
-TIDDLER_DIR = Path(__file__).parent / "content" / "tiddlers"
-TIDDLER_DIR.mkdir(parents=True, exist_ok=True)
+DATA_DIR = Path(__file__).parent / "content"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?\n)---\s*\n(.*)$", re.DOTALL)
+# Single user for now; multi-user will select this per request instead.
+DEFAULT_USER = "user"
+SCHEMA_VERSION = 1
 
-# Optional per-request cache. A single page render calls list_tiddlers() many
-# times (tag cloud + several GTD queries), each re-reading every file. When a
-# caller opens a cache (see app.py's request hooks) those reads collapse to one;
-# any write invalidates it. Implemented with contextvars so storage stays free
-# of any web-framework dependency and so concurrent requests don't share state.
-_cache: contextvars.ContextVar = contextvars.ContextVar("tiddler_cache", default=None)
-
-
-def open_cache() -> None:
-    """Begin caching list_tiddlers() for the current context (e.g. one request)."""
-    _cache.set({})
-
-
-def close_cache() -> None:
-    """Stop caching and drop anything held."""
-    _cache.set(None)
-
-
-def _invalidate_cache() -> None:
-    box = _cache.get()
-    if box is not None:
-        box.clear()
+_write_lock = threading.Lock()
 
 
 @dataclass
@@ -72,75 +64,96 @@ def slugify(title: str) -> str:
     return slug or "untitled"
 
 
-def _path(slug: str) -> Path:
-    return TIDDLER_DIR / f"{slug}.md"
-
-
-def _parse(raw: str, slug: str) -> Tiddler:
-    match = FRONTMATTER_RE.match(raw)
-    if not match:
-        # No frontmatter found — treat the whole file as body, title from slug.
-        return Tiddler(slug=slug, title=slug, body=raw.strip())
-
-    meta_raw, body = match.groups()
-    meta = yaml.safe_load(meta_raw) or {}
+def _tiddler_from_dict(d: dict) -> Tiddler:
     return Tiddler(
-        slug=slug,
-        title=meta.get("title", slug),
-        body=body.strip(),
-        tags=meta.get("tags", []) or [],
-        created=str(meta.get("created", "")),
-        modified=str(meta.get("modified", "")),
-        due=str(meta.get("due", "") or ""),
-        repeat=str(meta.get("repeat", "") or ""),
-        completed=str(meta.get("completed", "") or ""),
-        parent=str(meta.get("parent", "") or ""),
-        depends_on=str(meta.get("depends_on", "") or ""),
+        slug=str(d.get("slug", "")),
+        title=str(d.get("title", d.get("slug", ""))),
+        body=str(d.get("body", "")),
+        tags=list(d.get("tags") or []),
+        created=str(d.get("created", "")),
+        modified=str(d.get("modified", "")),
+        due=str(d.get("due", "") or ""),
+        repeat=str(d.get("repeat", "") or ""),
+        completed=str(d.get("completed", "") or ""),
+        parent=str(d.get("parent", "") or ""),
+        depends_on=str(d.get("depends_on", "") or ""),
     )
 
 
-def _serialize(t: Tiddler) -> str:
-    meta = {
-        "title": t.title,
-        "tags": t.tags,
-        "created": t.created,
-        "modified": t.modified,
-    }
-    if t.due:
-        meta["due"] = t.due
-    if t.repeat:
-        meta["repeat"] = t.repeat
-    if t.completed:
-        meta["completed"] = t.completed
-    if t.parent:
-        meta["parent"] = t.parent
-    if t.depends_on:
-        meta["depends_on"] = t.depends_on
-    front = yaml.safe_dump(meta, sort_keys=False).strip()
-    return f"---\n{front}\n---\n{t.body.strip()}\n"
+# --- document backend: the only code that knows where the doc lives ---------
 
+def _doc_path(username: str) -> Path:
+    return DATA_DIR / f"{username}.json"
+
+
+def _empty_doc(username: str) -> dict:
+    return {"schema": SCHEMA_VERSION, "username": username, "config": {}, "tiddlers": []}
+
+
+def _load_doc(username: str = DEFAULT_USER) -> dict:
+    path = _doc_path(username)
+    if not path.exists():
+        return _empty_doc(username)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    # Be forgiving about a hand-edited or older-shaped document.
+    doc.setdefault("schema", SCHEMA_VERSION)
+    doc.setdefault("username", username)
+    doc.setdefault("config", {})
+    doc.setdefault("tiddlers", [])
+    return doc
+
+
+def _save_doc(username: str, doc: dict) -> None:
+    path = _doc_path(username)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)  # atomic rename: a crash mid-write can't corrupt the live file
+
+
+# --- per-request cache ------------------------------------------------------
+# A single render reads the whole doc many times (tag cloud + GTD queries); an
+# open cache loads it once. Writes always re-read from the backend under the
+# lock, so a stale cache can never cause a lost write. contextvars keeps
+# concurrent requests isolated with no web-framework dependency.
+
+_cache: contextvars.ContextVar = contextvars.ContextVar("user_doc_cache", default=None)
+
+
+def open_cache() -> None:
+    _cache.set({})
+
+
+def close_cache() -> None:
+    _cache.set(None)
+
+
+def _get_doc(username: str = DEFAULT_USER) -> dict:
+    box = _cache.get()
+    if box is not None and username in box:
+        return box[username]
+    doc = _load_doc(username)
+    if box is not None:
+        box[username] = doc
+    return doc
+
+
+def _cache_put(doc: dict) -> None:
+    box = _cache.get()
+    if box is not None:
+        box[doc["username"]] = doc
+
+
+# --- tiddler API (unchanged surface for gtd.py / app.py / wikitext.py) -------
 
 def list_tiddlers() -> list[Tiddler]:
-    """Load every tiddler from disk, or from the per-request cache if one is
-    open. Fine for a personal wiki's scale; swap for a persistent index first
-    if this ever becomes a bottleneck."""
-    box = _cache.get()
-    if box is not None and "all" in box:
-        return box["all"]
-    tiddlers = []
-    for path in sorted(TIDDLER_DIR.glob("*.md")):
-        raw = path.read_text(encoding="utf-8")
-        tiddlers.append(_parse(raw, path.stem))
-    if box is not None:
-        box["all"] = tiddlers
-    return tiddlers
+    doc = _get_doc()
+    return sorted((_tiddler_from_dict(td) for td in doc["tiddlers"]), key=lambda t: t.slug)
 
 
 def load_tiddler(slug: str) -> Tiddler | None:
-    path = _path(slug)
-    if not path.exists():
-        return None
-    return _parse(path.read_text(encoding="utf-8"), slug)
+    doc = _get_doc()
+    td = next((td for td in doc["tiddlers"] if td.get("slug") == slug), None)
+    return _tiddler_from_dict(td) if td else None
 
 
 def save_tiddler(
@@ -156,29 +169,36 @@ def save_tiddler(
 ) -> Tiddler:
     """Create a new tiddler, or update an existing one if slug is given."""
     now = datetime.now().isoformat(timespec="seconds")
-
-    if slug:
-        existing = load_tiddler(slug)
-        created = existing.created if existing else now
-    else:
-        slug = slugify(title)
-        created = now
-
-    t = Tiddler(
-        slug=slug, title=title, body=body, tags=tags,
-        created=created, modified=now, due=due, repeat=repeat, completed=completed,
-        parent=parent, depends_on=depends_on,
-    )
-    _path(slug).write_text(_serialize(t), encoding="utf-8")
-    _invalidate_cache()
+    with _write_lock:
+        doc = _load_doc()  # authoritative read, bypassing any request cache
+        tiddlers = doc["tiddlers"]
+        if slug:
+            pos = next((i for i, td in enumerate(tiddlers) if td.get("slug") == slug), None)
+            created = tiddlers[pos].get("created", now) if pos is not None else now
+        else:
+            slug = slugify(title)
+            pos = next((i for i, td in enumerate(tiddlers) if td.get("slug") == slug), None)
+            created = now
+        t = Tiddler(
+            slug=slug, title=title, body=body, tags=list(tags),
+            created=created, modified=now, due=due, repeat=repeat,
+            completed=completed, parent=parent, depends_on=depends_on,
+        )
+        record = asdict(t)
+        if pos is not None:
+            tiddlers[pos] = record
+        else:
+            tiddlers.append(record)
+        _save_doc(doc["username"], doc)
+        _cache_put(doc)
     return t
 
 
 def update_tiddler(t: Tiddler, **changes) -> Tiddler:
     """Re-save an existing tiddler with only the named fields changed, keeping
     every other field as-is. Accepts any of: title, body, tags, due, repeat,
-    completed. Prefer this over calling save_tiddler with every field re-passed,
-    so a status/date tweak can't accidentally drop an untouched field."""
+    completed, parent, depends_on. Prefer this over calling save_tiddler with
+    every field re-passed, so a status/date tweak can't drop an untouched one."""
     return save_tiddler(
         title=changes.get("title", t.title),
         body=changes.get("body", t.body),
@@ -193,10 +213,13 @@ def update_tiddler(t: Tiddler, **changes) -> Tiddler:
 
 
 def delete_tiddler(slug: str) -> None:
-    path = _path(slug)
-    if path.exists():
-        path.unlink()
-    _invalidate_cache()
+    with _write_lock:
+        doc = _load_doc()
+        kept = [td for td in doc["tiddlers"] if td.get("slug") != slug]
+        if len(kept) != len(doc["tiddlers"]):
+            doc["tiddlers"] = kept
+            _save_doc(doc["username"], doc)
+        _cache_put(doc)
 
 
 def all_tags() -> dict[str, int]:
@@ -206,3 +229,17 @@ def all_tags() -> dict[str, int]:
         for tag in t.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return counts
+
+
+# --- config (reserved for later; the slot exists in every document today) ---
+
+def load_config() -> dict:
+    return dict(_get_doc().get("config", {}))
+
+
+def save_config(config: dict) -> None:
+    with _write_lock:
+        doc = _load_doc()
+        doc["config"] = dict(config)
+        _save_doc(doc["username"], doc)
+        _cache_put(doc)
