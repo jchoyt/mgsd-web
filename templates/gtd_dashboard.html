@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "_gtd_macros.html" as gm %}
+{% block title %}GTD Dashboard · Wiki{% endblock %}
+
+{% block content %}
+  <header class="page-header">
+    <h1>GTD dashboard</h1>
+    <p class="subtle">click a status pill to advance it</p>
+  </header>
+
+  {% if ticklers_due %}
+  <section class="gtd-panel gtd-panel-alert">
+    <h2>due now <span class="panel-count">{{ ticklers_due | length }}</span></h2>
+    <ul class="gtd-list">
+      {% for t in ticklers_due %}{{ gm.tickler_row(t) }}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <div class="gtd-columns">
+    <section class="gtd-panel">
+      <h2>next actions <span class="panel-count">{{ next_actions | length }}</span>
+        <a class="panel-link" href="{{ url_for('gtd_actions', status='Next') }}">view all</a>
+      </h2>
+      <ul class="gtd-list">
+        {% for t in next_actions[:8] %}{{ gm.action_row(t) }}{% else %}<p class="muted-inline">nothing next</p>{% endfor %}
+      </ul>
+    </section>
+
+    <section class="gtd-panel">
+      <h2>waiting for <span class="panel-count">{{ waiting_actions | length }}</span>
+        <a class="panel-link" href="{{ url_for('gtd_actions', status='Waiting For') }}">view all</a>
+      </h2>
+      <ul class="gtd-list">
+        {% for t in waiting_actions[:8] %}{{ gm.action_row(t) }}{% else %}<p class="muted-inline">not waiting on anything</p>{% endfor %}
+      </ul>
+    </section>
+
+    <section class="gtd-panel">
+      <h2>active projects <span class="panel-count">{{ active_projects | length }}</span>
+        <a class="panel-link" href="{{ url_for('gtd_projects', status='Active') }}">view all</a>
+      </h2>
+      <ul class="gtd-list">
+        {% for t in active_projects[:8] %}{{ gm.project_row(t) }}{% else %}<p class="muted-inline">no active projects</p>{% endfor %}
+      </ul>
+    </section>
+  </div>
+{% endblock %}

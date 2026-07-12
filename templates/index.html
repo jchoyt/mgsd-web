@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}
+  {% if active_tag %}#{{ active_tag }} · Wiki
+  {% elif search_query %}"{{ search_query }}" · Wiki
+  {% else %}Wiki{% endif %}
+{% endblock %}
+
+{% block content %}
+  <header class="page-header">
+    {% if active_tag %}
+      <h1>#{{ active_tag }}</h1>
+      <p class="subtle">{{ tiddlers|length }} tiddler{{ 's' if tiddlers|length != 1 }}</p>
+    {% elif search_query %}
+      <h1>Results for &ldquo;{{ search_query }}&rdquo;</h1>
+      <p class="subtle">{{ tiddlers|length }} match{{ 'es' if tiddlers|length != 1 }}</p>
+    {% else %}
+      <h1>All tiddlers</h1>
+      <p class="subtle">{{ tiddlers|length }} total</p>
+    {% endif %}
+  </header>
+
+  <div class="card-grid">
+    {% for t in tiddlers %}
+    <a class="tiddler-card" href="{{ url_for('view_tiddler', slug=t.slug) }}">
+      <h2>{{ t.title }}</h2>
+      <p class="excerpt">{{ t.body[:140] }}{% if t.body|length > 140 %}…{% endif %}</p>
+      {% if t.tags %}
+      <div class="card-tags">
+        {% for tag in t.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+      </div>
+      {% endif %}
+      <time>{{ t.modified[:10] }}</time>
+    </a>
+    {% else %}
+    <p class="empty-state">Nothing here yet. <a href="{{ url_for('new_tiddler') }}">Create your first tiddler.</a></p>
+    {% endfor %}
+  </div>
+{% endblock %}

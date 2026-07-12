@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Wiki{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark">§</span> notebook
+      </a>
+
+      <form class="search" action="{{ url_for('search') }}" method="get">
+        <input type="text" name="q" placeholder="search tiddlers…" value="{{ search_query or '' }}">
+      </form>
+
+      <a class="new-btn" href="{{ url_for('new_tiddler') }}">+ new tiddler</a>
+
+      <div class="gtd-nav">
+        <h3>gtd</h3>
+        <ul>
+          <li><a href="{{ url_for('gtd_dashboard') }}">dashboard</a></li>
+          <li><a href="{{ url_for('gtd_actions') }}">actions</a></li>
+          <li><a href="{{ url_for('gtd_projects') }}">projects</a></li>
+          <li><a href="{{ url_for('gtd_ticklers') }}">ticklers</a></li>
+        </ul>
+        <div class="quick-create">
+          <a href="{{ url_for('new_tiddler', type='Action') }}">+ action</a>
+          <a href="{{ url_for('new_tiddler', type='Project') }}">+ project</a>
+          <a href="{{ url_for('new_tiddler', type='Tickler') }}">+ tickler</a>
+        </div>
+      </div>
+
+      <div class="tag-cloud">
+        <h3>tags</h3>
+        <ul>
+          {% for tag, count in tags.items() %}
+          <li>
+            <a href="{{ url_for('by_tag', tag=tag) }}" class="{{ 'active' if active_tag == tag else '' }}">
+              {{ tag }} <span class="count">{{ count }}</span>
+            </a>
+          </li>
+          {% else %}
+          <li class="muted">no tags yet</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ t.title }} · Wiki{% endblock %}
+
+{% block content %}
+  <article class="tiddler">
+    <header class="tiddler-header">
+      <h1>{{ t.title }}</h1>
+      <div class="tiddler-actions">
+        <a href="{{ url_for('edit_tiddler', slug=t.slug) }}">edit</a>
+        <form action="{{ url_for('delete', slug=t.slug) }}" method="post" onsubmit="return confirm('Delete this tiddler?');">
+          <button type="submit">delete</button>
+        </form>
+      </div>
+    </header>
+
+    {% if t.tags %}
+    <div class="card-tags">
+      {% for tag in t.tags %}<a class="tag" href="{{ url_for('by_tag', tag=tag) }}">{{ tag }}</a>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="tiddler-body">
+      {{ html | safe }}
+    </div>
+
+    <footer class="tiddler-meta">
+      <span>created {{ t.created[:10] }}</span>
+      <span>modified {{ t.modified[:10] }}</span>
+    </footer>
+  </article>
+
+  <aside class="backlinks">
+    <h3>linked from</h3>
+    {% if backlinks %}
+    <ul>
+      {% for title, slug in backlinks %}
+      <li><a href="{{ url_for('view_tiddler', slug=slug) }}">{{ title }}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">nothing links here yet</p>
+    {% endif %}
+  </aside>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit ' + t.title if t else 'New tiddler' }} · Wiki{% endblock %}
+
+{% block content %}
+  <form class="editor" action="{{ url_for('save') }}" method="post">
+    {% if t %}<input type="hidden" name="slug" value="{{ t.slug }}">{% endif %}
+
+    <input class="title-input" type="text" name="title" placeholder="Tiddler title"
+           value="{{ t.title if t else '' }}" required autofocus>
+
+    <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
+           value="{{ t.tags | join(', ') if t else (prefill_tags or '') }}">
+
+    <div class="gtd-fields">
+      <label>due <input type="date" name="due" value="{{ t.due if t else '' }}"></label>
+      <label>repeat
+        <select name="repeat">
+          <option value="">—</option>
+          {% for interval in ['Once', 'Daily', 'Weekly', 'Fortnightly', 'Monthly', 'Yearly'] %}
+          <option value="{{ interval }}" {{ 'selected' if (t.repeat if t else '') == interval }}>{{ interval }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <span class="gtd-fields-hint">only used for Ticklers</span>
+    </div>
+
+    <textarea class="body-input" name="body" rows="20"
+              placeholder="Write in markdown. Use [[Wikilinks]] to connect tiddlers, and &lt;&lt;macros&gt;&gt; for dynamic content.">{{ t.body if t else '' }}</textarea>
+
+    <div class="editor-help">
+      <strong>syntax:</strong>
+      <code>[[Title]]</code> link ·
+      <code>[[Label|Title]]</code> labeled link ·
+      <code>&lt;&lt;list tag:"x"&gt;&gt;</code> ·
+      <code>&lt;&lt;count tag:"x"&gt;&gt;</code> ·
+      <code>&lt;&lt;today&gt;&gt;</code>
+      <br>
+      <strong>gtd tags:</strong> Action / Project / Context / Tickler as type ·
+      status cycles via the dashboard's one-click control, or set it directly here
+      (Next, Waiting For, Future, Done / Active, Someday/Maybe, Complete)
+    </div>
+
+    <div class="editor-actions">
+      <button type="submit" class="primary">save</button>
+      {% if t %}<a href="{{ url_for('view_tiddler', slug=t.slug) }}" class="cancel">cancel</a>
+      {% else %}<a href="{{ url_for('index') }}" class="cancel">cancel</a>{% endif %}
+    </div>
+  </form>
+{% endblock %}
