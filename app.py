@@ -8,11 +8,45 @@ app = Flask(__name__)
 app.jinja_env.globals["gtd"] = gtd  # lets templates call gtd.action_status(t) etc. directly
 
 
+@app.before_request
+def _open_tiddler_cache():
+    # A single render calls list_tiddlers() many times; cache it for the
+    # duration of the request so the directory is read once, not repeatedly.
+    storage.open_cache()
+
+
+@app.teardown_request
+def _close_tiddler_cache(exc=None):
+    storage.close_cache()
+
+
 @app.context_processor
 def inject_sidebar_tags():
     # The sidebar's tag cloud appears on every page, so make it globally
     # available to templates instead of passing it from each route.
     return {"tags": storage.all_tags()}
+
+
+def _edit_form_context(tag_list, t=None):
+    """Shared render context for the new/edit tiddler form. Splits a tag list
+    into the pieces the form owns separately: context checkboxes, the project
+    dropdown's selection, and the freeform tags box (everything else). Any
+    project tags beyond the one the dropdown selects stay in the freeform box
+    so multi-project items round-trip instead of silently losing tags."""
+    known_contexts = sorted(gtd.context_names())
+    known_projects = sorted(gtd.project_names())
+    selected_project = next((tag for tag in tag_list if tag in known_projects), "")
+    other_tags = [tag for tag in tag_list if tag not in known_contexts and tag != selected_project]
+    return {
+        "t": t,
+        "prefill_tags": ", ".join(other_tags),
+        "checked_contexts": [tag for tag in tag_list if tag in known_contexts],
+        "known_contexts": known_contexts,
+        "known_projects": known_projects,
+        "selected_project": selected_project,
+        "is_tickler": "Tickler" in tag_list,
+        "is_action": "Action" in tag_list,
+    }
 
 
 @app.route("/")
@@ -38,16 +72,7 @@ def edit_tiddler(slug):
     t = storage.load_tiddler(slug)
     if not t:
         abort(404)
-    known_contexts = sorted(gtd.context_names())
-    known_projects = sorted(gtd.project_names())
-    other_tags = [tag for tag in t.tags if tag not in known_contexts and tag not in known_projects]
-    selected_project = next((tag for tag in t.tags if tag in known_projects), "")
-    return render_template(
-        "edit.html", t=t, prefill_tags=", ".join(other_tags),
-        checked_contexts=gtd.context_tags(t, set(known_contexts)),
-        known_contexts=known_contexts, known_projects=known_projects, selected_project=selected_project,
-        is_tickler=gtd.is_tickler(t), is_action=gtd.is_action(t),
-    )
+    return render_template("edit.html", **_edit_form_context(t.tags, t=t))
 
 
 @app.route("/new")
@@ -65,18 +90,7 @@ def new_tiddler():
             "Project": ["Project", "Active"],
             "Tickler": ["Tickler"],
         }.get(prefill_type, [])
-
-    known_contexts = sorted(gtd.context_names())
-    known_projects = sorted(gtd.project_names())
-    other_tags = [tag for tag in tag_list if tag not in known_contexts and tag not in known_projects]
-    checked_contexts = [tag for tag in tag_list if tag in known_contexts]
-    selected_project = next((tag for tag in tag_list if tag in known_projects), "")
-    return render_template(
-        "edit.html", t=None, prefill_tags=", ".join(other_tags), prefill_type=prefill_type,
-        checked_contexts=checked_contexts, known_contexts=known_contexts,
-        known_projects=known_projects, selected_project=selected_project,
-        is_tickler="Tickler" in tag_list, is_action="Action" in tag_list,
-    )
+    return render_template("edit.html", **_edit_form_context(tag_list, t=None))
 
 
 @app.route("/save", methods=["POST"])
@@ -178,10 +192,7 @@ def gtd_set_status(slug):
     new_tags = gtd.set_status(t, new_status)
     if new_tags is not None:
         completed = gtd.completed_date(t.tags, new_tags, t.completed)
-        storage.save_tiddler(
-            title=t.title, body=t.body, tags=new_tags, slug=t.slug,
-            due=t.due, repeat=t.repeat, completed=completed,
-        )
+        storage.update_tiddler(t, tags=new_tags, completed=completed)
     return redirect(request.referrer or url_for("gtd_dashboard"))
 
 
@@ -195,36 +206,37 @@ def gtd_tickler_complete(slug):
 
     next_due = gtd.advance_due_date(t.due, t.repeat)
     if next_due:
-        storage.save_tiddler(
-            title=t.title, body=t.body, tags=t.tags, slug=t.slug,
-            due=next_due, repeat=t.repeat, completed=t.completed,
-        )
+        storage.update_tiddler(t, due=next_due)
     else:
         new_tags = t.tags if "Done" in t.tags else t.tags + ["Done"]
         completed = gtd.completed_date(t.tags, new_tags, t.completed)
-        storage.save_tiddler(
-            title=t.title, body=t.body, tags=new_tags, slug=t.slug,
-            due=t.due, repeat=t.repeat, completed=completed,
-        )
+        storage.update_tiddler(t, tags=new_tags, completed=completed)
 
+    return redirect(request.referrer or url_for("gtd_dashboard"))
+
+
+@app.route("/gtd/quickadd", methods=["POST"])
+def gtd_quickadd():
+    """Create an item from just a title plus a fixed set of tags (the panel's
+    status), for the inline capture box at the top of each dashboard list."""
+    title = request.form.get("title", "").strip()
+    tags_raw = request.form.get("tags", "")
+    tags = [tag.strip() for tag in tags_raw.split(",") if tag.strip()]
+    if title:
+        storage.save_tiddler(title=title, body="", tags=tags)
     return redirect(request.referrer or url_for("gtd_dashboard"))
 
 
 @app.route("/cleanup")
 def cleanup():
-    days = 30
-    grouped = gtd.group_old_completed(gtd.old_completed(days))
-    return render_template("cleanup.html", grouped=grouped, days=days)
+    grouped = gtd.group_old_completed(gtd.old_completed())
+    return render_template("cleanup.html", grouped=grouped, days=gtd.CLEANUP_DAYS)
 
 
 @app.route("/cleanup/delete/<type_name>", methods=["POST"])
 def cleanup_delete(type_name):
-    matcher = {"Action": gtd.is_action, "Project": gtd.is_project, "Tickler": gtd.is_tickler}.get(type_name)
-    if not matcher:
+    if gtd.delete_old_completed(type_name) < 0:
         abort(404)
-    for t in gtd.old_completed(30):
-        if matcher(t):
-            storage.delete_tiddler(t.slug)
     return redirect(url_for("cleanup"))
 
 

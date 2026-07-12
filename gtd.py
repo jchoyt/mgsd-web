@@ -26,6 +26,9 @@ ACTION_STATUSES = ["Next", "Waiting For", "Future", "Done"]
 PROJECT_STATUSES = ["Active", "Someday/Maybe", "Complete"]
 DONE_STATUSES = {"Done", "Complete"}
 
+# How old (in days since completion) an item must be to show up on the Cleanup page.
+CLEANUP_DAYS = 30
+
 REPEAT_INTERVALS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Yearly"]
 
 _REPEAT_DELTAS = {
@@ -108,10 +111,6 @@ def context_of(t: storage.Tiddler, known_contexts: set[str]) -> str:
     return next((tag for tag in t.tags if tag in known_contexts), "No context")
 
 
-def project_of(t: storage.Tiddler, known_projects: set[str]) -> str:
-    return next((tag for tag in t.tags if tag in known_projects), "No project")
-
-
 def context_tags(t: storage.Tiddler, known_contexts: set[str]) -> list[str]:
     """All of t's tags that are registered context names (usually one, but
     nothing stops tagging an action with more than one)."""
@@ -190,7 +189,17 @@ def ticklers_upcoming() -> list[storage.Tiddler]:
 
 # --- cleanup -------------------------------------------------------------
 
-def old_completed(days: int = 30) -> list[storage.Tiddler]:
+# Item types that can be "completed" and cleaned up, in display order, each
+# paired with the predicate that recognizes it. Single source of truth for the
+# Cleanup page's grouping and its per-type delete action.
+TYPE_MATCHERS = {
+    "Action": is_action,
+    "Project": is_project,
+    "Tickler": is_tickler,
+}
+
+
+def old_completed(days: int = CLEANUP_DAYS) -> list[storage.Tiddler]:
     """Actions, Projects, and Ticklers marked Done/Complete more than
     `days` ago."""
     cutoff = date.today() - timedelta(days=days)
@@ -198,7 +207,7 @@ def old_completed(days: int = 30) -> list[storage.Tiddler]:
     for t in storage.list_tiddlers():
         if not t.completed or not (DONE_STATUSES & set(t.tags)):
             continue
-        if not (is_action(t) or is_project(t) or is_tickler(t)):
+        if not any(matches(t) for matches in TYPE_MATCHERS.values()):
             continue
         try:
             completed_on = date.fromisoformat(t.completed)
@@ -210,12 +219,24 @@ def old_completed(days: int = 30) -> list[storage.Tiddler]:
 
 
 def group_old_completed(items: list[storage.Tiddler]) -> dict[str, list[storage.Tiddler]]:
-    groups: dict[str, list[storage.Tiddler]] = {"Action": [], "Project": [], "Tickler": []}
+    groups: dict[str, list[storage.Tiddler]] = {name: [] for name in TYPE_MATCHERS}
     for t in items:
-        if is_action(t):
-            groups["Action"].append(t)
-        elif is_project(t):
-            groups["Project"].append(t)
-        elif is_tickler(t):
-            groups["Tickler"].append(t)
+        for name, matches in TYPE_MATCHERS.items():
+            if matches(t):
+                groups[name].append(t)
+                break
     return {name: group for name, group in groups.items() if group}
+
+
+def delete_old_completed(type_name: str, days: int = CLEANUP_DAYS) -> int:
+    """Delete every old-completed item of the given type. Returns the count
+    deleted, or -1 if `type_name` isn't a recognized item type."""
+    matches = TYPE_MATCHERS.get(type_name)
+    if not matches:
+        return -1
+    deleted = 0
+    for t in old_completed(days):
+        if matches(t):
+            storage.delete_tiddler(t.slug)
+            deleted += 1
+    return deleted

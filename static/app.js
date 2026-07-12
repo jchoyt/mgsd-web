@@ -1,0 +1,171 @@
+/*
+ * Progressive-enhancement layer for the GTD pages. Everything here is optional:
+ * with JS disabled, the same forms submit normally and every link works. With
+ * JS on, status changes and quick-adds happen in place (no full-page reload,
+ * scroll position kept), contexts filter client-side, and the keyboard drives
+ * the whole list. Nothing here is required for correctness — it's all speed.
+ */
+(function () {
+  "use strict";
+
+  var activeContext = "";   // current context filter ("" = show all), kept across refreshes
+  var cursorIndex = -1;     // keyboard row cursor into the visible rows
+
+  function main() { return document.querySelector("main.content"); }
+
+  // --- in-place submit + refresh ---------------------------------------
+
+  async function ajaxSubmit(form) {
+    var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
+    try {
+      await fetch(form.action, { method: "POST", body: new FormData(form) });
+    } catch (err) {
+      form.submit();  // network hiccup: fall back to a normal submit
+      return;
+    }
+    await refreshMain(refocusPanel);
+  }
+
+  // Re-fetch the current page and swap in its <main>, so the DOM reflects the
+  // change without a navigation (window scroll position is preserved).
+  async function refreshMain(refocusPanel) {
+    var res = await fetch(window.location.href, { headers: { "X-Requested-With": "fetch" } });
+    var doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    var fresh = doc.querySelector("main.content");
+    if (!fresh) { window.location.reload(); return; }
+    main().replaceWith(fresh);
+    bindMain();
+    applyContextFilter();
+    if (refocusPanel) {
+      var input = main().querySelector('.quick-add-form[data-panel="' + refocusPanel + '"] .quick-add-input');
+      if (input) input.focus();
+    }
+    var rows = visibleRows();
+    if (cursorIndex >= 0 && rows.length) {
+      cursorIndex = Math.min(cursorIndex, rows.length - 1);
+      highlightCursor(rows);
+    }
+  }
+
+  // --- context filter (client-side) ------------------------------------
+
+  function setContext(ctx) {
+    activeContext = ctx;
+    applyContextFilter();
+  }
+
+  function applyContextFilter() {
+    var m = main();
+    if (!m) return;
+    m.querySelectorAll(".ctx-chip").forEach(function (chip) {
+      chip.classList.toggle("active", chip.dataset.context === activeContext);
+    });
+    m.querySelectorAll(".gtd-row[data-contexts]").forEach(function (row) {
+      var ctxs = (row.dataset.contexts || "").split("|").filter(Boolean);
+      var show = !activeContext || ctxs.indexOf(activeContext) !== -1;
+      row.classList.toggle("filtered-out", !show);
+    });
+  }
+
+  // --- keyboard ---------------------------------------------------------
+
+  function visibleRows() {
+    var m = main();
+    if (!m) return [];
+    return Array.prototype.filter.call(m.querySelectorAll(".gtd-row"), function (r) {
+      return !r.classList.contains("filtered-out") && r.offsetParent !== null;
+    });
+  }
+
+  function highlightCursor(rows) {
+    document.querySelectorAll(".gtd-row.row-cursor").forEach(function (r) {
+      r.classList.remove("row-cursor");
+    });
+    var row = rows[cursorIndex];
+    if (row) { row.classList.add("row-cursor"); row.scrollIntoView({ block: "nearest" }); }
+  }
+
+  function moveCursor(delta, rows) {
+    if (!rows.length) return;
+    cursorIndex = Math.max(0, Math.min(rows.length - 1, (cursorIndex < 0 ? 0 : cursorIndex + delta)));
+    highlightCursor(rows);
+  }
+
+  function cursorRow(rows) {
+    if (!rows.length) return null;
+    if (cursorIndex < 0) { cursorIndex = 0; highlightCursor(rows); }
+    return rows[cursorIndex];
+  }
+
+  function clickIn(rows, selector) {
+    var row = cursorRow(rows);
+    if (!row) return;
+    var el = row.querySelector(selector);
+    if (el) el.click();
+  }
+
+  function toggleDone(rows) {
+    var row = cursorRow(rows);
+    if (!row) return;
+    var cb = row.querySelector(".done-checkbox input");
+    if (cb) { cb.checked = !cb.checked; cb.form.requestSubmit(); }
+  }
+
+  function openCursor(rows, mode) {
+    var row = cursorRow(rows);
+    if (!row) return;
+    var a = row.querySelector("a.gtd-title");
+    if (!a) return;
+    window.location.href = a.getAttribute("href") + (mode === "edit" ? "/edit" : "");
+  }
+
+  function focusCapture() {
+    var input = main() && main().querySelector(".quick-add-input");
+    if (input) { input.focus(); input.scrollIntoView({ block: "nearest" }); }
+  }
+
+  function onKey(e) {
+    var t = e.target;
+    var typing = /^(input|textarea|select)$/i.test(t.tagName) || t.isContentEditable;
+
+    if (e.key === "Escape" && typing) { t.blur(); return; }
+    if (e.key === "/" && !typing) {
+      var s = document.querySelector(".search input");
+      if (s) { e.preventDefault(); s.focus(); }
+      return;
+    }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+
+    var rows = visibleRows();
+    switch (e.key) {
+      case "j": case "ArrowDown": e.preventDefault(); moveCursor(1, rows); break;
+      case "k": case "ArrowUp": e.preventDefault(); moveCursor(-1, rows); break;
+      case "n": clickIn(rows, ".btn-next"); break;
+      case "w": clickIn(rows, ".btn-waiting"); break;
+      case "f": clickIn(rows, ".btn-future"); break;
+      case "a": clickIn(rows, ".btn-active"); break;
+      case "s": clickIn(rows, ".btn-someday"); break;
+      case "d": case "x": toggleDone(rows); break;
+      case "e": openCursor(rows, "edit"); break;
+      case "o": case "Enter": openCursor(rows, "view"); break;
+      case "c": e.preventDefault(); focusCapture(); break;
+    }
+  }
+
+  // --- wiring -----------------------------------------------------------
+
+  function bindMain() {
+    var m = main();
+    if (!m) return;
+    m.querySelectorAll("form.ajax-form").forEach(function (f) {
+      f.addEventListener("submit", function (e) { e.preventDefault(); ajaxSubmit(f); });
+    });
+    m.querySelectorAll(".ctx-chip").forEach(function (chip) {
+      chip.addEventListener("click", function () { setContext(chip.dataset.context); });
+    });
+  }
+
+  document.addEventListener("keydown", onKey);
+  bindMain();
+  applyContextFilter();
+})();

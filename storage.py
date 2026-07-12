@@ -18,6 +18,7 @@ it can be reused, tested, or swapped for a different frontend later.
 
 import re
 import yaml
+import contextvars
 from datetime import datetime
 from pathlib import Path
 from dataclasses import dataclass, field
@@ -26,6 +27,29 @@ TIDDLER_DIR = Path(__file__).parent / "content" / "tiddlers"
 TIDDLER_DIR.mkdir(parents=True, exist_ok=True)
 
 FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?\n)---\s*\n(.*)$", re.DOTALL)
+
+# Optional per-request cache. A single page render calls list_tiddlers() many
+# times (tag cloud + several GTD queries), each re-reading every file. When a
+# caller opens a cache (see app.py's request hooks) those reads collapse to one;
+# any write invalidates it. Implemented with contextvars so storage stays free
+# of any web-framework dependency and so concurrent requests don't share state.
+_cache: contextvars.ContextVar = contextvars.ContextVar("tiddler_cache", default=None)
+
+
+def open_cache() -> None:
+    """Begin caching list_tiddlers() for the current context (e.g. one request)."""
+    _cache.set({})
+
+
+def close_cache() -> None:
+    """Stop caching and drop anything held."""
+    _cache.set(None)
+
+
+def _invalidate_cache() -> None:
+    box = _cache.get()
+    if box is not None:
+        box.clear()
 
 
 @dataclass
@@ -89,12 +113,18 @@ def _serialize(t: Tiddler) -> str:
 
 
 def list_tiddlers() -> list[Tiddler]:
-    """Load every tiddler from disk. Fine for a personal wiki's scale;
-    swap for a cached index first if this ever becomes a bottleneck."""
+    """Load every tiddler from disk, or from the per-request cache if one is
+    open. Fine for a personal wiki's scale; swap for a persistent index first
+    if this ever becomes a bottleneck."""
+    box = _cache.get()
+    if box is not None and "all" in box:
+        return box["all"]
     tiddlers = []
     for path in sorted(TIDDLER_DIR.glob("*.md")):
         raw = path.read_text(encoding="utf-8")
         tiddlers.append(_parse(raw, path.stem))
+    if box is not None:
+        box["all"] = tiddlers
     return tiddlers
 
 
@@ -129,13 +159,31 @@ def save_tiddler(
         created=created, modified=now, due=due, repeat=repeat, completed=completed,
     )
     _path(slug).write_text(_serialize(t), encoding="utf-8")
+    _invalidate_cache()
     return t
+
+
+def update_tiddler(t: Tiddler, **changes) -> Tiddler:
+    """Re-save an existing tiddler with only the named fields changed, keeping
+    every other field as-is. Accepts any of: title, body, tags, due, repeat,
+    completed. Prefer this over calling save_tiddler with every field re-passed,
+    so a status/date tweak can't accidentally drop an untouched field."""
+    return save_tiddler(
+        title=changes.get("title", t.title),
+        body=changes.get("body", t.body),
+        tags=changes.get("tags", t.tags),
+        slug=t.slug,
+        due=changes.get("due", t.due),
+        repeat=changes.get("repeat", t.repeat),
+        completed=changes.get("completed", t.completed),
+    )
 
 
 def delete_tiddler(slug: str) -> None:
     path = _path(slug)
     if path.exists():
         path.unlink()
+    _invalidate_cache()
 
 
 def all_tags() -> dict[str, int]:
