@@ -1,59 +1,75 @@
-# notebook — a TiddlyWiki-style wiki in Flask
+# notebook — a TiddlyWiki-style GTD tool in Flask
+
+A personal task manager modeled on a TiddlyWiki + MonkeyGTD (mGSD) workflow,
+reimplemented as a small Flask app. Everything is a "tiddler"; the GTD system is
+layered on top using tags.
 
 ## Run it
 
 ```
-pip install -r requirements.txt
-python app.py
+python -m venv venv
+venv/bin/pip install -r requirements.txt
+venv/bin/python app.py
 ```
 
-Then open http://localhost:5000. Two sample tiddlers are included.
+Then open http://localhost:5000.
 
 ## How it's organized
 
-- `storage.py` — reads/writes tiddlers as markdown files with YAML frontmatter
-  under `content/tiddlers/`. No Flask dependency; plain Python.
-- `wikitext.py` — the rendering pipeline: expands `<<macros>>`, resolves
-  `[[wikilinks]]`, converts markdown to HTML, and builds the backlink index.
-- `app.py` — Flask routes (list, view, edit, save, delete, tag filter, search).
-- `templates/`, `static/style.css` — the UI.
+Each layer is plain Python with no dependency on the layer above it:
 
-## GTD (mGSD-style)
+- `storage.py` — persistence. All of a user's content lives in **one JSON
+  document**, `content/<username>.json` (currently `user.json`), holding every
+  tiddler plus a reserved `config` section. Reads/writes go through a small
+  document backend, so the file can later be swapped for a document store to
+  support multiple users. Writes are atomic and lock-serialized.
+- `gtd.py` — the GTD logic (types, statuses, contexts, projects, ticklers,
+  dependencies, cleanup). No Flask dependency.
+- `wikitext.py` — renders a tiddler's body: `<<macros>>`, `[[wikilinks]]`,
+  markdown → HTML, and the backlink index.
+- `app.py` — Flask routes.
+- `templates/`, `static/style.css`, `static/app.js` — the UI. `app.js` is
+  progressive enhancement (autosave, in-place updates, keyboard control); the app
+  works without JavaScript too.
 
-Modeled on MonkeyGTD's tag-based typing: an item's type and status are just
-tags, so nothing new was added to storage beyond an optional `due` date and
-`repeat` interval (only meaningful on Ticklers).
+## Using it
 
-- **Actions** — tag `Action` + a status tag: `Next`, `Waiting For`, `Future`, `Done`
-- **Projects** — tag `Project` + a status tag: `Active`, `Someday/Maybe`, `Complete`
-- **Contexts** — tag `Context` on a tiddler registers it as a context name (e.g. `Home`, `Call`, `Errand`); tag an Action with that same name to file it under that context
-- **Ticklers** — tag `Tickler`, set a due date, and optionally a repeat
-  interval; completing a repeating tickler rolls its due date forward
-  instead of finishing it
+- **Clicking a tiddler opens its view** — the body is rendered, and its GTD fields
+  (contexts, project, dependency, dates…) are editable widgets that **save the
+  moment you change them**.
+- **"edit"** opens a plain editor (title, tags, body) for raw content and
+  `[[wikilinks]]`.
+- **Dashboards are how you review**: `/gtd` (dashboard), and per-type action /
+  project / tickler views, plus `/cleanup` for old completed items.
+- The sidebar is tabbed (**Work / Review / Tags**). On lists, the keyboard drives
+  everything (`j`/`k` to move, `n`/`w`/`f`/`a`/`s` to set status, `d` to complete,
+  `c` to capture, `/` to search).
 
-Visit `/gtd` for the dashboard, or use the sidebar's GTD nav / quick-create
-links. Status pills on each row are one-click — clicking cycles to the next
-status. `gtd.py` holds all of this logic and has no Flask dependency, same
-as `storage.py` and `wikitext.py`.
+## GTD model (mGSD-style)
 
-Not built yet: the Quick Add free-text parser (paste `Project|Area` /
-`.subtask|Context` lines to bulk-create items) and dedicated Area pages —
-say the word if you want either next.
+An item's **type and status are tags**, so no schema is needed beyond a few
+optional fields.
 
-## What's here vs. what's next
+- **Actions** — `Action` + a status: `Next` / `Waiting For` / `Future` / `Done`.
+- **Projects** — `Project` + `Active` / `Someday/Maybe` / `Complete`. A project can
+  have a **parent project** (sub-projects show as `Parent::Child`).
+- **Contexts** — tag a tiddler `Context` to register a context name (e.g. `Home`,
+  `Call`); tag an Action with that name to file it there.
+- **Ticklers** — `Tickler` + a due date and optional repeat; completing a repeating
+  tickler rolls its due date forward.
+- **Dependencies** — an action can depend on another; setting that moves it to
+  Future (a one-time nudge, not enforced).
+- Completing an item stamps a date; the **Cleanup** page bulk-deletes items done
+  more than 30 days ago.
 
-Included: tags, non-linear `[[wikilinks]]` with backlinks, a small macro
-system (`<<list tag:"x">>`, `<<count tag:"x">>`, `<<today>>`), search,
-tag browsing, and the GTD system above.
+## Included / not yet built
 
-Not yet built: transclusion and a plugin system. If you want either later,
-the natural extension points are:
-- **Transclusion**: add a `{{Title}}` syntax to `wikitext.py` that recursively
-  renders and embeds another tiddler's body — watch for infinite loops
-  (A transcludes B transcludes A).
-- **Auth / hosting**: nothing is wired up yet since this runs locally so far.
-  `Flask-Login` with a single hardcoded user is the natural next step before
-  you put this on the open internet.
-- **Performance at scale**: `storage.list_tiddlers()` re-reads every file on
-  every request. Fine for hundreds of tiddlers; if it ever gets slow, add a
-  cached index (e.g. SQLite) that's invalidated on save.
+Included: tags and `[[wikilinks]]` with backlinks, a small macro system
+(`<<list tag:"x">>`, `<<count tag:"x">>`, `<<today>>`), search, tag browsing, the
+full GTD system above, and single-file JSON storage.
+
+Not yet built: a real **Projects Dashboard** (currently a placeholder in the Review
+tab), multi-user + auth/hosting (the storage layer is structured for it), and
+transclusion (`{{Title}}`).
+
+See `CLAUDE.md` for deeper architecture and conventions.
