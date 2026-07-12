@@ -188,6 +188,22 @@ def group_actions_by_context(items: list[storage.Tiddler]) -> dict[str, list[sto
     return dict(sorted(groups.items()))
 
 
+def actions_for_project(project_title: str) -> list[storage.Tiddler]:
+    """Every action tagged with this project's title (how actions link to a project)."""
+    return [t for t in storage.list_tiddlers() if is_action(t) and project_title in t.tags]
+
+
+def group_actions_by_status(items: list[storage.Tiddler]) -> dict[str, list[storage.Tiddler]]:
+    """Bucket actions into the fixed status order (Next, Waiting For, Future,
+    Done); actions with no recognized status are dropped."""
+    groups: dict[str, list[storage.Tiddler]] = {s: [] for s in ACTION_STATUSES}
+    for t in items:
+        status = action_status(t)
+        if status in groups:
+            groups[status].append(t)
+    return groups
+
+
 def ticklers_due() -> list[storage.Tiddler]:
     items = [t for t in storage.list_tiddlers() if is_tickler(t) and "Done" not in t.tags]
     due = [t for t in items if is_overdue(t)]

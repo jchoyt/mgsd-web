@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_gtd_macros.html" as gm %}
 {% block title %}{{ t.title }} · Wiki{% endblock %}
 
 {% block content %}
@@ -13,20 +14,76 @@
       </div>
     </header>
 
-    {% if contexts or projects or antecedent %}
-    <div class="gtd-summary">
-      {% if contexts %}
-      <div class="gtd-summary-row">
-        {% for ctx in contexts %}<a class="gtd-chip context-chip" href="{{ url_for('by_tag', tag=ctx) }}">@{{ ctx }}</a>{% endfor %}
+    {% if is_action or is_project or is_tickler %}
+    <form class="gtd-widgets ajax-form" action="{{ url_for('save_gtd_fields', slug=t.slug) }}" method="post">
+      {% if is_project %}
+      <div class="gtd-fields">
+        <label>parent project
+          <select name="parent" onchange="this.form.requestSubmit()">
+            <option value="">— none —</option>
+            {% for proj in known_projects if proj != t.title %}
+            <option value="{{ proj }}" {{ 'selected' if proj == selected_parent }}>{{ proj }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <span class="gtd-fields-hint">makes this a sub-project, shown as “parent::this”</span>
       </div>
       {% endif %}
-      {% if projects or antecedent %}
-      <div class="gtd-summary-row">
-        {% for title, pslug in projects %}<a class="gtd-chip project-chip" href="{{ url_for('view_tiddler', slug=pslug) }}">{{ title }}</a>{% endfor %}
-        {% if antecedent %}<a class="gtd-chip depends-chip" href="{{ url_for('view_tiddler', slug=antecedent.slug) }}" title="this action depends on it">⊘ after: {{ antecedent.title }}</a>{% endif %}
+
+      {% if is_action or is_tickler %}
+      <div class="gtd-fields">
+        <label>project
+          <select name="project" onchange="this.form.requestSubmit()">
+            <option value="">— none —</option>
+            {% for proj in known_projects %}
+            <option value="{{ proj }}" {{ 'selected' if proj == selected_project }}>{{ proj }}</option>
+            {% endfor %}
+          </select>
+        </label>
       </div>
       {% endif %}
-    </div>
+
+      {% if is_action %}
+      <div class="gtd-fields">
+        <label>depends on
+          <select name="depends_on" onchange="this.form.requestSubmit()">
+            <option value="">— nothing —</option>
+            {% for a in known_actions if a != t.title %}
+            <option value="{{ a }}" {{ 'selected' if a == selected_depends }}>{{ a }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <span class="gtd-fields-hint">newly setting this moves the action to Future</span>
+      </div>
+      {% endif %}
+
+      {% if is_tickler %}
+      <div class="gtd-fields">
+        <label>due <input type="date" name="due" value="{{ t.due }}" onchange="this.form.requestSubmit()"></label>
+        <label>repeat
+          <select name="repeat" onchange="this.form.requestSubmit()">
+            <option value="">—</option>
+            {% for interval in ['Once', 'Daily', 'Weekly', 'Fortnightly', 'Monthly', 'Yearly'] %}
+            <option value="{{ interval }}" {{ 'selected' if t.repeat == interval }}>{{ interval }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      {% endif %}
+
+      {% if is_action %}
+      <div class="gtd-fields">
+        <span class="gtd-fields-label">contexts</span>
+        {% for ctx in known_contexts %}
+        <label><input type="checkbox" name="context" value="{{ ctx }}" {{ 'checked' if ctx in checked_contexts }} onchange="this.form.requestSubmit()"> {{ ctx }}</label>
+        {% else %}
+        <span class="gtd-fields-hint">no contexts yet — tag a tiddler "Context" to create one</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <noscript><button type="submit" class="primary">save fields</button></noscript>
+    </form>
     {% endif %}
 
     <div class="tiddler-body">
@@ -41,6 +98,23 @@
     <p class="tiddler-tags-line">Tags: {{ t.tags | join(', ') }}</p>
     {% endif %}
   </article>
+
+  {% if project_actions is not none %}
+  <section class="gtd-panel project-actions">
+    <h2>Actions <span class="panel-count">{{ project_action_total }}</span></h2>
+    {% for status in ['Next', 'Waiting For', 'Future', 'Done'] %}
+    {% if project_actions[status] %}
+    <div class="project-actions-group">
+      <h3>{{ status }} <span class="panel-count">{{ project_actions[status] | length }}</span></h3>
+      <ul class="gtd-list">
+        {% for a in project_actions[status] %}{{ gm.action_row(a, known_projects, known_contexts, hide_project=True) }}{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% if project_action_total == 0 %}<p class="muted-inline">No actions assigned to this project yet.</p>{% endif %}
+  </section>
+  {% endif %}
 
   <aside class="backlinks">
     <h3>linked from</h3>

@@ -3,81 +3,23 @@
 
 {% block content %}
   <form class="editor" action="{{ url_for('save') }}" method="post">
-    {% if t %}<input type="hidden" name="slug" value="{{ t.slug }}">{% endif %}
+    {% if t %}
+    <input type="hidden" name="slug" value="{{ t.slug }}">
+    {# GTD fields this vanilla editor doesn't expose — carried through so a raw
+       content edit can't drop them (they're managed on the tiddler's view). #}
+    <input type="hidden" name="parent" value="{{ t.parent }}">
+    <input type="hidden" name="depends_on" value="{{ t.depends_on }}">
+    <input type="hidden" name="due" value="{{ t.due }}">
+    <input type="hidden" name="repeat" value="{{ t.repeat }}">
+    {% endif %}
 
     <input class="title-input" type="text" name="title" placeholder="Tiddler title"
            value="{{ t.title if t else '' }}" required autofocus>
 
     <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
-           value="{{ prefill_tags or '' }}">
+           value="{{ t.tags | join(', ') if t else (prefill_tags or '') }}">
 
-    {% if is_project %}
-    <div class="gtd-fields">
-      <label>parent project
-        <select name="parent">
-          <option value="">— none —</option>
-          {% for proj in known_projects if not t or proj != t.title %}
-          <option value="{{ proj }}" {{ 'selected' if proj == selected_parent }}>{{ proj }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <span class="gtd-fields-hint">makes this a sub-project, shown as “parent::this”</span>
-    </div>
-    {% endif %}
-
-    {% if is_action or is_tickler %}
-    <div class="gtd-fields">
-      <label>project
-        <select name="project">
-          <option value="">— none —</option>
-          {% for proj in known_projects %}
-          <option value="{{ proj }}" {{ 'selected' if proj == selected_project }}>{{ proj }}</option>
-          {% endfor %}
-        </select>
-      </label>
-    </div>
-    {% endif %}
-
-    {% if is_action %}
-    <div class="gtd-fields">
-      <label>depends on
-        <select name="depends_on">
-          <option value="">— nothing —</option>
-          {% for a in known_actions if not t or a != t.title %}
-          <option value="{{ a }}" {{ 'selected' if a == selected_depends }}>{{ a }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <span class="gtd-fields-hint">newly setting this moves the action to Future</span>
-    </div>
-    {% endif %}
-
-    {% if is_tickler %}
-    <div class="gtd-fields">
-      <label>due <input type="date" name="due" value="{{ t.due if t else '' }}"></label>
-      <label>repeat
-        <select name="repeat">
-          <option value="">—</option>
-          {% for interval in ['Once', 'Daily', 'Weekly', 'Fortnightly', 'Monthly', 'Yearly'] %}
-          <option value="{{ interval }}" {{ 'selected' if (t.repeat if t else '') == interval }}>{{ interval }}</option>
-          {% endfor %}
-        </select>
-      </label>
-    </div>
-    {% endif %}
-
-    {% if is_action %}
-    <div class="gtd-fields">
-      <span class="gtd-fields-label">contexts</span>
-      {% for ctx in known_contexts %}
-      <label><input type="checkbox" name="context" value="{{ ctx }}" {{ 'checked' if ctx in checked_contexts }}> {{ ctx }}</label>
-      {% else %}
-      <span class="gtd-fields-hint">no contexts yet — tag a tiddler "Context" to create one</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-
-    <textarea class="body-input" name="body" rows="20"
+    <textarea class="body-input" name="body" rows="22"
               placeholder="Write in markdown. Use [[Wikilinks]] to connect tiddlers, and &lt;&lt;macros&gt;&gt; for dynamic content.">{{ t.body if t else '' }}</textarea>
 
     <div class="editor-help">
@@ -88,9 +30,8 @@
       <code>&lt;&lt;count tag:"x"&gt;&gt;</code> ·
       <code>&lt;&lt;today&gt;&gt;</code>
       <br>
-      <strong>gtd tags:</strong> Action / Project / Context / Tickler as type ·
-      status cycles via the dashboard's one-click control, or set it directly here
-      (Next, Waiting For, Future, Done / Active, Someday/Maybe, Complete)
+      Action / Project / Context / Tickler type and status live in the tags;
+      contexts, project, dependency and dates are edited on the tiddler itself.
     </div>
 
     <div class="editor-actions">

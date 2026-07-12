@@ -66,20 +66,23 @@ def view_tiddler(slug):
     t = storage.load_tiddler(slug)
     if not t:
         abort(404)
-    html = wikitext.render(t.body)
+    # The view renders the body and hosts the editable GTD field widgets, so it
+    # needs the same widget context the editor used to build.
+    ctx = _edit_form_context(t.tags, t=t)
+    ctx["html"] = wikitext.render(t.body)
     _, backlinks = wikitext.build_link_index()
-    incoming = [(title, storage.slugify(title)) for title in sorted(backlinks.get(t.title, set()))]
+    ctx["backlinks"] = [(title, storage.slugify(title)) for title in sorted(backlinks.get(t.title, set()))]
 
-    # GTD summary shown above the body: contexts as @names, project(s) as links,
-    # and the antecedent action this one depends on (if any), also as a link.
-    contexts = gtd.context_tags(t, gtd.context_names())
-    projects = [(p, storage.slugify(p)) for p in gtd.project_tags(t, gtd.project_names())]
-    antecedent = storage.load_tiddler(storage.slugify(t.depends_on)) if t.depends_on else None
+    # For a project, list its actions broken out by status below the body.
+    if gtd.is_project(t):
+        grouped = gtd.group_actions_by_status(gtd.actions_for_project(t.title))
+        ctx["project_actions"] = grouped
+        ctx["project_action_total"] = sum(len(v) for v in grouped.values())
+    else:
+        ctx["project_actions"] = None
+        ctx["project_action_total"] = 0
 
-    return render_template(
-        "view.html", t=t, html=html, backlinks=incoming,
-        contexts=contexts, projects=projects, antecedent=antecedent,
-    )
+    return render_template("view.html", **ctx)
 
 
 @app.route("/tiddler/<slug>/edit")
@@ -142,6 +145,49 @@ def save():
 
     t = storage.save_tiddler(title=title, body=body, tags=tags, slug=slug, due=due, repeat=repeat,
                              completed=completed, parent=parent, depends_on=depends_on)
+    return redirect(url_for("view_tiddler", slug=t.slug))
+
+
+@app.route("/tiddler/<slug>/fields", methods=["POST"])
+def save_gtd_fields(slug):
+    """Persist the GTD metadata edited on a tiddler's view page (contexts,
+    project, parent, dependency, due/repeat). Uses update_tiddler so title and
+    body are never sent through the form and can't be mangled."""
+    t = storage.load_tiddler(slug)
+    if not t:
+        abort(404)
+    changes = {}
+
+    # Contexts and project are tag-backed: rebuild the tag list from the widgets,
+    # keeping every tag that isn't a context or project name.
+    if gtd.is_action(t) or gtd.is_tickler(t):
+        known_contexts = gtd.context_names()
+        known_projects = gtd.project_names()
+        tags = [tag for tag in t.tags if tag not in known_contexts and tag not in known_projects]
+        for c in request.form.getlist("context"):
+            if c not in tags:
+                tags.append(c)
+        project = request.form.get("project", "").strip()
+        if project and project not in tags:
+            tags.append(project)
+
+        if gtd.is_action(t):
+            depends_on = request.form.get("depends_on", "").strip()
+            # a newly-set dependency bumps the action to Future (not enforced after)
+            if depends_on and depends_on != t.depends_on:
+                tags = [x for x in tags if x not in gtd.ACTION_STATUSES] + ["Future"]
+            changes["depends_on"] = depends_on
+        if gtd.is_tickler(t):
+            changes["due"] = request.form.get("due", "").strip()
+            changes["repeat"] = request.form.get("repeat", "").strip()
+
+        changes["tags"] = tags
+        changes["completed"] = gtd.completed_date(t.tags, tags, t.completed)
+
+    if gtd.is_project(t):
+        changes["parent"] = request.form.get("parent", "").strip()
+
+    storage.update_tiddler(t, **changes)
     return redirect(url_for("view_tiddler", slug=t.slug))
 
 

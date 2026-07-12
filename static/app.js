@@ -17,13 +17,28 @@
 
   async function ajaxSubmit(form) {
     var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
+    var flash = form.classList.contains("gtd-widgets");  // field widgets: confirm the autosave
     try {
       await fetch(form.action, { method: "POST", body: new FormData(form) });
     } catch (err) {
       form.submit();  // network hiccup: fall back to a normal submit
       return;
     }
+    if (flash) flashSaved();
     await refreshMain(refocusPanel);
+  }
+
+  // Brief "saved" confirmation, appended to <body> so it survives the main swap.
+  function flashSaved() {
+    var el = document.createElement("div");
+    el.className = "save-flash";
+    el.textContent = "saved ✓";
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add("show"); });
+    setTimeout(function () {
+      el.classList.remove("show");
+      setTimeout(function () { el.remove(); }, 300);
+    }, 1200);
   }
 
   // Re-fetch the current page and swap in its <main>, so the DOM reflects the

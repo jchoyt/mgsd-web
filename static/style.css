@@ -224,6 +224,34 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
   margin: 6px 0 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-soft);
 }
 
+/* editable GTD field widgets on a tiddler's view page (autosave on change) */
+.gtd-widgets { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 4px; }
+
+/* brief "saved" confirmation after an autosave */
+.save-flash {
+  position: fixed; bottom: 20px; right: 20px; z-index: 50;
+  background: var(--accent); color: #fff; font-family: var(--font-mono); font-size: 12px;
+  padding: 6px 12px; border-radius: 4px; box-shadow: 0 4px 12px rgba(28,38,32,0.18);
+  opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.save-flash.show { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .save-flash { transition: opacity 0.2s ease; transform: none; } }
+
+/* a project's actions, broken out by status, below its body */
+.project-actions {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 2px;
+  padding: 16px 20px; margin-top: 18px;
+}
+.project-actions h2 {
+  font-family: var(--font-display); font-size: 16px; margin: 0 0 4px;
+  display: flex; align-items: center; gap: 8px;
+}
+.project-actions-group { margin-top: 12px; }
+.project-actions-group h3 {
+  font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--ink-soft); margin: 0 0 4px; display: flex; align-items: center; gap: 8px;
+}
+
 .tiddler-body { margin-top: 18px; font-size: 15.5px; }
 .tiddler-body :first-child { margin-top: 0; }
 .tiddler-body h1, .tiddler-body h2, .tiddler-body h3 { font-family: var(--font-display); }
