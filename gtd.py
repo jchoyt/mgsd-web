@@ -107,6 +107,10 @@ def project_names() -> set[str]:
     return {t.title for t in storage.list_tiddlers() if is_project(t)}
 
 
+def action_names() -> set[str]:
+    return {t.title for t in storage.list_tiddlers() if is_action(t)}
+
+
 def context_of(t: storage.Tiddler, known_contexts: set[str]) -> str:
     return next((tag for tag in t.tags if tag in known_contexts), "No context")
 
@@ -120,6 +124,14 @@ def context_tags(t: storage.Tiddler, known_contexts: set[str]) -> list[str]:
 def project_tags(t: storage.Tiddler, known_projects: set[str]) -> list[str]:
     """All of t's tags that are registered project names."""
     return [tag for tag in t.tags if tag in known_projects]
+
+
+def display_name(t: storage.Tiddler) -> str:
+    """A sub-project shows as 'Parent::Child' so an alphabetical sort groups it
+    under its parent; everything else shows as its plain title."""
+    if is_project(t) and t.parent:
+        return f"{t.parent}::{t.title}"
+    return t.title
 
 
 # --- tickler scheduling ---------------------------------------------------
@@ -163,7 +175,8 @@ def projects(status: str | None = None, exclude_status: str | None = None) -> li
         items = [t for t in items if status in t.tags]
     if exclude_status:
         items = [t for t in items if exclude_status not in t.tags]
-    return sorted(items, key=lambda t: t.modified, reverse=True)
+    # Sort by display name ("Parent::Child") so sub-projects sit under their parent.
+    return sorted(items, key=lambda t: display_name(t).lower())
 
 
 def group_actions_by_context(items: list[storage.Tiddler]) -> dict[str, list[storage.Tiddler]]:

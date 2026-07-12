@@ -63,6 +63,8 @@ class Tiddler:
     due: str = ""      # ISO date, only meaningful for tiddlers tagged "Tickler"
     repeat: str = ""   # Once/Daily/Weekly/Fortnightly/Monthly/Yearly
     completed: str = ""  # ISO date the item was marked Done/Complete
+    parent: str = ""   # parent project's title, only meaningful for tiddlers tagged "Project"
+    depends_on: str = ""  # antecedent action's title; only meaningful for tiddlers tagged "Action"
 
 
 def slugify(title: str) -> str:
@@ -92,6 +94,8 @@ def _parse(raw: str, slug: str) -> Tiddler:
         due=str(meta.get("due", "") or ""),
         repeat=str(meta.get("repeat", "") or ""),
         completed=str(meta.get("completed", "") or ""),
+        parent=str(meta.get("parent", "") or ""),
+        depends_on=str(meta.get("depends_on", "") or ""),
     )
 
 
@@ -108,6 +112,10 @@ def _serialize(t: Tiddler) -> str:
         meta["repeat"] = t.repeat
     if t.completed:
         meta["completed"] = t.completed
+    if t.parent:
+        meta["parent"] = t.parent
+    if t.depends_on:
+        meta["depends_on"] = t.depends_on
     front = yaml.safe_dump(meta, sort_keys=False).strip()
     return f"---\n{front}\n---\n{t.body.strip()}\n"
 
@@ -143,6 +151,8 @@ def save_tiddler(
     due: str = "",
     repeat: str = "",
     completed: str = "",
+    parent: str = "",
+    depends_on: str = "",
 ) -> Tiddler:
     """Create a new tiddler, or update an existing one if slug is given."""
     now = datetime.now().isoformat(timespec="seconds")
@@ -157,6 +167,7 @@ def save_tiddler(
     t = Tiddler(
         slug=slug, title=title, body=body, tags=tags,
         created=created, modified=now, due=due, repeat=repeat, completed=completed,
+        parent=parent, depends_on=depends_on,
     )
     _path(slug).write_text(_serialize(t), encoding="utf-8")
     _invalidate_cache()
@@ -176,6 +187,8 @@ def update_tiddler(t: Tiddler, **changes) -> Tiddler:
         due=changes.get("due", t.due),
         repeat=changes.get("repeat", t.repeat),
         completed=changes.get("completed", t.completed),
+        parent=changes.get("parent", t.parent),
+        depends_on=changes.get("depends_on", t.depends_on),
     )
 
 

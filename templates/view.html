@@ -13,9 +13,19 @@
       </div>
     </header>
 
-    {% if t.tags %}
-    <div class="card-tags">
-      {% for tag in t.tags %}<a class="tag" href="{{ url_for('by_tag', tag=tag) }}">{{ tag }}</a>{% endfor %}
+    {% if contexts or projects or antecedent %}
+    <div class="gtd-summary">
+      {% if contexts %}
+      <div class="gtd-summary-row">
+        {% for ctx in contexts %}<a class="gtd-chip context-chip" href="{{ url_for('by_tag', tag=ctx) }}">@{{ ctx }}</a>{% endfor %}
+      </div>
+      {% endif %}
+      {% if projects or antecedent %}
+      <div class="gtd-summary-row">
+        {% for title, pslug in projects %}<a class="gtd-chip project-chip" href="{{ url_for('view_tiddler', slug=pslug) }}">{{ title }}</a>{% endfor %}
+        {% if antecedent %}<a class="gtd-chip depends-chip" href="{{ url_for('view_tiddler', slug=antecedent.slug) }}" title="this action depends on it">⊘ after: {{ antecedent.title }}</a>{% endif %}
+      </div>
+      {% endif %}
     </div>
     {% endif %}
 
@@ -27,6 +37,9 @@
       <span>created {{ t.created[:10] }}</span>
       <span>modified {{ t.modified[:10] }}</span>
     </footer>
+    {% if t.tags %}
+    <p class="tiddler-tags-line">Tags: {{ t.tags | join(', ') }}</p>
+    {% endif %}
   </article>
 
   <aside class="backlinks">

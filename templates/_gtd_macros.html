@@ -52,7 +52,7 @@
     </form>
     {% endfor %}
   </span>
-  <a class="gtd-title{{ ' is-done' if status == 'Complete' }}" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
+  <a class="gtd-title{{ ' is-done' if status == 'Complete' }}" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ gtd.display_name(t) }}</a>
   <span class="gtd-row-tags">
     {% for tag in t.tags if tag not in ['Project', 'Active', 'Someday/Maybe', 'Complete'] %}
     <a class="tag" href="{{ url_for('by_tag', tag=tag) }}">{{ tag }}</a>

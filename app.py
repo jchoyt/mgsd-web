@@ -35,6 +35,7 @@ def _edit_form_context(tag_list, t=None):
     so multi-project items round-trip instead of silently losing tags."""
     known_contexts = sorted(gtd.context_names())
     known_projects = sorted(gtd.project_names())
+    known_actions = sorted(gtd.action_names())
     selected_project = next((tag for tag in tag_list if tag in known_projects), "")
     other_tags = [tag for tag in tag_list if tag not in known_contexts and tag != selected_project]
     return {
@@ -43,9 +44,13 @@ def _edit_form_context(tag_list, t=None):
         "checked_contexts": [tag for tag in tag_list if tag in known_contexts],
         "known_contexts": known_contexts,
         "known_projects": known_projects,
+        "known_actions": known_actions,
         "selected_project": selected_project,
+        "selected_parent": t.parent if t else "",
+        "selected_depends": t.depends_on if t else "",
         "is_tickler": "Tickler" in tag_list,
         "is_action": "Action" in tag_list,
+        "is_project": "Project" in tag_list,
     }
 
 
@@ -64,7 +69,17 @@ def view_tiddler(slug):
     html = wikitext.render(t.body)
     _, backlinks = wikitext.build_link_index()
     incoming = [(title, storage.slugify(title)) for title in sorted(backlinks.get(t.title, set()))]
-    return render_template("view.html", t=t, html=html, backlinks=incoming)
+
+    # GTD summary shown above the body: contexts as @names, project(s) as links,
+    # and the antecedent action this one depends on (if any), also as a link.
+    contexts = gtd.context_tags(t, gtd.context_names())
+    projects = [(p, storage.slugify(p)) for p in gtd.project_tags(t, gtd.project_names())]
+    antecedent = storage.load_tiddler(storage.slugify(t.depends_on)) if t.depends_on else None
+
+    return render_template(
+        "view.html", t=t, html=html, backlinks=incoming,
+        contexts=contexts, projects=projects, antecedent=antecedent,
+    )
 
 
 @app.route("/tiddler/<slug>/edit")
@@ -106,6 +121,8 @@ def save():
     project = request.form.get("project", "").strip()
     if project and project not in tags:
         tags.append(project)
+    parent = request.form.get("parent", "").strip()
+    depends_on = request.form.get("depends_on", "").strip()
     due = request.form.get("due", "").strip()
     repeat = request.form.get("repeat", "").strip()
 
@@ -113,9 +130,18 @@ def save():
         abort(400, "Title is required")
 
     existing = storage.load_tiddler(slug) if slug else None
+
+    # Assigning a new dependency drops the action to Future as a one-time
+    # convenience — deliberately not enforced afterward, so the user can move
+    # it back to Next whenever they like even if the antecedent isn't done.
+    newly_dependent = depends_on and depends_on != (existing.depends_on if existing else "")
+    if newly_dependent and "Action" in tags:
+        tags = [tag for tag in tags if tag not in gtd.ACTION_STATUSES] + ["Future"]
+
     completed = gtd.completed_date(existing.tags if existing else [], tags, existing.completed if existing else "")
 
-    t = storage.save_tiddler(title=title, body=body, tags=tags, slug=slug, due=due, repeat=repeat, completed=completed)
+    t = storage.save_tiddler(title=title, body=body, tags=tags, slug=slug, due=due, repeat=repeat,
+                             completed=completed, parent=parent, depends_on=depends_on)
     return redirect(url_for("view_tiddler", slug=t.slug))
 
 

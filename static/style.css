@@ -208,6 +208,22 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 
 .tiddler .card-tags { margin: 14px 0; }
 
+/* gtd summary (contexts / project / dependency) above a tiddler's body */
+.gtd-summary { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+.gtd-summary-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.gtd-chip {
+  font-family: var(--font-mono); font-size: 11.5px; padding: 3px 9px; border-radius: 12px;
+}
+a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
+.context-chip { background: var(--accent-soft); color: var(--accent); }
+.project-chip { background: var(--accent); color: #fff; }
+.depends-chip { background: var(--rust-soft); color: var(--rust); }
+
+/* raw tag list, de-emphasized under the created/modified line */
+.tiddler-tags-line {
+  margin: 6px 0 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-soft);
+}
+
 .tiddler-body { margin-top: 18px; font-size: 15.5px; }
 .tiddler-body :first-child { margin-top: 0; }
 .tiddler-body h1, .tiddler-body h2, .tiddler-body h3 { font-family: var(--font-display); }
