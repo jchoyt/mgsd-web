@@ -235,6 +235,44 @@
     bindCard(fresh);
   }
 
+  // Inline editing: a card swaps to the vanilla editor in place and back.
+  async function swapToEdit(slug) {
+    var card = riverCard(slug);
+    if (!card) return;
+    var res = await fetch("/tiddler/" + slug + "/edit-card");
+    if (!res.ok) return;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = (await res.text()).trim();
+    var editCard = tmp.firstElementChild;
+    card.replaceWith(editCard);
+    bindEditCard(editCard);
+    var title = editCard.querySelector(".title-input");
+    if (title) title.focus();
+  }
+
+  function bindEditCard(editCard) {
+    var slug = editCard.dataset.slug;
+    var form = editCard.querySelector("form.ajax-edit");
+    if (form) form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      try { await fetch(form.action, { method: "POST", body: new FormData(form) }); }
+      catch (err) { form.submit(); return; }
+      flashSaved();
+      await swapToView(slug);
+    });
+    var cancel = editCard.querySelector(".edit-cancel");
+    if (cancel) cancel.addEventListener("click", function (e) { e.preventDefault(); swapToView(slug); });
+  }
+
+  async function swapToView(slug) {
+    var editCard = riverCard(slug);
+    if (!editCard) return;
+    var fresh = await fetchCard(slug);
+    if (!fresh) return;
+    editCard.replaceWith(fresh);
+    bindCard(fresh);
+  }
+
   async function openTiddler(slug) {
     if (!river) { location.href = "/#" + slug; return; }
     var existing = riverCard(slug);
@@ -274,7 +312,12 @@
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
       var a = e.target.closest('a[href]');
       if (!a) return;
-      var m = a.getAttribute("href").match(/^\/tiddler\/([^\/#?]+)$/);
+      var href = a.getAttribute("href");
+      // "edit" on a river card → edit inline instead of navigating to the editor page
+      var em = href.match(/^\/tiddler\/([^\/#?]+)\/edit$/);
+      if (em && river && a.closest(".river-card")) { e.preventDefault(); swapToEdit(em[1]); return; }
+      // tiddler link → open in the river
+      var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
       if (!m) return;
       e.preventDefault();
       openTiddler(m[1]);

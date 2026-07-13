@@ -109,6 +109,15 @@ def edit_tiddler(slug):
     return render_template("edit.html", **_edit_form_context(t.tags, t=t))
 
 
+@app.route("/tiddler/<slug>/edit-card")
+def tiddler_edit_card(slug):
+    """The vanilla editor as a bare fragment, for inline editing in the river."""
+    t = storage.load_tiddler(slug)
+    if not t:
+        abort(404)
+    return render_template("_edit_card.html", **_edit_form_context(t.tags, t=t))
+
+
 @app.route("/new")
 def new_tiddler():
     # Quick-create links (e.g. "+ Action") pass ?type=Action to prefill the

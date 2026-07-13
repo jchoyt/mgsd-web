@@ -2,42 +2,5 @@
 {% block title %}{{ 'Edit ' + t.title if t else 'New tiddler' }} · Wiki{% endblock %}
 
 {% block content %}
-  <form class="editor" action="{{ url_for('save') }}" method="post">
-    {% if t %}
-    <input type="hidden" name="slug" value="{{ t.slug }}">
-    {# GTD fields this vanilla editor doesn't expose — carried through so a raw
-       content edit can't drop them (they're managed on the tiddler's view). #}
-    <input type="hidden" name="parent" value="{{ t.parent }}">
-    <input type="hidden" name="depends_on" value="{{ t.depends_on }}">
-    <input type="hidden" name="due" value="{{ t.due }}">
-    <input type="hidden" name="repeat" value="{{ t.repeat }}">
-    {% endif %}
-
-    <input class="title-input" type="text" name="title" placeholder="Tiddler title"
-           value="{{ t.title if t else '' }}" required autofocus>
-
-    <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
-           value="{{ t.tags | join(', ') if t else (prefill_tags or '') }}">
-
-    <textarea class="body-input" name="body" rows="22"
-              placeholder="Write in markdown. Use [[Wikilinks]] to connect tiddlers, and &lt;&lt;macros&gt;&gt; for dynamic content.">{{ t.body if t else '' }}</textarea>
-
-    <div class="editor-help">
-      <strong>syntax:</strong>
-      <code>[[Title]]</code> link ·
-      <code>[[Label|Title]]</code> labeled link ·
-      <code>&lt;&lt;list tag:"x"&gt;&gt;</code> ·
-      <code>&lt;&lt;count tag:"x"&gt;&gt;</code> ·
-      <code>&lt;&lt;today&gt;&gt;</code>
-      <br>
-      Action / Project / Context / Tickler type and status live in the tags;
-      contexts, project, dependency and dates are edited on the tiddler itself.
-    </div>
-
-    <div class="editor-actions">
-      <button type="submit" class="primary">save</button>
-      {% if t %}<a href="{{ url_for('view_tiddler', slug=t.slug) }}" class="cancel">cancel</a>
-      {% else %}<a href="{{ url_for('index') }}" class="cancel">cancel</a>{% endif %}
-    </div>
-  </form>
+  {% include "_edit_card.html" %}
 {% endblock %}

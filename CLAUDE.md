@@ -113,9 +113,13 @@ Card fragment = `/tiddler/<slug>/card` → `_tiddler_card.html` (also included b
 `view.html` for the full-page/no-JS view). `/all` is the old card grid.
 Also fixed a pre-existing bug: markdown-it ran `html:False`, which escaped the
 `<a>` tags injected for `[[wikilinks]]` — now `html:True` so they're clickable
-(revisit sanitization before multi-user). **Next: Phase 2 — inline edit in the
-river** (a card's "edit" swaps to the vanilla editor in place; today it still
-navigates to the full editor page).
+(revisit sanitization before multi-user).
+**Phase 2 (inline edit) DONE:** a card's "edit" swaps it to the vanilla editor in
+place (`_edit_card.html` via `/tiddler/<slug>/edit-card`); save swaps back to the
+view card and cancel discards — all without leaving the river (`swapToEdit` /
+`swapToView` / `bindEditCard` in app.js). No-JS falls back to the full editor page.
+**Next: Phase 3 — dashboards/sidebar into the SPA** (client-side nav, river
+preserved) — this is the larger remaining phase.
 
 ## Not built yet / open threads
 
