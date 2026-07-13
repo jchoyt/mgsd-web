@@ -188,7 +188,11 @@
     if (!m) return;
     m.querySelectorAll("form.ajax-form").forEach(function (f) {
       if (f.closest(".river-card")) return;  // river cards handle their own submits
-      f.addEventListener("submit", function (e) { e.preventDefault(); ajaxSubmit(f); });
+      f.addEventListener("submit", function (e) {
+        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
+        e.preventDefault();
+        ajaxSubmit(f);
+      });
     });
     m.querySelectorAll(".ctx-chip").forEach(function (chip) {
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
@@ -290,10 +294,15 @@
 
   function bindCard(card) {
     card.querySelectorAll("form.ajax-form").forEach(function (f) {
+      var isDelete = /\/delete$/.test(f.getAttribute("action") || "");
       f.addEventListener("submit", async function (e) {
+        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
         try { await fetch(f.action, { method: "POST", body: new FormData(f) }); }
         catch (err) { f.submit(); return; }
+        // Delete removes the card from the river instead of re-rendering it
+        // (the tiddler is gone; re-fetching would 404).
+        if (isDelete) { closeCard(card.dataset.slug); return; }
         flashSaved();
         await refreshCard(card.dataset.slug);
       });
@@ -381,6 +390,7 @@
     var url = card.dataset.url;
     card.querySelectorAll("form.ajax-form").forEach(function (f) {
       f.addEventListener("submit", async function (e) {
+        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
         try { await fetch(f.action, { method: "POST", body: new FormData(f) }); } catch (err) { return; }
         await refreshViewCard(url);

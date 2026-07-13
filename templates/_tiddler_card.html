@@ -15,7 +15,7 @@
           <button type="submit">→ {{ target }}</button>
         </form>
         {% endfor %}
-        <form action="{{ url_for('delete', slug=t.slug) }}" method="post" onsubmit="return confirm('Delete this tiddler?');">
+        <form class="ajax-form" action="{{ url_for('delete', slug=t.slug) }}" method="post" onsubmit="return confirm('Delete this tiddler?');">
           <button type="submit">delete</button>
         </form>
         <button type="button" class="card-close" title="close" aria-label="close">×</button>
