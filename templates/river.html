@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}notebook{% endblock %}
+
+{% block content %}
+  <div id="river" class="river"></div>
+
+  <div class="river-empty" id="river-empty">
+    <h1 class="page-header">notebook</h1>
+    <p class="subtle">Open a tiddler to begin — click a link, search, or pick from recent.</p>
+    {% if recent %}
+    <ul class="river-recent">
+      {% for t in recent %}
+      <li><a href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+{% endblock %}

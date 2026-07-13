@@ -106,7 +106,16 @@ explicitly skip close-all / close-others and per-card delete for now.
 3. **Dashboards/sidebar into the SPA** (client-side nav, river preserved).
 4. **Polish:** transitions, keyboard open/close/next, permalinks.
 
-**Status:** Phase 1 not started yet (plan just agreed). Update this line each session.
+**Status:** Phase 1 (river core) DONE. Home (`/`) is the river; tiddler links
+open cards on top; close/dedup/hash-restore all work; a card's forms re-render
+only that card (via `bindCard`/`refreshCard` in app.js), not the whole page.
+Card fragment = `/tiddler/<slug>/card` → `_tiddler_card.html` (also included by
+`view.html` for the full-page/no-JS view). `/all` is the old card grid.
+Also fixed a pre-existing bug: markdown-it ran `html:False`, which escaped the
+`<a>` tags injected for `[[wikilinks]]` — now `html:True` so they're clickable
+(revisit sanitization before multi-user). **Next: Phase 2 — inline edit in the
+river** (a card's "edit" swaps to the vanilla editor in place; today it still
+navigates to the full editor page).
 
 ## Not built yet / open threads
 

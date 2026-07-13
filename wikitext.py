@@ -21,7 +21,11 @@ import storage
 WIKILINK_RE = re.compile(r"\[\[(?:([^|\]]+)\|)?([^\]]+)\]\]")
 MACRO_RE = re.compile(r"<<(\w+)([^>]*)>>")
 
-_md = MarkdownIt("commonmark", {"breaks": True, "html": False})
+# html:True so the <a> tags we inject for [[wikilinks]] render as real,
+# clickable links (with html:False markdown-it escapes them to text). This also
+# lets raw HTML in a body through — fine for a local single-user tool; revisit
+# (sanitize, or resolve links to markdown syntax instead) before multi-user.
+_md = MarkdownIt("commonmark", {"breaks": True, "html": True})
 
 # --- Macro registry ---------------------------------------------------
 # Add new macros here: name -> function(args: list[str]) -> str (wikitext,

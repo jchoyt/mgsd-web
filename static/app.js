@@ -173,11 +173,118 @@
     var m = main();
     if (!m) return;
     m.querySelectorAll("form.ajax-form").forEach(function (f) {
+      if (f.closest(".river-card")) return;  // river cards handle their own submits
       f.addEventListener("submit", function (e) { e.preventDefault(); ajaxSubmit(f); });
     });
     m.querySelectorAll(".ctx-chip").forEach(function (chip) {
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
     });
+  }
+
+  // --- story river (SPA) ------------------------------------------------
+  // The home page holds #river, a stack of open tiddler cards. Clicking a
+  // tiddler link opens it as a card on top; the open set lives in the URL hash
+  // so reload restores it. A card's own forms (autosave widgets, status
+  // buttons) re-render just that card instead of the whole page.
+
+  var river = null;
+
+  function riverCard(slug) {
+    return river && river.querySelector('.river-card[data-slug="' + slug + '"]');
+  }
+
+  function updateEmpty() {
+    var empty = document.getElementById("river-empty");
+    if (empty) empty.style.display = river.children.length ? "none" : "";
+  }
+
+  function syncHash() {
+    var slugs = Array.prototype.map.call(river.querySelectorAll(".river-card"), function (c) { return c.dataset.slug; });
+    var hash = slugs.length ? "#" + slugs.join(":") : "";
+    history.replaceState(null, "", location.pathname + location.search + hash);
+  }
+
+  async function fetchCard(slug) {
+    var res = await fetch("/tiddler/" + slug + "/card");
+    if (!res.ok) return null;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = (await res.text()).trim();
+    return tmp.firstElementChild;
+  }
+
+  function bindCard(card) {
+    card.querySelectorAll("form.ajax-form").forEach(function (f) {
+      f.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        try { await fetch(f.action, { method: "POST", body: new FormData(f) }); }
+        catch (err) { f.submit(); return; }
+        flashSaved();
+        await refreshCard(card.dataset.slug);
+      });
+    });
+    var close = card.querySelector(".card-close");
+    if (close) close.addEventListener("click", function () { closeCard(card.dataset.slug); });
+  }
+
+  async function refreshCard(slug) {
+    var card = riverCard(slug);
+    if (!card) return;
+    var fresh = await fetchCard(slug);
+    if (!fresh) return;
+    card.replaceWith(fresh);
+    bindCard(fresh);
+  }
+
+  async function openTiddler(slug) {
+    if (!river) { location.href = "/#" + slug; return; }
+    var existing = riverCard(slug);
+    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); syncHash(); return; }
+    var card = await fetchCard(slug);
+    if (!card) return;
+    river.insertBefore(card, river.firstChild);
+    bindCard(card);
+    updateEmpty();
+    syncHash();
+    card.scrollIntoView({ block: "start" });
+  }
+
+  function closeCard(slug) {
+    var card = riverCard(slug);
+    if (card) { card.remove(); updateEmpty(); syncHash(); }
+  }
+
+  async function restoreFromHash() {
+    var raw = location.hash.replace(/^#/, "");
+    if (raw) {
+      var slugs = raw.split(":").filter(Boolean);
+      for (var i = 0; i < slugs.length; i++) {
+        var card = await fetchCard(slugs[i]);
+        if (!card) continue;
+        river.appendChild(card);  // hash order is top-to-bottom
+        bindCard(card);
+      }
+    }
+    updateEmpty();
+  }
+
+  // Intercept tiddler links app-wide: open in the river instead of navigating.
+  // (An /edit link is left alone so it still opens the vanilla editor for now.)
+  function initLinkInterception() {
+    document.addEventListener("click", function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      var a = e.target.closest('a[href]');
+      if (!a) return;
+      var m = a.getAttribute("href").match(/^\/tiddler\/([^\/#?]+)$/);
+      if (!m) return;
+      e.preventDefault();
+      openTiddler(m[1]);
+    });
+  }
+
+  function initRiver() {
+    river = document.getElementById("river");
+    initLinkInterception();  // links work from any page (dashboards → /#slug)
+    if (river) restoreFromHash();
   }
 
   // Sidebar tabs — remember the active tab across full-page navigations.
@@ -205,4 +312,5 @@
   bindMain();
   applyContextFilter();
   initSidebarTabs();
+  initRiver();
 })();

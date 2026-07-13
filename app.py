@@ -56,24 +56,24 @@ def _edit_form_context(tag_list, t=None):
 
 @app.route("/")
 def index():
+    # Home is the story river; it fills itself from the URL hash client-side.
+    recent = sorted(storage.list_tiddlers(), key=lambda t: t.modified, reverse=True)[:12]
+    return render_template("river.html", recent=recent)
+
+
+@app.route("/all")
+def all_tiddlers():
     tiddlers = sorted(storage.list_tiddlers(), key=lambda t: t.modified, reverse=True)
-    tags = storage.all_tags()
-    return render_template("index.html", tiddlers=tiddlers, tags=tags)
+    return render_template("index.html", tiddlers=tiddlers, tags=storage.all_tags())
 
 
-@app.route("/tiddler/<slug>")
-def view_tiddler(slug):
-    t = storage.load_tiddler(slug)
-    if not t:
-        abort(404)
-    # The view renders the body and hosts the editable GTD field widgets, so it
-    # needs the same widget context the editor used to build.
+def _view_context(t):
+    """Shared render context for a tiddler's rich view — the full page and the
+    river-card fragment render the same thing."""
     ctx = _edit_form_context(t.tags, t=t)
     ctx["html"] = wikitext.render(t.body)
     _, backlinks = wikitext.build_link_index()
     ctx["backlinks"] = [(title, storage.slugify(title)) for title in sorted(backlinks.get(t.title, set()))]
-
-    # For a project, list its actions broken out by status below the body.
     if gtd.is_project(t):
         grouped = gtd.group_actions_by_status(gtd.actions_for_project(t.title))
         ctx["project_actions"] = grouped
@@ -81,8 +81,24 @@ def view_tiddler(slug):
     else:
         ctx["project_actions"] = None
         ctx["project_action_total"] = 0
+    return ctx
 
-    return render_template("view.html", **ctx)
+
+@app.route("/tiddler/<slug>")
+def view_tiddler(slug):
+    t = storage.load_tiddler(slug)
+    if not t:
+        abort(404)
+    return render_template("view.html", **_view_context(t))
+
+
+@app.route("/tiddler/<slug>/card")
+def tiddler_card(slug):
+    """The rich view as a bare fragment (no shell), for the story river."""
+    t = storage.load_tiddler(slug)
+    if not t:
+        abort(404)
+    return render_template("_tiddler_card.html", **_view_context(t))
 
 
 @app.route("/tiddler/<slug>/edit")
