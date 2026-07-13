@@ -1,5 +1,12 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Edit ' + t.title if t else 'New tiddler' }} · Wiki{% endblock %}
+{% block title %}
+  {%- if t -%}Edit {{ t.title }}
+  {%- elif is_project -%}New Project
+  {%- elif is_action -%}New Action
+  {%- elif is_tickler -%}New Tickler
+  {%- else -%}New tiddler
+  {%- endif %} · Wiki
+{% endblock %}
 
 {% block content %}
   {% include "_edit_card.html" %}

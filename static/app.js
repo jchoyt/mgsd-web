@@ -404,7 +404,19 @@
   }
 
   async function openViewCard(url) {
-    if (!river) { location.href = url; return; }
+    if (!river) {
+      // No river on this page (a dashboard/list loaded as a full page, e.g. by
+      // direct URL). Reopen on "/" with this card on top; if the current page
+      // is itself a dashboard/list, carry it along as a card underneath so it
+      // flows down instead of just vanishing.
+      var current = location.pathname + location.search;
+      var tokens = ["~" + encodeURIComponent(url)];
+      if (current !== url && /^\/(gtd|cleanup|tag|search|all|settings)(\/|\?|$)/.test(current)) {
+        tokens.push("~" + encodeURIComponent(current));
+      }
+      location.href = "/#" + tokens.join(";");
+      return;
+    }
     var existing = viewCard(url);
     if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
     var body = await viewCardBody(url);
@@ -451,7 +463,9 @@
       var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
       if (m) { e.preventDefault(); openTiddler(m[1]); return; }
       // dashboards / lists / settings → open as a view card in the river
-      if (river && !a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings)(\/|\?|$)/.test(href)) {
+      // (openViewCard falls back to opening the river on "/" when there's no
+      // river on the current page, same as openTiddler above)
+      if (!a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings)(\/|\?|$)/.test(href)) {
         e.preventDefault();
         openViewCard(href);
       }

@@ -12,11 +12,87 @@
     <input type="hidden" name="repeat" value="{{ t.repeat }}">
     {% endif %}
 
-    <input class="title-input" type="text" name="title" placeholder="Tiddler title"
+    <input class="title-input" type="text" name="title"
+           placeholder="{% if is_project %}Project name{% elif is_action %}Action name{% elif is_tickler %}Tickler name{% else %}Tiddler title{% endif %}"
            value="{{ t.title if t else '' }}" required autofocus>
 
     <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
            value="{{ t.tags | join(', ') if t else (prefill_tags or '') }}">
+
+    {# New Action/Project/Tickler creation gets the same fields as the tiddler's
+       view widgets, submitted with the initial save instead of autosaved —
+       there's no slug yet to autosave against. Editing an existing tiddler
+       stays vanilla (unchanged): those fields ride as hidden inputs above and
+       are edited on the tiddler's view instead. #}
+    {% if not t and (is_project or is_action or is_tickler) %}
+    <div class="gtd-fields-group">
+      {% if is_project %}
+      <div class="gtd-fields">
+        <label>parent project
+          <select name="parent">
+            <option value="">— none —</option>
+            {% for proj in known_projects %}
+            <option value="{{ proj }}">{{ proj }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <span class="gtd-fields-hint">makes this a sub-project, shown as “parent::this”</span>
+      </div>
+      {% endif %}
+
+      {% if is_action or is_tickler %}
+      <div class="gtd-fields">
+        <label>project
+          <select name="project">
+            <option value="">— none —</option>
+            {% for proj in known_projects %}
+            <option value="{{ proj }}">{{ proj }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      {% endif %}
+
+      {% if is_action %}
+      <div class="gtd-fields">
+        <label>depends on
+          <select name="depends_on">
+            <option value="">— nothing —</option>
+            {% for a in known_actions %}
+            <option value="{{ a }}">{{ a }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <span class="gtd-fields-hint">setting this starts the action in Future</span>
+      </div>
+      {% endif %}
+
+      {% if is_tickler %}
+      <div class="gtd-fields">
+        <label>due <input type="date" name="due"></label>
+        <label>repeat
+          <select name="repeat">
+            <option value="">—</option>
+            {% for interval in ['Once', 'Daily', 'Weekly', 'Fortnightly', 'Monthly', 'Yearly'] %}
+            <option value="{{ interval }}">{{ interval }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      {% endif %}
+
+      {% if is_action %}
+      <div class="gtd-fields">
+        <span class="gtd-fields-label">contexts</span>
+        {% for ctx in known_contexts %}
+        <label><input type="checkbox" name="context" value="{{ ctx }}"> {{ ctx }}</label>
+        {% else %}
+        <span class="gtd-fields-hint">no contexts yet — tag a tiddler "Context" to create one</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
 
     <textarea class="body-input" name="body" rows="18"
               placeholder="Write in markdown. Use [[Wikilinks]] to connect tiddlers, and &lt;&lt;macros&gt;&gt; for dynamic content.">{{ t.body if t else '' }}</textarea>
@@ -28,9 +104,11 @@
       <code>&lt;&lt;list tag:"x"&gt;&gt;</code> ·
       <code>&lt;&lt;count tag:"x"&gt;&gt;</code> ·
       <code>&lt;&lt;today&gt;&gt;</code>
+      {% if t %}
       <br>
       Action / Project / Context / Tickler type and status live in the tags;
       contexts, project, dependency and dates are edited on the tiddler itself.
+      {% endif %}
     </div>
 
     <div class="editor-actions">
