@@ -75,6 +75,39 @@ antecedent.
 - Test tiddlers: create/delete via the app; the user doesn't mind data drift, but
   clean up obvious throwaways.
 
+## In progress: SPA "story river" (TiddlyWiki mode)
+
+The next big effort. Goal: stop being page-per-view and behave like TiddlyWiki.
+One page, no full navigations — clicking any tiddler link opens it as a **card at
+the top of a scrollable stack** (the "river"), pushing the others down. Cards have
+a close button. Opening an already-open tiddler surfaces it (no duplicate). The set
+of open tiddlers lives in the **URL hash** so reload/back/bookmark work. Server
+still renders full pages as the no-JS fallback.
+
+**Decisions agreed with the user:** cards open at the TOP; dashboards stay normal
+pages for now (folded into the SPA in Phase 3); this is a **proof of concept** —
+explicitly skip close-all / close-others and per-card delete for now.
+
+**Architecture:**
+- A **fragment endpoint** returns one tiddler's rich-view HTML *without* the shell.
+- A client-side **river manager** in `app.js` owns the ordered open-slug list,
+  inserts/removes card fragments, and intercepts tiddler links to open in place.
+- **URL hash = story state** (e.g. `#slugA:slugB`), restored on load.
+- **GOTCHA:** the existing `ajax-form` handler calls `refreshMain()` = "refetch the
+  page and swap `<main>`", which would nuke the river. Inside the river, a card's
+  form submits (autosave widgets, n/w/f status) must re-render **only that card**,
+  not the whole main.
+
+**Phases (checkpoint + commit between each):**
+1. **River core:** home = river; tiddler links open cards on top; close buttons;
+   restore from hash on load; per-card form handling (re-render the one card).
+2. **Inline edit in the river:** a card's "edit" swaps it to the vanilla editor in
+   place; save returns to view — without leaving the river.
+3. **Dashboards/sidebar into the SPA** (client-side nav, river preserved).
+4. **Polish:** transitions, keyboard open/close/next, permalinks.
+
+**Status:** Phase 1 not started yet (plan just agreed). Update this line each session.
+
 ## Not built yet / open threads
 
 - **Projects Dashboard** — a placeholder link in the Review tab that goes nowhere.
