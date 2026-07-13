@@ -198,11 +198,54 @@
     if (empty) empty.style.display = river.children.length ? "none" : "";
   }
 
-  function syncHash() {
-    // Only tiddler cards persist in the hash; view cards (dashboards) are ephemeral.
-    var slugs = Array.prototype.map.call(river.querySelectorAll(".river-card[data-slug]"), function (c) { return c.dataset.slug; }).filter(Boolean);
-    var hash = slugs.length ? "#" + slugs.join(":") : "";
-    history.replaceState(null, "", location.pathname + location.search + hash);
+  // Each open card serializes to a token: a slug for a tiddler, or "~" + encoded
+  // url for a view card (dashboard/list). The token list (top→bottom) is the URL
+  // hash, so the river state is a permalink and back/forward step through it.
+  function cardToken(card) {
+    if (card.dataset.url) return "~" + encodeURIComponent(card.dataset.url);
+    return card.dataset.slug || "";
+  }
+
+  function commitState(push) {
+    var tokens = Array.prototype.map.call(river.querySelectorAll(".river-card"), cardToken).filter(Boolean);
+    var url = location.pathname + location.search + (tokens.length ? "#" + tokens.join(";") : "");
+    if (push) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+    updateEmpty();
+  }
+
+  async function cardForToken(tok) {
+    if (tok.charAt(0) === "~") {
+      var vurl = decodeURIComponent(tok.slice(1));
+      var body = await viewCardBody(vurl);
+      if (body == null) return null;
+      var vc = document.createElement("div");
+      vc.className = "river-card view-card";
+      vc.dataset.url = vurl;
+      vc.innerHTML = body;
+      bindViewCard(vc);
+      return vc;
+    }
+    var card = await fetchCard(tok);
+    if (card) bindCard(card);
+    return card;
+  }
+
+  // Rebuild the river to match the URL hash — on initial load and on back/forward.
+  async function reconcile() {
+    var tokens = location.hash.replace(/^#/, "").split(/[;:]/).filter(Boolean);
+    var have = {};
+    Array.prototype.forEach.call(river.querySelectorAll(".river-card"), function (c) { have[cardToken(c)] = c; });
+    Object.keys(have).forEach(function (tok) { if (tokens.indexOf(tok) === -1) have[tok].remove(); });
+    var prev = null;
+    for (var i = 0; i < tokens.length; i++) {
+      var card = have[tokens[i]] || await cardForToken(tokens[i]);
+      if (!card) continue;
+      if (prev) { if (prev.nextElementSibling !== card) river.insertBefore(card, prev.nextElementSibling); }
+      else { if (river.firstElementChild !== card) river.insertBefore(card, river.firstElementChild); }
+      prev = card;
+    }
+    updateEmpty();
   }
 
   async function fetchCard(slug) {
@@ -304,7 +347,7 @@
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
     });
     var close = card.querySelector(".card-close");
-    if (close) close.addEventListener("click", function () { card.remove(); updateEmpty(); });
+    if (close) close.addEventListener("click", function () { card.remove(); commitState(true); });
   }
 
   async function refreshViewCard(url) {
@@ -319,7 +362,7 @@
   async function openViewCard(url) {
     if (!river) { location.href = url; return; }
     var existing = viewCard(url);
-    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); return; }
+    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
     var body = await viewCardBody(url);
     if (body == null) { location.href = url; return; }
     var card = document.createElement("div");
@@ -328,40 +371,25 @@
     card.innerHTML = body;
     river.insertBefore(card, river.firstChild);
     bindViewCard(card);
-    updateEmpty();
+    commitState(true);
     card.scrollIntoView({ block: "start" });
   }
 
   async function openTiddler(slug) {
     if (!river) { location.href = "/#" + slug; return; }
     var existing = riverCard(slug);
-    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); syncHash(); return; }
+    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
     var card = await fetchCard(slug);
     if (!card) return;
     river.insertBefore(card, river.firstChild);
     bindCard(card);
-    updateEmpty();
-    syncHash();
+    commitState(true);
     card.scrollIntoView({ block: "start" });
   }
 
   function closeCard(slug) {
     var card = riverCard(slug);
-    if (card) { card.remove(); updateEmpty(); syncHash(); }
-  }
-
-  async function restoreFromHash() {
-    var raw = location.hash.replace(/^#/, "");
-    if (raw) {
-      var slugs = raw.split(":").filter(Boolean);
-      for (var i = 0; i < slugs.length; i++) {
-        var card = await fetchCard(slugs[i]);
-        if (!card) continue;
-        river.appendChild(card);  // hash order is top-to-bottom
-        bindCard(card);
-      }
-    }
-    updateEmpty();
+    if (card) { card.remove(); commitState(true); }
   }
 
   // Intercept tiddler links app-wide: open in the river instead of navigating.
@@ -389,7 +417,10 @@
   function initRiver() {
     river = document.getElementById("river");
     initLinkInterception();  // links work from any page (dashboards → /#slug)
-    if (river) restoreFromHash();
+    if (river) {
+      reconcile();  // build the river from the URL
+      window.addEventListener("popstate", function () { reconcile(); });  // back/forward
+    }
   }
 
   // Sidebar tabs — remember the active tab across full-page navigations.
