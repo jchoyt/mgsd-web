@@ -123,11 +123,18 @@ cleanup links open as *view cards* in the river — `openViewCard` lifts the
 `<main>` out of the full-page render (no server changes needed). View cards close,
 their forms (status buttons, quick-add) re-render just that card, and the river's
 tiddler cards are preserved. Only tiddler cards persist in the hash; view cards
-are ephemeral (`.river-card[data-slug]` in `syncHash`). **Next session: Phase 4 —
-polish** (transitions, keyboard open/close/next, permalinks). Known PoC gaps to
-revisit: view cards don't restore on reload; `/new` still full-navigates; a
-dashboard status change doesn't update the same tiddler if it's also open as its
-own card.
+are ephemeral (`.river-card[data-slug]` in `syncHash`). **Phase 4 (polish) DONE:** the
+river state is a URL permalink (tiddler slugs + `~`-encoded view urls); open/close
+`pushState` so browser back/forward step through the river; reload restores the
+whole stack (dashboards included) via `reconcile()`; cards animate in (one-shot
+`card-enter`, class cleared on a timer so it can't get stuck hidden) and out
+(`removeWithAnim`); keyboard: `Escape` closes the top card, `Enter`/`o` on a
+cursored row opens it into the river. **The SPA is functionally complete
+(phases 1–4).**
+
+Remaining niceties (not scoped, optional): `/new` still full-navigates; a
+dashboard status change doesn't sync to the same tiddler if it's also open as its
+own card; markdown-it `html:True` needs sanitization before multi-user.
 
 ## Not built yet / open threads
 

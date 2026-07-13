@@ -131,7 +131,17 @@
     if (!row) return;
     var a = row.querySelector("a.gtd-title");
     if (!a) return;
-    window.location.href = a.getAttribute("href") + (mode === "edit" ? "/edit" : "");
+    var href = a.getAttribute("href");
+    var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
+    if (mode === "view" && river && m) { openTiddler(m[1]); return; }  // open into the river
+    window.location.href = href + (mode === "edit" ? "/edit" : "");
+  }
+
+  function closeTopCard() {
+    var card = river && river.firstElementChild;
+    if (!card) return;
+    if (card.dataset.slug) closeCard(card.dataset.slug);
+    else removeWithAnim(card, function () { commitState(true); });
   }
 
   function focusCapture() {
@@ -143,7 +153,11 @@
     var t = e.target;
     var typing = /^(input|textarea|select)$/i.test(t.tagName) || t.isContentEditable;
 
-    if (e.key === "Escape" && typing) { t.blur(); return; }
+    if (e.key === "Escape") {
+      if (typing) { t.blur(); return; }
+      if (river && river.firstElementChild) { e.preventDefault(); closeTopCard(); return; }
+      return;
+    }
     if (e.key === "/" && !typing) {
       var s = document.querySelector(".search input");
       if (s) { e.preventDefault(); s.focus(); }
@@ -196,6 +210,24 @@
   function updateEmpty() {
     var empty = document.getElementById("river-empty");
     if (empty) empty.style.display = river.children.length ? "none" : "";
+  }
+
+  // Insert a new card at the top with a one-shot enter animation. The class is
+  // cleared on a timer (not animationend/rAF) so the card is never left hidden
+  // if animations don't run (background tab, reduced-motion, headless).
+  function insertTop(card) {
+    river.insertBefore(card, river.firstChild);
+    card.classList.add("card-enter");
+    setTimeout(function () { card.classList.remove("card-enter"); }, 260);
+  }
+
+  // Fade a card out, then remove it and run `done`.
+  function removeWithAnim(card, done) {
+    var finished = false;
+    function finish() { if (finished) return; finished = true; if (card.parentNode) card.remove(); if (done) done(); }
+    card.classList.add("card-leave");
+    card.addEventListener("transitionend", finish, { once: true });
+    setTimeout(finish, 300);
   }
 
   // Each open card serializes to a token: a slug for a tiddler, or "~" + encoded
@@ -347,7 +379,7 @@
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
     });
     var close = card.querySelector(".card-close");
-    if (close) close.addEventListener("click", function () { card.remove(); commitState(true); });
+    if (close) close.addEventListener("click", function () { removeWithAnim(card, function () { commitState(true); }); });
   }
 
   async function refreshViewCard(url) {
@@ -369,7 +401,7 @@
     card.className = "river-card view-card";
     card.dataset.url = url;
     card.innerHTML = body;
-    river.insertBefore(card, river.firstChild);
+    insertTop(card);
     bindViewCard(card);
     commitState(true);
     card.scrollIntoView({ block: "start" });
@@ -381,7 +413,7 @@
     if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
     var card = await fetchCard(slug);
     if (!card) return;
-    river.insertBefore(card, river.firstChild);
+    insertTop(card);
     bindCard(card);
     commitState(true);
     card.scrollIntoView({ block: "start" });
@@ -389,7 +421,7 @@
 
   function closeCard(slug) {
     var card = riverCard(slug);
-    if (card) { card.remove(); commitState(true); }
+    if (card) removeWithAnim(card, function () { commitState(true); });
   }
 
   // Intercept tiddler links app-wide: open in the river instead of navigating.
