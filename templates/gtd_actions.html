@@ -7,7 +7,7 @@
 {% block content %}
   <div class="content-box">
     <header class="page-header">
-      <h1>{{ status }} actions</h1>
+      <div class="page-title-row"><h1>{{ status }} actions</h1></div>
       <p class="subtle">{{ total }} total · grouped by context</p>
       <div class="status-filter">
         {% for s in ['Next', 'Waiting For', 'Future', 'Done'] %}

@@ -214,7 +214,7 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 
 /* ---------- single tiddler ---------- */
 
-.tiddler-header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.tiddler-header, .page-title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .tiddler-header h1 { font-family: var(--font-display); font-size: 30px; margin: 0; }
 
 .tiddler-actions { display: flex; gap: 14px; font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
@@ -488,11 +488,11 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 
 /* view cards: a dashboard/list opened into the river. No box of its own — the
    page's own .content-box (or, for a grid of tiddler-cards, nothing) supplies
-   the visual box, so it isn't nested inside a second one. */
+   the visual box, so it isn't nested inside a second one. Its close button is
+   injected into the page's own .page-title-row (see viewCardBody in app.js),
+   inline with the title — same line as a tiddler's own close button. */
 .view-card { padding: 0 2px 4px; }
 .view-card .page-header h1 { font-size: 22px; }
-.view-card-bar { display: flex; justify-content: flex-end; padding: 0 2px; }
-.view-card-bar .card-close { font-size: 20px; }
 
 .card-close {
   background: none; border: none; cursor: pointer; padding: 0 2px;

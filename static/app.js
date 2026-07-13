@@ -363,6 +363,17 @@
     var doc = new DOMParser().parseFromString(await res.text(), "text/html");
     var content = doc.querySelector("main.content");
     if (!content) return null;
+    // Put the close button inline with the page's own title (.page-title-row),
+    // same as a tiddler's own close button sits next to its h1 — instead of a
+    // separate bar floating above the title.
+    var titleRow = content.querySelector(".page-title-row");
+    if (titleRow) {
+      var actions = doc.createElement("div");
+      actions.className = "tiddler-actions";
+      actions.innerHTML = '<button type="button" class="card-close" title="close" aria-label="close">×</button>';
+      titleRow.appendChild(actions);
+      return content.innerHTML;
+    }
     return '<div class="view-card-bar"><button type="button" class="card-close" title="close" aria-label="close">×</button></div>' + content.innerHTML;
   }
 

@@ -8,13 +8,13 @@
 {% block content %}
   <header class="page-header">
     {% if active_tag %}
-      <h1>#{{ active_tag }}</h1>
+      <div class="page-title-row"><h1>#{{ active_tag }}</h1></div>
       <p class="subtle">{{ tiddlers|length }} tiddler{{ 's' if tiddlers|length != 1 }}</p>
     {% elif search_query %}
-      <h1>Results for &ldquo;{{ search_query }}&rdquo;</h1>
+      <div class="page-title-row"><h1>Results for &ldquo;{{ search_query }}&rdquo;</h1></div>
       <p class="subtle">{{ tiddlers|length }} match{{ 'es' if tiddlers|length != 1 }}</p>
     {% else %}
-      <h1>All tiddlers</h1>
+      <div class="page-title-row"><h1>All tiddlers</h1></div>
       <p class="subtle">{{ tiddlers|length }} total</p>
     {% endif %}
   </header>
