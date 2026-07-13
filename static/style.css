@@ -1,6 +1,6 @@
 :root {
   --bg: #E7EBE4;
-  --surface: #FBFBF8;
+  --surface: #FFFFFF;
   --ink: #1C2620;
   --ink-soft: #566058;
   --accent: #3E6259;
@@ -18,19 +18,19 @@
    Default :root above is the green palette. Each theme swaps the color vars only;
    fonts are unchanged. */
 :root[data-theme="blue"] {
-  --bg: #E6EAF0; --surface: #FBFCFE; --ink: #1B2430; --ink-soft: #545E6C;
+  --bg: #E6EAF0; --surface: #FFFFFF; --ink: #1B2430; --ink-soft: #545E6C;
   --accent: #35597E; --accent-soft: #DAE3EF; --rust: #A6501F; --rust-soft: #F1E1D6; --border: #C5CDD8;
 }
 :root[data-theme="dark-gray"] {
-  --bg: #E9E9EA; --surface: #FCFCFC; --ink: #1F2124; --ink-soft: #5B5E63;
+  --bg: #E9E9EA; --surface: #FFFFFF; --ink: #1F2124; --ink-soft: #5B5E63;
   --accent: #41464D; --accent-soft: #E0E1E4; --rust: #A6501F; --rust-soft: #F1E1D6; --border: #D0D1D3;
 }
 :root[data-theme="orange"] {
-  --bg: #F0EAE3; --surface: #FEFBF8; --ink: #2A231D; --ink-soft: #6E6055;
+  --bg: #F0EAE3; --surface: #FFFFFF; --ink: #2A231D; --ink-soft: #6E6055;
   --accent: #B25E1B; --accent-soft: #F4E4D2; --rust: #9A3327; --rust-soft: #F3DAD5; --border: #D8CDBF;
 }
 :root[data-theme="purple"] {
-  --bg: #ECE8F0; --surface: #FDFBFE; --ink: #251F2E; --ink-soft: #615868;
+  --bg: #ECE8F0; --surface: #FFFFFF; --ink: #251F2E; --ink-soft: #615868;
   --accent: #5E4B86; --accent-soft: #E5DEF0; --rust: #A6501F; --rust-soft: #F1E1D6; --border: #CFC7D8;
 }
 
