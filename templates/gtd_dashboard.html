@@ -5,21 +5,21 @@
 {% block title %}GTD Dashboard · Wiki{% endblock %}
 
 {% block content %}
-  <header class="page-header">
-    <h1>GTD dashboard</h1>
-    <p class="subtle">letter buttons or checkbox to update · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>n</kbd>/<kbd>w</kbd>/<kbd>f</kbd> actions · <kbd>a</kbd>/<kbd>s</kbd> projects · <kbd>d</kbd> done · <kbd>c</kbd> capture</p>
-  </header>
-
-  {% if known_contexts %}
-  <div class="context-filter" data-role="context-filter">
-    <button type="button" class="ctx-chip active" data-context="">all</button>
-    {% for ctx in known_contexts %}
-    <button type="button" class="ctx-chip" data-context="{{ ctx }}">{{ ctx }}</button>
-    {% endfor %}
-  </div>
-  {% endif %}
-
   <div class="content-box">
+    <header class="page-header">
+      <h1>GTD dashboard</h1>
+      <p class="subtle">letter buttons or checkbox to update · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>n</kbd>/<kbd>w</kbd>/<kbd>f</kbd> actions · <kbd>a</kbd>/<kbd>s</kbd> projects · <kbd>d</kbd> done · <kbd>c</kbd> capture</p>
+    </header>
+
+    {% if known_contexts %}
+    <div class="context-filter" data-role="context-filter">
+      <button type="button" class="ctx-chip active" data-context="">all</button>
+      {% for ctx in known_contexts %}
+      <button type="button" class="ctx-chip" data-context="{{ ctx }}">{{ ctx }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {% if ticklers_due %}
     <section class="gtd-panel gtd-panel-alert">
       <h2>due now <span class="panel-count">{{ ticklers_due | length }}</span>

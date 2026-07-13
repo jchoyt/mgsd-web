@@ -5,20 +5,20 @@
 {% block title %}{{ status }} Actions · Wiki{% endblock %}
 
 {% block content %}
-  <header class="page-header">
-    <h1>{{ status }} actions</h1>
-    <p class="subtle">{{ total }} total · grouped by context</p>
-    <div class="status-filter">
-      {% for s in ['Next', 'Waiting For', 'Future', 'Done'] %}
-      <a href="{{ url_for('gtd_actions', status=s) }}" class="{{ 'active' if status == s }}">{{ s }}</a>
-      {% endfor %}
-    </div>
-  </header>
-
-  {% if grouped %}
   <div class="content-box">
+    <header class="page-header">
+      <h1>{{ status }} actions</h1>
+      <p class="subtle">{{ total }} total · grouped by context</p>
+      <div class="status-filter">
+        {% for s in ['Next', 'Waiting For', 'Future', 'Done'] %}
+        <a href="{{ url_for('gtd_actions', status=s) }}" class="{{ 'active' if status == s }}">{{ s }}</a>
+        {% endfor %}
+      </div>
+    </header>
+
+    {% if grouped %}
     {% for context, items in grouped.items() %}
-    {% if not loop.first %}<hr class="section-divider">{% endif %}
+    <hr class="section-divider">
     <section class="gtd-panel">
       <h2>{{ context }} <span class="panel-count">{{ items | length }}</span></h2>
       {% if status != 'Done' %}{{ gm.quick_add('Action,' ~ status ~ (',' ~ context if context != 'No context' else ''), context) }}{% endif %}
@@ -27,8 +27,9 @@
       </ul>
     </section>
     {% endfor %}
+    {% else %}
+    <hr class="section-divider">
+    <p class="empty-state">No {{ status }} actions. <a href="{{ url_for('new_tiddler', type='Action') }}">Create one.</a></p>
+    {% endif %}
   </div>
-  {% else %}
-  <p class="empty-state">No {{ status }} actions. <a href="{{ url_for('new_tiddler', type='Action') }}">Create one.</a></p>
-  {% endif %}
 {% endblock %}

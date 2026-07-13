@@ -3,17 +3,17 @@
 {% block title %}{{ status }} Projects · Wiki{% endblock %}
 
 {% block content %}
-  <header class="page-header">
-    <h1>{{ status }} projects</h1>
-    <p class="subtle">{{ items | length }} total</p>
-    <div class="status-filter">
-      {% for s in ['Active', 'Someday/Maybe', 'Complete'] %}
-      <a href="{{ url_for('gtd_projects', status=s) }}" class="{{ 'active' if status == s }}">{{ s }}</a>
-      {% endfor %}
-    </div>
-  </header>
-
   <div class="content-box">
+    <header class="page-header">
+      <h1>{{ status }} projects</h1>
+      <p class="subtle">{{ items | length }} total</p>
+      <div class="status-filter">
+        {% for s in ['Active', 'Someday/Maybe', 'Complete'] %}
+        <a href="{{ url_for('gtd_projects', status=s) }}" class="{{ 'active' if status == s }}">{{ s }}</a>
+        {% endfor %}
+      </div>
+    </header>
+
     <section class="gtd-panel">
       <ul class="gtd-list">
         {% for t in items %}{{ gm.project_row(t) }}{% else %}<p class="empty-state">No {{ status }} projects. <a href="{{ url_for('new_tiddler', type='Project') }}">Create one.</a></p>{% endfor %}
