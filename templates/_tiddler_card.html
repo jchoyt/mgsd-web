@@ -97,35 +97,37 @@
     {% if t.tags %}
     <p class="tiddler-tags-line">Tags: {{ t.tags | join(', ') }}</p>
     {% endif %}
-  </article>
 
-  {% if project_actions is not none %}
-  <section class="gtd-panel project-actions">
-    <h2>Actions <span class="panel-count">{{ project_action_total }}</span></h2>
-    {% for status in ['Next', 'Waiting For', 'Future', 'Done'] %}
-    {% if project_actions[status] %}
-    <div class="project-actions-group">
-      <h3>{{ status }} <span class="panel-count">{{ project_actions[status] | length }}</span></h3>
-      <ul class="gtd-list">
-        {% for a in project_actions[status] %}{{ gm.action_row(a, known_projects, known_contexts, hide_project=True) }}{% endfor %}
-      </ul>
-    </div>
-    {% endif %}
-    {% endfor %}
-    {% if project_action_total == 0 %}<p class="muted-inline">No actions assigned to this project yet.</p>{% endif %}
-  </section>
-  {% endif %}
-
-  <aside class="backlinks">
-    <h3>linked from</h3>
-    {% if backlinks %}
-    <ul>
-      {% for title, slug in backlinks %}
-      <li><a href="{{ url_for('view_tiddler', slug=slug) }}">{{ title }}</a></li>
+    {% if project_actions is not none %}
+    <hr class="section-divider">
+    <section class="gtd-panel project-actions">
+      <h2>Actions <span class="panel-count">{{ project_action_total }}</span></h2>
+      {% for status in ['Next', 'Waiting For', 'Future', 'Done'] %}
+      {% if project_actions[status] %}
+      <div class="project-actions-group">
+        <h3>{{ status }} <span class="panel-count">{{ project_actions[status] | length }}</span></h3>
+        <ul class="gtd-list">
+          {% for a in project_actions[status] %}{{ gm.action_row(a, known_projects, known_contexts, hide_project=True) }}{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
       {% endfor %}
-    </ul>
-    {% else %}
-    <p class="muted">nothing links here yet</p>
+      {% if project_action_total == 0 %}<p class="muted-inline">No actions assigned to this project yet.</p>{% endif %}
+    </section>
     {% endif %}
-  </aside>
+
+    <hr class="section-divider">
+    <aside class="backlinks">
+      <h3>linked from</h3>
+      {% if backlinks %}
+      <ul>
+        {% for title, slug in backlinks %}
+        <li><a href="{{ url_for('view_tiddler', slug=slug) }}">{{ title }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">nothing links here yet</p>
+      {% endif %}
+    </aside>
+  </article>
 </div>

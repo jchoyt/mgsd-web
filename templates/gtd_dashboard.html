@@ -19,18 +19,19 @@
   </div>
   {% endif %}
 
-  {% if ticklers_due %}
-  <section class="gtd-panel gtd-panel-alert">
-    <h2>due now <span class="panel-count">{{ ticklers_due | length }}</span>
-      <a class="panel-add" href="{{ url_for('new_tiddler', tags='Tickler') }}" title="new tickler">+</a>
-    </h2>
-    <ul class="gtd-list">
-      {% for t in ticklers_due %}{{ gm.tickler_row(t) }}{% endfor %}
-    </ul>
-  </section>
-  {% endif %}
+  <div class="content-box">
+    {% if ticklers_due %}
+    <section class="gtd-panel gtd-panel-alert">
+      <h2>due now <span class="panel-count">{{ ticklers_due | length }}</span>
+        <a class="panel-add" href="{{ url_for('new_tiddler', tags='Tickler') }}" title="new tickler">+</a>
+      </h2>
+      <ul class="gtd-list">
+        {% for t in ticklers_due %}{{ gm.tickler_row(t) }}{% endfor %}
+      </ul>
+    </section>
+    <hr class="section-divider">
+    {% endif %}
 
-  <div class="gtd-columns">
     <section class="gtd-panel">
       <h2>next actions <span class="panel-count">{{ next_actions | length }}</span>
         <a class="panel-add" href="{{ url_for('new_tiddler', tags='Action,Next') }}" title="open full form for a new next action">+</a>
@@ -42,6 +43,8 @@
       </ul>
     </section>
 
+    <hr class="section-divider">
+
     <section class="gtd-panel">
       <h2>waiting for <span class="panel-count">{{ waiting_actions | length }}</span>
         <a class="panel-add" href="{{ url_for('new_tiddler', tags='Action,Waiting For') }}" title="open full form for a new waiting-for action">+</a>
@@ -52,6 +55,8 @@
         {% for t in waiting_actions[:8] %}{{ gm.action_row(t, known_projects, known_contexts) }}{% else %}<p class="muted-inline">not waiting on anything</p>{% endfor %}
       </ul>
     </section>
+
+    <hr class="section-divider">
 
     <section class="gtd-panel">
       <h2>active projects <span class="panel-count">{{ active_projects | length }}</span>

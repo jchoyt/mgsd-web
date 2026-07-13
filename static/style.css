@@ -204,9 +204,15 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 
 .empty-state { color: var(--ink-soft); }
 
-/* ---------- single tiddler ---------- */
+/* ---------- unified content box ----------
+   One tiddler = one box. The same box also wraps a dashboard/list's sections,
+   so multiple gtd-panels never render as separate stacked boxes — they're
+   divided internally by .section-divider instead. */
+.content-box, .tiddler { background: var(--surface); border: 1px solid var(--border); border-radius: 2px; padding: 28px 32px; }
 
-.tiddler { background: var(--surface); border: 1px solid var(--border); border-radius: 2px; padding: 32px 36px; }
+.section-divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+/* ---------- single tiddler ---------- */
 
 .tiddler-header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .tiddler-header h1 { font-family: var(--font-display); font-size: 30px; margin: 0; }
@@ -250,11 +256,8 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 .save-flash.show { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .save-flash { transition: opacity 0.2s ease; transform: none; } }
 
-/* a project's actions, broken out by status, below its body */
-.project-actions {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 2px;
-  padding: 16px 20px; margin-top: 18px;
-}
+/* a project's actions, broken out by status — a section within the tiddler's
+   own box (see .section-divider above it in the template), not its own box */
 .project-actions h2 {
   font-family: var(--font-display); font-size: 16px; margin: 0 0 4px;
   display: flex; align-items: center; gap: 8px;
@@ -277,7 +280,7 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
   display: flex; gap: 18px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-soft);
 }
 
-.backlinks { margin-top: 22px; padding: 18px 22px; background: var(--accent-soft); border-radius: 2px; }
+/* "linked from" — a section within the tiddler's own box, not its own box */
 .backlinks h3 {
   font-family: var(--font-mono); font-size: 11px; text-transform: uppercase;
   letter-spacing: 0.1em; color: var(--accent); margin: 0 0 8px;
@@ -359,13 +362,10 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
   border-radius: 3px; padding: 0 4px; border: 1px solid var(--border);
 }
 
-.gtd-columns { display: grid; grid-template-columns: 1fr; gap: 18px; }
-
-.gtd-panel {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 2px;
-  padding: 18px 20px; margin-bottom: 18px;
-}
-.gtd-panel-alert { border-color: var(--rust); background: var(--rust-soft); }
+/* a dashboard/list's sections — plain sections inside .content-box, separated
+   by .section-divider in the template rather than each being its own box */
+.gtd-panel-alert h2 { color: var(--rust); }
+.gtd-panel-alert .panel-count { background: var(--rust-soft); color: var(--rust); }
 
 .gtd-panel h2 {
   font-family: var(--font-display); font-size: 16px; margin: 0 0 12px;
@@ -486,13 +486,12 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 }
 .river-card.editing .editor { max-width: none; }
 
-/* view cards: a dashboard/list opened into the river */
-.view-card {
-  border: 1px solid var(--border); border-radius: 2px; background: var(--bg);
-  padding: 8px 20px 20px;
-}
+/* view cards: a dashboard/list opened into the river. No box of its own — the
+   page's own .content-box (or, for a grid of tiddler-cards, nothing) supplies
+   the visual box, so it isn't nested inside a second one. */
+.view-card { padding: 0 2px 4px; }
 .view-card .page-header h1 { font-size: 22px; }
-.view-card-bar { display: flex; justify-content: flex-end; }
+.view-card-bar { display: flex; justify-content: flex-end; padding: 0 2px; }
 .view-card-bar .card-close { font-size: 20px; }
 
 .card-close {

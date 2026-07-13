@@ -72,6 +72,16 @@ antecedent.
   (metadata only, view widgets). Both keep the depends→Future and completed-date logic.
 - Setting an action's dependency bumps it to Future **once** (not enforced after).
 - Don't nest `<form>`s — the interactive row macros contain their own forms.
+- **One box per tiddler/page, sections divided by `<hr class="section-divider">`
+  — not multiple stacked boxes.** `.content-box` (shared with `.tiddler`) is the
+  single visual box; `.gtd-panel` sections inside it carry no border/background of
+  their own. Applies to the single-tiddler view (body + project's actions +
+  backlinks, all one box) and every dashboard/list page (`gtd_dashboard.html`,
+  `gtd_actions.html`, `gtd_ticklers.html`, `cleanup.html`). `.view-card` (a
+  dashboard opened in the river) has no box of its own either, so it doesn't nest
+  a second border around the page's `.content-box`. The `/all`, `/tag/*`, and
+  `/search` listing pages are the deliberate exception — each result is its own
+  tiddler, so each keeps its own `.tiddler-card` box.
 - **Settings / theming:** the color palette is a real user setting stored in the
   `config` slot of `user.json` (`config.palette`). `base.html` sets
   `<html data-theme>` from it (server-rendered, no flash); palettes are

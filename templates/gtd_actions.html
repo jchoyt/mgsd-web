@@ -15,15 +15,20 @@
     </div>
   </header>
 
-  {% for context, items in grouped.items() %}
-  <section class="gtd-panel">
-    <h2>{{ context }} <span class="panel-count">{{ items | length }}</span></h2>
-    {% if status != 'Done' %}{{ gm.quick_add('Action,' ~ status ~ (',' ~ context if context != 'No context' else ''), context) }}{% endif %}
-    <ul class="gtd-list">
-      {% for t in items %}{{ gm.action_row(t, known_projects, known_contexts, hide_context=True) }}{% endfor %}
-    </ul>
-  </section>
+  {% if grouped %}
+  <div class="content-box">
+    {% for context, items in grouped.items() %}
+    {% if not loop.first %}<hr class="section-divider">{% endif %}
+    <section class="gtd-panel">
+      <h2>{{ context }} <span class="panel-count">{{ items | length }}</span></h2>
+      {% if status != 'Done' %}{{ gm.quick_add('Action,' ~ status ~ (',' ~ context if context != 'No context' else ''), context) }}{% endif %}
+      <ul class="gtd-list">
+        {% for t in items %}{{ gm.action_row(t, known_projects, known_contexts, hide_context=True) }}{% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
   {% else %}
   <p class="empty-state">No {{ status }} actions. <a href="{{ url_for('new_tiddler', type='Action') }}">Create one.</a></p>
-  {% endfor %}
+  {% endif %}
 {% endblock %}

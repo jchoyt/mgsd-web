@@ -13,9 +13,11 @@
     </div>
   </header>
 
-  <section class="gtd-panel">
-    <ul class="gtd-list">
-      {% for t in items %}{{ gm.project_row(t) }}{% else %}<p class="empty-state">No {{ status }} projects. <a href="{{ url_for('new_tiddler', type='Project') }}">Create one.</a></p>{% endfor %}
-    </ul>
-  </section>
+  <div class="content-box">
+    <section class="gtd-panel">
+      <ul class="gtd-list">
+        {% for t in items %}{{ gm.project_row(t) }}{% else %}<p class="empty-state">No {{ status }} projects. <a href="{{ url_for('new_tiddler', type='Project') }}">Create one.</a></p>{% endfor %}
+      </ul>
+    </section>
+  </div>
 {% endblock %}
