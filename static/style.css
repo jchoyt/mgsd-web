@@ -456,6 +456,15 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 }
 .river-card.editing .editor { max-width: none; }
 
+/* view cards: a dashboard/list opened into the river */
+.view-card {
+  border: 1px solid var(--border); border-radius: 2px; background: var(--bg);
+  padding: 8px 20px 20px;
+}
+.view-card .page-header h1 { font-size: 22px; }
+.view-card-bar { display: flex; justify-content: flex-end; }
+.view-card-bar .card-close { font-size: 20px; }
+
 .card-close {
   background: none; border: none; cursor: pointer; padding: 0 2px;
   color: var(--ink-soft); font-size: 18px; line-height: 1;

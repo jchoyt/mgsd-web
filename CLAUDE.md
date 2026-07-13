@@ -118,8 +118,16 @@ Also fixed a pre-existing bug: markdown-it ran `html:False`, which escaped the
 place (`_edit_card.html` via `/tiddler/<slug>/edit-card`); save swaps back to the
 view card and cancel discards — all without leaving the river (`swapToEdit` /
 `swapToView` / `bindEditCard` in app.js). No-JS falls back to the full editor page.
-**Next: Phase 3 — dashboards/sidebar into the SPA** (client-side nav, river
-preserved) — this is the larger remaining phase.
+**Phase 3 (dashboards in the SPA) DONE:** sidebar nav + dashboard/tag/search/
+cleanup links open as *view cards* in the river — `openViewCard` lifts the
+`<main>` out of the full-page render (no server changes needed). View cards close,
+their forms (status buttons, quick-add) re-render just that card, and the river's
+tiddler cards are preserved. Only tiddler cards persist in the hash; view cards
+are ephemeral (`.river-card[data-slug]` in `syncHash`). **Next session: Phase 4 —
+polish** (transitions, keyboard open/close/next, permalinks). Known PoC gaps to
+revisit: view cards don't restore on reload; `/new` still full-navigates; a
+dashboard status change doesn't update the same tiddler if it's also open as its
+own card.
 
 ## Not built yet / open threads
 

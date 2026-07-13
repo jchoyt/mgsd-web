@@ -199,7 +199,8 @@
   }
 
   function syncHash() {
-    var slugs = Array.prototype.map.call(river.querySelectorAll(".river-card"), function (c) { return c.dataset.slug; });
+    // Only tiddler cards persist in the hash; view cards (dashboards) are ephemeral.
+    var slugs = Array.prototype.map.call(river.querySelectorAll(".river-card[data-slug]"), function (c) { return c.dataset.slug; }).filter(Boolean);
     var hash = slugs.length ? "#" + slugs.join(":") : "";
     history.replaceState(null, "", location.pathname + location.search + hash);
   }
@@ -273,6 +274,64 @@
     bindCard(fresh);
   }
 
+  // --- view cards: dashboards / lists opened into the river -------------
+  // Any app page (dashboard, tag list, search, cleanup) opens as a card by
+  // lifting the <main> out of its full-page render — no server changes needed.
+
+  function viewCard(url) {
+    return river.querySelector('.river-card.view-card[data-url="' + url + '"]');
+  }
+
+  async function viewCardBody(url) {
+    var res = await fetch(url);
+    if (!res.ok) return null;
+    var doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    var content = doc.querySelector("main.content");
+    if (!content) return null;
+    return '<div class="view-card-bar"><button type="button" class="card-close" title="close" aria-label="close">×</button></div>' + content.innerHTML;
+  }
+
+  function bindViewCard(card) {
+    var url = card.dataset.url;
+    card.querySelectorAll("form.ajax-form").forEach(function (f) {
+      f.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        try { await fetch(f.action, { method: "POST", body: new FormData(f) }); } catch (err) { return; }
+        await refreshViewCard(url);
+      });
+    });
+    card.querySelectorAll(".ctx-chip").forEach(function (chip) {
+      chip.addEventListener("click", function () { setContext(chip.dataset.context); });
+    });
+    var close = card.querySelector(".card-close");
+    if (close) close.addEventListener("click", function () { card.remove(); updateEmpty(); });
+  }
+
+  async function refreshViewCard(url) {
+    var card = viewCard(url);
+    if (!card) return;
+    var body = await viewCardBody(url);
+    if (body == null) return;
+    card.innerHTML = body;
+    bindViewCard(card);
+  }
+
+  async function openViewCard(url) {
+    if (!river) { location.href = url; return; }
+    var existing = viewCard(url);
+    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); return; }
+    var body = await viewCardBody(url);
+    if (body == null) { location.href = url; return; }
+    var card = document.createElement("div");
+    card.className = "river-card view-card";
+    card.dataset.url = url;
+    card.innerHTML = body;
+    river.insertBefore(card, river.firstChild);
+    bindViewCard(card);
+    updateEmpty();
+    card.scrollIntoView({ block: "start" });
+  }
+
   async function openTiddler(slug) {
     if (!river) { location.href = "/#" + slug; return; }
     var existing = riverCard(slug);
@@ -318,9 +377,12 @@
       if (em && river && a.closest(".river-card")) { e.preventDefault(); swapToEdit(em[1]); return; }
       // tiddler link → open in the river
       var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
-      if (!m) return;
-      e.preventDefault();
-      openTiddler(m[1]);
+      if (m) { e.preventDefault(); openTiddler(m[1]); return; }
+      // dashboards / lists → open as a view card in the river
+      if (river && !a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all)(\/|\?|$)/.test(href)) {
+        e.preventDefault();
+        openViewCard(href);
+      }
     });
   }
 

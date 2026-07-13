@@ -452,11 +452,11 @@
             "body": "blue, dark gray, orange, purple\r\ncreate a \"settings\" link at the bottom of the sidebar with the pallet choice as the only current setting. ",
             "tags": [
                 "Action",
-                "Next",
-                "UI changes for Claud to make"
+                "UI changes for Claud to make",
+                "Waiting For"
             ],
             "created": "2026-07-12T14:43:15",
-            "modified": "2026-07-12T20:45:10",
+            "modified": "2026-07-12T20:59:36",
             "due": "",
             "repeat": "",
             "completed": "",
