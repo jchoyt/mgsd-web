@@ -84,6 +84,34 @@ def set_status(t: storage.Tiddler, new_status: str) -> list[str] | None:
     return kept + [new_status]
 
 
+TYPE_TAGS = ("Action", "Project", "Tickler")
+
+
+def convert_type(t: storage.Tiddler, new_type: str) -> dict | None:
+    """Change t's type tag (Action/Project/Tickler) to `new_type`. Drops the
+    other types' status tags and type-only fields (parent, depends_on, due,
+    repeat) — they don't apply anymore — and gives the new type its usual
+    starting status (Next for an Action, Active for a Project; a Tickler has
+    no status tag of its own). Returns an update_tiddler() changes dict, or
+    None if `new_type` isn't recognized."""
+    if new_type not in TYPE_TAGS:
+        return None
+
+    tags = [tag for tag in t.tags
+            if tag not in TYPE_TAGS and tag not in ACTION_STATUSES and tag not in PROJECT_STATUSES]
+    tags.append(new_type)
+    if new_type == "Action":
+        tags.append("Next")
+    elif new_type == "Project":
+        tags.append("Active")
+
+    return {
+        "tags": tags,
+        "completed": completed_date(t.tags, tags, t.completed),
+        "parent": "", "depends_on": "", "due": "", "repeat": "",
+    }
+
+
 def completed_date(prev_tags: list[str], new_tags: list[str], prev_completed: str) -> str:
     """The `completed` date to persist for a save: stamps today when a
     Done/Complete tag is newly applied, clears it if removed, otherwise

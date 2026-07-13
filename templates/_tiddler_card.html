@@ -7,6 +7,14 @@
       <h1>{{ t.title }}</h1>
       <div class="tiddler-actions">
         <a href="{{ url_for('edit_tiddler', slug=t.slug) }}">edit</a>
+        {% set current_type = 'Action' if is_action else ('Project' if is_project else ('Tickler' if is_tickler else '')) %}
+        {% for target in ['Action', 'Project', 'Tickler'] if current_type and target != current_type %}
+        <form class="ajax-form" action="{{ url_for('convert_tiddler_type', slug=t.slug) }}" method="post"
+              onsubmit="return confirm('Convert this {{ current_type }} to a {{ target }}? Clears status, due date, dependency and parent fields specific to {{ current_type }}.');">
+          <input type="hidden" name="type" value="{{ target }}">
+          <button type="submit">→ {{ target }}</button>
+        </form>
+        {% endfor %}
         <form action="{{ url_for('delete', slug=t.slug) }}" method="post" onsubmit="return confirm('Delete this tiddler?');">
           <button type="submit">delete</button>
         </form>

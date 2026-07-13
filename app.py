@@ -233,6 +233,19 @@ def save_gtd_fields(slug):
     return redirect(url_for("view_tiddler", slug=t.slug))
 
 
+@app.route("/tiddler/<slug>/convert", methods=["POST"])
+def convert_tiddler_type(slug):
+    """Switch an Action/Project/Tickler to one of the other two types."""
+    t = storage.load_tiddler(slug)
+    if not t:
+        abort(404)
+    changes = gtd.convert_type(t, request.form.get("type", ""))
+    if changes is None:
+        abort(400, "Unknown type")
+    storage.update_tiddler(t, **changes)
+    return redirect(url_for("view_tiddler", slug=t.slug))
+
+
 @app.route("/tiddler/<slug>/delete", methods=["POST"])
 def delete(slug):
     storage.delete_tiddler(slug)
