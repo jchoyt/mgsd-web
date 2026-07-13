@@ -1,7 +1,9 @@
 {
     "schema": 1,
     "username": "user",
-    "config": {},
+    "config": {
+        "palette": "green"
+    },
     "tiddlers": [
         {
             "slug": "apply-changes-as-they-are-clicked-instead-of-using-a-save-button",
@@ -10,13 +12,13 @@
             "tags": [
                 "Action",
                 "Nasty changes for Claud to make",
-                "Next"
+                "Done"
             ],
             "created": "2026-07-12T08:59:24",
-            "modified": "2026-07-12T09:46:30",
+            "modified": "2026-07-13T09:00:50",
             "due": "",
             "repeat": "",
-            "completed": "",
+            "completed": "2026-07-13",
             "parent": "",
             "depends_on": "Make it behave like a real tiddlywiki"
         },
@@ -198,31 +200,15 @@
             "tags": [
                 "Action",
                 "Nasty changes for Claud to make",
-                "Future"
+                "Done"
             ],
             "created": "2026-07-12T08:58:11",
-            "modified": "2026-07-12T08:58:11",
+            "modified": "2026-07-13T09:00:55",
             "due": "",
             "repeat": "",
-            "completed": "",
+            "completed": "2026-07-13",
             "parent": "",
             "depends_on": "Change data storage to be one file"
-        },
-        {
-            "slug": "nasty-changes-for-claud-to-make",
-            "title": "Nasty changes for Claud to make",
-            "body": "Set of next three changes I'll need",
-            "tags": [
-                "Project",
-                "Active"
-            ],
-            "created": "2026-07-12T08:56:37",
-            "modified": "2026-07-12T08:56:37",
-            "due": "",
-            "repeat": "",
-            "completed": "",
-            "parent": "",
-            "depends_on": ""
         },
         {
             "slug": "only-update-when-i-click-save",
@@ -230,15 +216,15 @@
             "body": "",
             "tags": [
                 "Action",
-                "Next",
                 "Urgent",
-                "Nasty changes for Claud to make"
+                "Nasty changes for Claud to make",
+                "Done"
             ],
             "created": "2026-07-12T09:05:49",
-            "modified": "2026-07-12T09:06:29",
+            "modified": "2026-07-13T09:00:54",
             "due": "",
             "repeat": "",
-            "completed": "",
+            "completed": "2026-07-13",
             "parent": "",
             "depends_on": ""
         },
@@ -424,8 +410,8 @@
                 "Plan the neighborhood block party"
             ],
             "created": "2026-07-12T01:15:49",
-            "modified": "2026-07-11T22:55:38",
-            "due": "2026-09-12",
+            "modified": "2026-07-13T08:40:27",
+            "due": "2026-07-16",
             "repeat": "Weekly",
             "completed": "",
             "parent": "",

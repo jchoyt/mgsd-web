@@ -20,11 +20,28 @@ def _close_tiddler_cache(exc=None):
     storage.close_cache()
 
 
+# Color palettes selectable in Settings; the first is the default. Each slug maps
+# to a [data-theme="slug"] block in style.css.
+PALETTES = [
+    ("green", "Green"),
+    ("blue", "Blue"),
+    ("dark-gray", "Dark gray"),
+    ("orange", "Orange"),
+    ("purple", "Purple"),
+]
+
+
 @app.context_processor
 def inject_sidebar_tags():
     # The sidebar's tag cloud appears on every page, so make it globally
     # available to templates instead of passing it from each route.
     return {"tags": storage.all_tags()}
+
+
+@app.context_processor
+def inject_palette():
+    # base.html sets <html data-theme> from this, on every page.
+    return {"palette": storage.load_config().get("palette", "green")}
 
 
 def _edit_form_context(tag_list, t=None):
@@ -335,6 +352,20 @@ def cleanup_delete(type_name):
     if gtd.delete_old_completed(type_name) < 0:
         abort(404)
     return redirect(url_for("cleanup"))
+
+
+@app.route("/settings", methods=["GET", "POST"])
+def settings():
+    valid = {slug for slug, _ in PALETTES}
+    if request.method == "POST":
+        palette = request.form.get("palette", "green")
+        if palette in valid:
+            config = storage.load_config()
+            config["palette"] = palette
+            storage.save_config(config)
+        return redirect(url_for("settings"))
+    current = storage.load_config().get("palette", "green")
+    return render_template("settings.html", palettes=PALETTES, current=current)
 
 
 if __name__ == "__main__":

@@ -378,8 +378,20 @@
     card.querySelectorAll(".ctx-chip").forEach(function (chip) {
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
     });
+    bindPaletteRadios(card);
     var close = card.querySelector(".card-close");
     if (close) close.addEventListener("click", function () { removeWithAnim(card, function () { commitState(true); }); });
+  }
+
+  // Settings: picking a palette applies it live (on <html>) and saves it.
+  function bindPaletteRadios(root) {
+    root.querySelectorAll('input[name="palette"]').forEach(function (radio) {
+      radio.addEventListener("change", function () {
+        document.documentElement.setAttribute("data-theme", radio.value);
+        var form = radio.closest("form");
+        if (form) fetch(form.action, { method: "POST", body: new FormData(form) });
+      });
+    });
   }
 
   async function refreshViewCard(url) {
@@ -438,8 +450,8 @@
       // tiddler link → open in the river
       var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
       if (m) { e.preventDefault(); openTiddler(m[1]); return; }
-      // dashboards / lists → open as a view card in the river
-      if (river && !a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all)(\/|\?|$)/.test(href)) {
+      // dashboards / lists / settings → open as a view card in the river
+      if (river && !a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings)(\/|\?|$)/.test(href)) {
         e.preventDefault();
         openViewCard(href);
       }
@@ -481,4 +493,5 @@
   applyContextFilter();
   initSidebarTabs();
   initRiver();
+  bindPaletteRadios(document);  // full-page settings (river cards bind their own)
 })();

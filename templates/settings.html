@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Settings · Wiki{% endblock %}
+
+{% block content %}
+  <header class="page-header">
+    <h1>Settings</h1>
+    <p class="subtle">preferences</p>
+  </header>
+
+  <form class="settings-form" action="{{ url_for('settings') }}" method="post" id="settings-form">
+    <fieldset class="settings-group">
+      <legend>color palette</legend>
+      {% for slug, label in palettes %}
+      <label class="palette-option">
+        <input type="radio" name="palette" value="{{ slug }}" {{ 'checked' if slug == current }}>
+        <span class="palette-dot" data-palette="{{ slug }}"></span>
+        {{ label }}
+      </label>
+      {% endfor %}
+    </fieldset>
+    <noscript><p><button type="submit" class="primary">save</button></p></noscript>
+  </form>
+{% endblock %}

@@ -72,6 +72,12 @@ antecedent.
   (metadata only, view widgets). Both keep the depends→Future and completed-date logic.
 - Setting an action's dependency bumps it to Future **once** (not enforced after).
 - Don't nest `<form>`s — the interactive row macros contain their own forms.
+- **Settings / theming:** the color palette is a real user setting stored in the
+  `config` slot of `user.json` (`config.palette`). `base.html` sets
+  `<html data-theme>` from it (server-rendered, no flash); palettes are
+  `:root[data-theme="…"]` blocks in style.css. `/settings` writes the choice; the
+  radios also apply it live via `bindPaletteRadios` in app.js. First real use of
+  the reserved config slot — the pattern to add more settings later.
 - Test tiddlers: create/delete via the app; the user doesn't mind data drift, but
   clean up obvious throwaways.
 
