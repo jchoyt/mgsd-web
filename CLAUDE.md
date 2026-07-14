@@ -45,6 +45,18 @@ URL/key. `due`/`repeat` = ticklers; `completed` = ISO date stamped when Done/Com
 first applied; `parent` = project's parent (sub-projects); `depends_on` = an action's
 antecedent.
 
+**Renames and deletes cascade.** Because relationships are stored as the *title*
+string (an action tagged with its project/context title; `parent`/`depends_on`
+hold titles), `save_tiddler` detects a title change on an existing slug and
+rewrites every reference to the old title across the other tiddlers — tags,
+`parent`, `depends_on` (`storage._rename_references`). `delete_tiddler` does the
+mirror image: it strips the deleted title from other tiddlers' tags and clears
+their `parent`/`depends_on` (`storage._remove_references`). Body `[[wikilinks]]`
+are left alone in both cases.
+**Slug stays frozen** through a rename, so `slug != slugify(new title)`: to *link*
+to a tiddler by title use `storage.slug_for_title` (jinja global `slug_for`), never
+`slugify` — the latter only works for links whose text is the original title.
+
 ## UX model — IMPORTANT, this was deliberately chosen
 
 - **No standalone view mode.** Clicking any tiddler opens its **view page**

@@ -2,18 +2,13 @@
 {% import "_gtd_macros.html" as gm %}
 {% set known_projects = gtd.project_names() | sort %}
 {% set known_contexts = gtd.context_names() | sort %}
-{% block title %}{{ status }} Actions · Wiki{% endblock %}
+{% block title %}Next Actions · Wiki{% endblock %}
 
 {% block content %}
   <div class="content-box">
     <header class="page-header">
-      <div class="page-title-row"><h1>{{ status }} actions</h1></div>
+      <div class="page-title-row"><h1>next actions</h1></div>
       <p class="subtle">{{ total }} total · grouped by context</p>
-      <div class="status-filter">
-        {% for s in ['Next', 'Waiting For', 'Future', 'Done'] %}
-        <a href="{{ url_for('gtd_actions', status=s) }}" class="{{ 'active' if status == s }}">{{ s }}</a>
-        {% endfor %}
-      </div>
     </header>
 
     {% if grouped %}
@@ -21,15 +16,15 @@
     <hr class="section-divider">
     <section class="gtd-panel">
       <h2>{{ context }} <span class="panel-count">{{ items | length }}</span></h2>
-      {% if status != 'Done' %}{{ gm.quick_add('Action,' ~ status ~ (',' ~ context if context != 'No context' else ''), context) }}{% endif %}
+      {{ gm.quick_add('Action,Next' ~ (',' ~ context if context != 'No context' else ''), context) }}
       <ul class="gtd-list">
-        {% for t in items %}{{ gm.action_row(t, known_projects, known_contexts, hide_context=True) }}{% endfor %}
+        {% for t in items %}{{ gm.action_row(t, known_projects, known_contexts) }}{% endfor %}
       </ul>
     </section>
     {% endfor %}
     {% else %}
     <hr class="section-divider">
-    <p class="empty-state">No {{ status }} actions. <a href="{{ url_for('new_tiddler', type='Action') }}">Create one.</a></p>
+    <p class="empty-state">No next actions. <a href="{{ url_for('new_tiddler', type='Action') }}">Create one.</a></p>
     {% endif %}
 
     <hr class="section-divider">

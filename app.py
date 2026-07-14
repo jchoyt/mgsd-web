@@ -6,6 +6,7 @@ import gtd
 
 app = Flask(__name__)
 app.jinja_env.globals["gtd"] = gtd  # lets templates call gtd.action_status(t) etc. directly
+app.jinja_env.globals["slug_for"] = storage.slug_for_title  # title → tiddler slug (e.g. [P] project links)
 
 
 @app.before_request
@@ -297,19 +298,23 @@ def gtd_dashboard():
 
 @app.route("/gtd/actions")
 def gtd_actions():
-    status = request.args.get("status", "Next")
-    exclude = "Done" if status != "Done" else None
-    items = gtd.actions(status=status, exclude_status=exclude)
+    # Deliberately Next-only: this page is the "next actions" list. Other
+    # statuses (Waiting For / Future / Done) are surfaced elsewhere.
+    items = gtd.actions(status="Next")
     grouped = gtd.group_actions_by_context(items)
-    return render_template("gtd_actions.html", grouped=grouped, status=status, total=len(items))
+    return render_template("gtd_actions.html", grouped=grouped, total=len(items))
 
 
 @app.route("/gtd/projects")
 def gtd_projects():
-    status = request.args.get("status", "Active")
-    exclude = "Complete" if status != "Complete" else None
-    items = gtd.projects(status=status, exclude_status=exclude)
-    return render_template("gtd_projects.html", items=items, status=status)
+    # A two-column dashboard, not a single switchable list: active on the left;
+    # someday/maybe then complete on the right.
+    return render_template(
+        "gtd_projects.html",
+        active=gtd.projects(status="Active"),
+        someday=gtd.projects(status="Someday/Maybe"),
+        complete=gtd.projects(status="Complete"),
+    )
 
 
 @app.route("/gtd/ticklers")

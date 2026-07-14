@@ -156,6 +156,57 @@ def load_tiddler(slug: str) -> Tiddler | None:
     return _tiddler_from_dict(td) if td else None
 
 
+def slug_for_title(title: str) -> str:
+    """Resolve a tiddler title to its (stable) slug. Slugs are frozen at
+    creation, so a renamed tiddler's slug no longer equals slugify(its title) —
+    callers that need to *link* to a tiddler by title must go through here, not
+    slugify. Falls back to slugify for a title with no matching tiddler, so a
+    link to a not-yet-created page still points somewhere sensible."""
+    doc = _get_doc()
+    td = next((td for td in doc["tiddlers"] if td.get("title") == title), None)
+    return td["slug"] if td else slugify(title)
+
+
+def _rename_references(tiddlers: list[dict], old_title: str, new_title: str, skip_slug: str) -> None:
+    """A tiddler was renamed old_title → new_title. Update every reference to it
+    held by the OTHER tiddlers so relationships survive the rename: tag-based
+    links (an action/tickler tagged with a project's or context's title) and the
+    title-valued `parent` (sub-project) and `depends_on` (dependency) fields.
+    Body [[wikilinks]] are left as-is. Purely a string swap — no GTD knowledge."""
+    for td in tiddlers:
+        if td.get("slug") == skip_slug:
+            continue
+        tags = td.get("tags")
+        if tags and old_title in tags:
+            renamed, seen = [], set()
+            for tag in tags:
+                tag = new_title if tag == old_title else tag
+                if tag not in seen:  # drop a dup if new_title was already a tag
+                    seen.add(tag)
+                    renamed.append(tag)
+            td["tags"] = renamed
+        if td.get("parent") == old_title:
+            td["parent"] = new_title
+        if td.get("depends_on") == old_title:
+            td["depends_on"] = new_title
+
+
+def _remove_references(tiddlers: list[dict], title: str) -> None:
+    """A tiddler titled `title` was deleted. Strip every now-dangling reference
+    to it from the surviving tiddlers: drop it from `tags` (an action/tickler
+    tagged with a deleted project's or context's title) and clear the
+    title-valued `parent` (a sub-project's parent) and `depends_on` (an action's
+    antecedent) fields. The counterpart to `_rename_references`."""
+    for td in tiddlers:
+        tags = td.get("tags")
+        if tags and title in tags:
+            td["tags"] = [tag for tag in tags if tag != title]
+        if td.get("parent") == title:
+            td["parent"] = ""
+        if td.get("depends_on") == title:
+            td["depends_on"] = ""
+
+
 def save_tiddler(
     title: str,
     body: str,
@@ -175,6 +226,10 @@ def save_tiddler(
         if slug:
             pos = next((i for i, td in enumerate(tiddlers) if td.get("slug") == slug), None)
             created = tiddlers[pos].get("created", now) if pos is not None else now
+            if pos is not None:
+                old_title = tiddlers[pos].get("title", "")
+                if old_title and old_title != title:
+                    _rename_references(tiddlers, old_title, title, slug)
         else:
             slug = slugify(title)
             pos = next((i for i, td in enumerate(tiddlers) if td.get("slug") == slug), None)
@@ -215,9 +270,10 @@ def update_tiddler(t: Tiddler, **changes) -> Tiddler:
 def delete_tiddler(slug: str) -> None:
     with _write_lock:
         doc = _load_doc()
-        kept = [td for td in doc["tiddlers"] if td.get("slug") != slug]
-        if len(kept) != len(doc["tiddlers"]):
-            doc["tiddlers"] = kept
+        gone = next((td for td in doc["tiddlers"] if td.get("slug") == slug), None)
+        if gone is not None:
+            doc["tiddlers"] = [td for td in doc["tiddlers"] if td.get("slug") != slug]
+            _remove_references(doc["tiddlers"], gone.get("title", ""))
             _save_doc(doc["username"], doc)
         _cache_put(doc)
 

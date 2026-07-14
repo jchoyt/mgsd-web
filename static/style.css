@@ -151,7 +151,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* ---------- content ---------- */
 
-.content { padding: 40px 48px; max-width: 980px; }
+/* Full width: fill the shell's main column. The 48px side padding makes the
+   right margin equal to the gap between the sidebar and the river's left edge. */
+.content { padding: 40px 48px; }
 
 .page-header h1 {
   font-family: var(--font-display);
@@ -364,6 +366,11 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
   border-radius: 3px; padding: 0 4px; border: 1px solid var(--border);
 }
 
+/* projects dashboard: two columns inside the single .content-box — active on
+   the left, someday/maybe + complete stacked on the right */
+.project-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; align-items: start; }
+@media (max-width: 780px) { .project-columns { grid-template-columns: 1fr; } }
+
 /* a dashboard/list's sections — plain sections inside .content-box, separated
    by .section-divider in the template rather than each being its own box */
 .gtd-panel-alert h2 { color: var(--rust); }
@@ -401,10 +408,13 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 }
 .gtd-title { color: var(--ink); font-size: 14px; flex-grow: 1; }
 .gtd-title:hover { text-decoration: underline; }
+.gtd-title-cell { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.gtd-title-cell > .gtd-title { flex: 0 1 auto; }
 .row-indicator {
   font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft);
-  cursor: help; text-decoration: none;
+  cursor: pointer; text-decoration: none;
 }
+.row-indicator:hover { text-decoration: underline; color: var(--ink); }
 .gtd-row-tags { display: flex; gap: 5px; flex-shrink: 0; }
 .gtd-row-tags .tag { font-size: 9.5px; }
 
