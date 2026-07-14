@@ -175,7 +175,9 @@ sanitization before multi-user.
 
 ## Not built yet / open threads
 
-- **Projects Dashboard** — a placeholder link in the Review tab that goes nowhere.
+- **Projects Dashboard** — an intentional placeholder link in the Review tab
+  (currently a no-op). **Keep it** — the user plans to build this out; don't
+  remove it as a "dead link."
 - Autosave currently only on the view widgets; vanilla edit + quick-add keep buttons
   (by user preference).
 - Multi-user (the storage seam is ready), auth/hosting, transclusion.
