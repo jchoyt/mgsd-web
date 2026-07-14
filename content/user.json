@@ -2,7 +2,7 @@
     "schema": 1,
     "username": "user",
     "config": {
-        "palette": "green"
+        "palette": "purple"
     },
     "tiddlers": [
         {
@@ -15,7 +15,7 @@
                 "Done"
             ],
             "created": "2026-07-12T08:59:24",
-            "modified": "2026-07-13T09:00:50",
+            "modified": "2026-07-13T22:08:35",
             "due": "",
             "repeat": "",
             "completed": "2026-07-13",
@@ -31,13 +31,13 @@
                 "Call",
                 "Errand",
                 "Reorganize the garage and build floor-to-ceiling shelving",
-                "Done"
+                "Next"
             ],
             "created": "2026-07-11T22:43:00",
-            "modified": "2026-07-12T13:46:16",
+            "modified": "2026-07-13T13:54:58",
             "due": "",
             "repeat": "",
-            "completed": "2026-07-12",
+            "completed": "",
             "parent": "",
             "depends_on": "Buy paint and brushes"
         },
@@ -46,14 +46,14 @@
             "title": "Buy paint and brushes",
             "body": "See [[Paint the fence]].",
             "tags": [
-                "Action",
-                "Next",
                 "Call",
                 "Errand",
-                "Paint the fence"
+                "Paint the fence",
+                "Action",
+                "Next"
             ],
             "created": "2026-07-12T01:15:49",
-            "modified": "2026-07-12T14:09:49",
+            "modified": "2026-07-13T20:27:08",
             "due": "",
             "repeat": "",
             "completed": "",
@@ -122,10 +122,10 @@
                 "Done"
             ],
             "created": "2026-07-12T08:57:30",
-            "modified": "2026-07-12T12:08:59",
+            "modified": "2026-07-13T22:08:36",
             "due": "",
             "repeat": "",
-            "completed": "2026-07-12",
+            "completed": "2026-07-13",
             "parent": "",
             "depends_on": ""
         },
@@ -203,7 +203,7 @@
                 "Done"
             ],
             "created": "2026-07-12T08:58:11",
-            "modified": "2026-07-13T09:00:55",
+            "modified": "2026-07-13T20:58:34",
             "due": "",
             "repeat": "",
             "completed": "2026-07-13",
@@ -217,14 +217,13 @@
             "tags": [
                 "Action",
                 "Urgent",
-                "Nasty changes for Claud to make",
-                "Done"
+                "Next"
             ],
             "created": "2026-07-12T09:05:49",
-            "modified": "2026-07-13T09:00:54",
+            "modified": "2026-07-13T21:36:06",
             "due": "",
             "repeat": "",
-            "completed": "2026-07-13",
+            "completed": "",
             "parent": "",
             "depends_on": ""
         },
@@ -237,7 +236,7 @@
                 "Active"
             ],
             "created": "2026-07-12T01:15:49",
-            "modified": "2026-07-12T20:27:49",
+            "modified": "2026-07-13T21:28:24",
             "due": "",
             "repeat": "",
             "completed": "",
@@ -317,7 +316,7 @@
                 "Next"
             ],
             "created": "2026-07-11T22:26:53",
-            "modified": "2026-07-12T09:46:34",
+            "modified": "2026-07-13T13:55:01",
             "due": "",
             "repeat": "",
             "completed": "",
@@ -467,12 +466,17 @@
             "depends_on": ""
         },
         {
-            "slug": "testing-new-tiddler-creation",
-            "title": "Testing new tiddler creation",
+            "slug": "this-should-be-urge-t",
+            "title": "This should be urge t",
             "body": "",
-            "tags": [],
-            "created": "2026-07-13T13:27:22",
-            "modified": "2026-07-13T13:27:22",
+            "tags": [
+                "Action",
+                "Urgent",
+                "Reorganize the garage and build floor-to-ceiling shelving",
+                "Next"
+            ],
+            "created": "2026-07-13T13:53:24",
+            "modified": "2026-07-13T13:55:02",
             "due": "",
             "repeat": "",
             "completed": "",
