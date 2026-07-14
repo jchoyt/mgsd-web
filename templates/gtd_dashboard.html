@@ -39,7 +39,7 @@
       </h2>
       {{ gm.quick_add('Action,Next', 'next') }}
       <ul class="gtd-list">
-        {% for t in next_actions[:8] %}{{ gm.action_row(t, known_projects, known_contexts) }}{% else %}<p class="muted-inline">nothing next</p>{% endfor %}
+        {% for t in next_actions[:8] %}{{ gm.action_row(t, known_projects, known_contexts) }}{% else %}<li class="muted-inline">nothing next</li>{% endfor %}
       </ul>
     </section>
 
@@ -52,7 +52,7 @@
       </h2>
       {{ gm.quick_add('Action,Waiting For', 'waiting') }}
       <ul class="gtd-list">
-        {% for t in waiting_actions[:8] %}{{ gm.action_row(t, known_projects, known_contexts) }}{% else %}<p class="muted-inline">not waiting on anything</p>{% endfor %}
+        {% for t in waiting_actions[:8] %}{{ gm.action_row(t, known_projects, known_contexts) }}{% else %}<li class="muted-inline">not waiting on anything</li>{% endfor %}
       </ul>
     </section>
 
@@ -65,7 +65,7 @@
       </h2>
       {{ gm.quick_add('Project,Active', 'active-projects') }}
       <ul class="gtd-list">
-        {% for t in active_projects[:8] %}{{ gm.project_row(t) }}{% else %}<p class="muted-inline">no active projects</p>{% endfor %}
+        {% for t in active_projects[:8] %}{{ gm.project_row(t) }}{% else %}<li class="muted-inline">no active projects</li>{% endfor %}
       </ul>
     </section>
   </div>

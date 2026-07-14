@@ -133,7 +133,11 @@
     if (!a) return;
     var href = a.getAttribute("href");
     var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
-    if (mode === "view" && river && m) { openTiddler(m[1]); return; }  // open into the river
+    if (river && m) {  // open into the river; for edit, swap to the editor once it's in
+      var opened = openTiddler(m[1]);
+      if (mode === "edit") opened.then(function () { swapToEdit(m[1]); });
+      return;
+    }
     window.location.href = href + (mode === "edit" ? "/edit" : "");
   }
 
@@ -493,9 +497,26 @@
     });
   }
 
+  // The sidebar search submits a GET to /search, which would navigate away from
+  // the river. Open the results as a view card instead (openViewCard falls back
+  // to opening the river on "/" when there's none on the current page). An empty
+  // query is left to navigate normally.
+  function initSearchForm() {
+    var form = document.querySelector("form.search");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+      var input = form.querySelector('input[name="q"]');
+      var q = input ? input.value.trim() : "";
+      if (!q) return;
+      e.preventDefault();
+      openViewCard(form.getAttribute("action") + "?q=" + encodeURIComponent(q));
+    });
+  }
+
   function initRiver() {
     river = document.getElementById("river");
     initLinkInterception();  // links work from any page (dashboards → /#slug)
+    initSearchForm();
     if (river) {
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward

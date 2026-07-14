@@ -12,7 +12,7 @@
     <section class="gtd-panel gtd-panel-alert">
       <h2>due now <span class="panel-count">{{ due | length }}</span></h2>
       <ul class="gtd-list">
-        {% for t in due %}{{ gm.tickler_row(t) }}{% else %}<p class="muted-inline">nothing due</p>{% endfor %}
+        {% for t in due %}{{ gm.tickler_row(t) }}{% else %}<li class="muted-inline">nothing due</li>{% endfor %}
       </ul>
     </section>
 
@@ -21,7 +21,7 @@
     <section class="gtd-panel">
       <h2>upcoming <span class="panel-count">{{ upcoming | length }}</span></h2>
       <ul class="gtd-list">
-        {% for t in upcoming %}{{ gm.tickler_row(t) }}{% else %}<p class="muted-inline">nothing scheduled</p>{% endfor %}
+        {% for t in upcoming %}{{ gm.tickler_row(t) }}{% else %}<li class="muted-inline">nothing scheduled</li>{% endfor %}
       </ul>
     </section>
 
