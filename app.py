@@ -135,8 +135,7 @@ def tiddler_edit_card(slug):
     return render_template("_edit_card.html", **_edit_form_context(t.tags, t=t))
 
 
-@app.route("/new")
-def new_tiddler():
+def _new_tiddler_context():
     # Quick-create links (e.g. "+ Action") pass ?type=Action to prefill the
     # right starting tags. Dashboard panel "+" links pass ?tags=... directly
     # so a new item can start in a specific status (e.g. "Action,Waiting For").
@@ -150,7 +149,19 @@ def new_tiddler():
             "Project": ["Project", "Active"],
             "Tickler": ["Tickler"],
         }.get(prefill_type, [])
-    return render_template("edit.html", **_edit_form_context(tag_list, t=None))
+    return _edit_form_context(tag_list, t=None)
+
+
+@app.route("/new")
+def new_tiddler():
+    return render_template("edit.html", **_new_tiddler_context())
+
+
+@app.route("/new/card")
+def new_tiddler_card():
+    """The vanilla editor for a brand-new tiddler as a bare fragment, so the
+    story river can open the new-tiddler form as a card instead of navigating."""
+    return render_template("_edit_card.html", **_new_tiddler_context())
 
 
 @app.route("/save", methods=["POST"])

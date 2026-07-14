@@ -161,10 +161,17 @@ too. A change on any card (`status`, inline edit, delete) re-renders every other
 open card via `syncCards()` — so the same tiddler shown in two places stays in
 sync — skipping cards mid-edit. River card titles are unified at 22px.
 
-Remaining niceties (not scoped, optional): `/new` still full-navigates; the
-full-page (direct-URL) tiddler view isn't JS-enhanced (autosaves full-reload, the
-no-JS path); status colors + a few shadows are hardcoded to the green palette;
-markdown-it `html:True` needs sanitization before multi-user.
+The new-tiddler form opens in the river too: `/new` links are intercepted and
+`openNewCard` loads the bare editor fragment from `/new/card` (same prefill
+`?type=`/`?tags=` params) as a card on top. It has an empty `data-slug` so it's
+ephemeral (no hash token); on save, `bindEditCard` reads the new slug from the
+`/save` redirect's `res.url`, swaps to that tiddler's view card, and commits it
+to the hash; cancel just drops the card. No-JS falls back to the full `/new` page.
+
+Remaining niceties (not scoped, optional): the full-page (direct-URL) tiddler
+view isn't JS-enhanced (autosaves full-reload, the no-JS path); status colors + a
+few shadows are hardcoded to the green palette; markdown-it `html:True` needs
+sanitization before multi-user.
 
 ## Not built yet / open threads
 

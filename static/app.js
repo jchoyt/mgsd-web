@@ -342,17 +342,37 @@
 
   function bindEditCard(editCard) {
     var slug = editCard.dataset.slug;
+    var isNew = !slug;  // a brand-new-tiddler editor has no slug yet
     var form = editCard.querySelector("form.ajax-edit");
     if (form) form.addEventListener("submit", async function (e) {
+      if (e.defaultPrevented) return;
       e.preventDefault();
-      try { await fetch(form.action, { method: "POST", body: new FormData(form) }); }
+      var res;
+      try { res = await fetch(form.action, { method: "POST", body: new FormData(form) }); }
       catch (err) { form.submit(); return; }
       flashSaved();
-      await swapToView(slug);
+      if (isNew) {
+        // /save redirects to the new tiddler's view; fetch follows it, so
+        // res.url carries the freshly-minted slug. Swap the editor for that
+        // tiddler's view card and record it in the hash.
+        var m = res.url.match(/\/tiddler\/([^\/#?]+)$/);
+        if (!m) { location.href = res.url; return; }
+        editCard.dataset.slug = m[1];
+        await swapToView(m[1]);
+        commitState(true);
+      } else {
+        await swapToView(slug);
+      }
       await syncCards();
     });
     var cancel = editCard.querySelector(".edit-cancel");
-    if (cancel) cancel.addEventListener("click", function (e) { e.preventDefault(); swapToView(slug); });
+    if (cancel) cancel.addEventListener("click", function (e) {
+      e.preventDefault();
+      // Cancelling a new-tiddler editor just drops the card (nothing was saved);
+      // cancelling an edit of an existing tiddler returns to its view card.
+      if (isNew) removeWithAnim(editCard, function () { commitState(true); });
+      else swapToView(slug);
+    });
   }
 
   async function swapToView(slug) {
@@ -495,6 +515,22 @@
     if (card) removeWithAnim(card, function () { commitState(true); });
   }
 
+  // Open the new-tiddler editor as a card on top of the river. The unsaved card
+  // has an empty data-slug, so it contributes no hash token (ephemeral until
+  // saved); on save, bindEditCard swaps it for the new tiddler's view card.
+  async function openNewCard(url) {
+    if (!river) { location.href = url; return; }
+    var res = await fetch(url.replace(/^\/new/, "/new/card"));
+    if (!res.ok) { location.href = url; return; }
+    var tmp = document.createElement("div");
+    tmp.innerHTML = (await res.text()).trim();
+    var editCard = tmp.firstElementChild;
+    insertTop(editCard);
+    bindEditCard(editCard);
+    var title = editCard.querySelector(".title-input");
+    if (title) title.focus();
+  }
+
   // Intercept tiddler links app-wide: open in the river instead of navigating.
   // (An /edit link is left alone so it still opens the vanilla editor for now.)
   function initLinkInterception() {
@@ -509,6 +545,8 @@
       // tiddler link → open in the river
       var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
       if (m) { e.preventDefault(); openTiddler(m[1]); return; }
+      // new-tiddler form → open the editor as a card in the river
+      if (/^\/new(\/|\?|$)/.test(href)) { e.preventDefault(); openNewCard(href); return; }
       // dashboards / lists / settings → open as a view card in the river
       // (openViewCard falls back to opening the river on "/" when there's no
       // river on the current page, same as openTiddler above)
