@@ -15,9 +15,13 @@
     </header>
 
     <section class="gtd-panel">
+      {% if status != 'Complete' %}{{ gm.quick_add('Project,' ~ status, 'projects') }}{% endif %}
       <ul class="gtd-list">
-        {% for t in items %}{{ gm.project_row(t) }}{% else %}<p class="empty-state">No {{ status }} projects. <a href="{{ url_for('new_tiddler', type='Project') }}">Create one.</a></p>{% endfor %}
+        {% for t in items %}{{ gm.project_row(t) }}{% else %}<li class="empty-state">No {{ status }} projects. <a href="{{ url_for('new_tiddler', type='Project') }}">Create one.</a></li>{% endfor %}
       </ul>
     </section>
+
+    <hr class="section-divider">
+    <a class="new-btn-inline" href="{{ url_for('new_tiddler', type='Project') }}">+ new project</a>
   </div>
 {% endblock %}

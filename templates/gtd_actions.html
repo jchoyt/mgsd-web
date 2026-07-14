@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_gtd_macros.html" as gm %}
-{% set known_projects = gtd.project_names() %}
-{% set known_contexts = gtd.context_names() %}
+{% set known_projects = gtd.project_names() | sort %}
+{% set known_contexts = gtd.context_names() | sort %}
 {% block title %}{{ status }} Actions · Wiki{% endblock %}
 
 {% block content %}
@@ -31,5 +31,8 @@
     <hr class="section-divider">
     <p class="empty-state">No {{ status }} actions. <a href="{{ url_for('new_tiddler', type='Action') }}">Create one.</a></p>
     {% endif %}
+
+    <hr class="section-divider">
+    <a class="new-btn-inline" href="{{ url_for('new_tiddler', type='Action') }}">+ new action</a>
   </div>
 {% endblock %}
