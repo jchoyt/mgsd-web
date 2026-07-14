@@ -215,7 +215,9 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 /* ---------- single tiddler ---------- */
 
 .tiddler-header, .page-title-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
-.tiddler-header h1 { font-family: var(--font-display); font-size: 30px; margin: 0; }
+/* 22px to match a dashboard/list view card's title (.view-card .page-header h1),
+   so a tiddler card and a dashboard card sit at the same title scale in the river. */
+.tiddler-header h1 { font-family: var(--font-display); font-size: 22px; margin: 0; }
 
 .tiddler-actions { display: flex; gap: 14px; font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
 .tiddler-actions form { display: inline; }

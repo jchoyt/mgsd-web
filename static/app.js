@@ -305,10 +305,11 @@
         try { await fetch(f.action, { method: "POST", body: new FormData(f) }); }
         catch (err) { f.submit(); return; }
         // Delete removes the card from the river instead of re-rendering it
-        // (the tiddler is gone; re-fetching would 404).
-        if (isDelete) { closeCard(card.dataset.slug); return; }
+        // (the tiddler is gone; re-fetching would 404). Other cards still get
+        // synced so any list that referenced it drops the row.
+        if (isDelete) { closeCard(card.dataset.slug); syncCards(); return; }
         flashSaved();
-        await refreshCard(card.dataset.slug);
+        await syncCards();
       });
     });
     var close = card.querySelector(".card-close");
@@ -348,6 +349,7 @@
       catch (err) { form.submit(); return; }
       flashSaved();
       await swapToView(slug);
+      await syncCards();
     });
     var cancel = editCard.querySelector(".edit-cancel");
     if (cancel) cancel.addEventListener("click", function (e) { e.preventDefault(); swapToView(slug); });
@@ -398,7 +400,7 @@
         if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
         try { await fetch(f.action, { method: "POST", body: new FormData(f) }); } catch (err) { return; }
-        await refreshViewCard(url);
+        await syncCards();
       });
     });
     card.querySelectorAll(".ctx-chip").forEach(function (chip) {
@@ -427,6 +429,25 @@
     if (body == null) return;
     card.innerHTML = body;
     bindViewCard(card);
+    applyContextFilter();
+  }
+
+  // Re-render every open card from the server, so a change made on one card (a
+  // status flip, an inline edit, a delete) shows up on any other card that
+  // displays the same tiddler — the classic case being a tiddler open as its
+  // own card while a dashboard listing it is also open. Cards mid-edit are
+  // skipped so an in-progress edit isn't thrown away. Each card is looked up
+  // live by slug/url inside refreshCard/refreshViewCard, so replacing one
+  // never invalidates the others.
+  async function syncCards() {
+    if (!river) return;
+    var cards = Array.prototype.slice.call(river.querySelectorAll(".river-card"));
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (c.classList.contains("editing")) continue;
+      if (c.dataset.slug) await refreshCard(c.dataset.slug);
+      else if (c.dataset.url) await refreshViewCard(c.dataset.url);
+    }
   }
 
   async function openViewCard(url) {
