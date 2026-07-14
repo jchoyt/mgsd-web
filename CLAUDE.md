@@ -70,6 +70,9 @@ antecedent.
   `depends_on`, etc.).
 - Two save endpoints: `/save` (full form: vanilla editor, quick-add) and `/fields`
   (metadata only, view widgets). Both keep the depends→Future and completed-date logic.
+- A form that guards with `onsubmit="return confirm(...)"` **must** be an `ajax-form`
+  in the river (its native submit is blocked, and the JS handlers honor Cancel via
+  the `e.defaultPrevented` bail). A non-`ajax-form` confirm still full-navigates.
 - Setting an action's dependency bumps it to Future **once** (not enforced after).
 - Don't nest `<form>`s — the interactive row macros contain their own forms.
 - **One box per tiddler/page, sections divided by `<hr class="section-divider">`
@@ -148,9 +151,20 @@ whole stack (dashboards included) via `reconcile()`; cards animate in (one-shot
 cursored row opens it into the river. **The SPA is functionally complete
 (phases 1–4).**
 
-Remaining niceties (not scoped, optional): `/new` still full-navigates; a
-dashboard status change doesn't sync to the same tiddler if it's also open as its
-own card; markdown-it `html:True` needs sanitization before multi-user.
+**Post-phase consistency pass (DONE):** an `onsubmit` `confirm()` returning
+Cancel now actually cancels — the `ajax-form` submit handlers (`bindCard`/
+`bindViewCard`/`bindMain`) bail on `e.defaultPrevented` (the inline confirm sets
+it). Delete on a river card and cleanup's "delete all" are now `ajax-form`s that
+stay in the river (delete removes just that card; cleanup re-renders in place)
+instead of full-navigating. Sidebar search and keyboard `e` open into the river
+too. A change on any card (`status`, inline edit, delete) re-renders every other
+open card via `syncCards()` — so the same tiddler shown in two places stays in
+sync — skipping cards mid-edit. River card titles are unified at 22px.
+
+Remaining niceties (not scoped, optional): `/new` still full-navigates; the
+full-page (direct-URL) tiddler view isn't JS-enhanced (autosaves full-reload, the
+no-JS path); status colors + a few shadows are hardcoded to the green palette;
+markdown-it `html:True` needs sanitization before multi-user.
 
 ## Not built yet / open threads
 
