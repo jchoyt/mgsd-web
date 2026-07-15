@@ -13,6 +13,37 @@
 
   function main() { return document.querySelector("main.content"); }
 
+  // --- dirty tracking / explicit save ----------------------------------
+  // Every mutation now only updates the server's in-memory copy; disk isn't
+  // touched until the sidebar "Save" button POSTs /save-all. `dirty` mirrors
+  // the server's unsaved state so the Save button can flag it and beforeunload
+  // can warn. Seeded from the server on load (data-dirty) so a reload with
+  // still-unsaved changes shows up correctly.
+  var dirty = document.body.dataset.dirty === "true";
+
+  function saveButton() { return document.querySelector(".sidebar-save"); }
+
+  function updateSaveButton() {
+    var btn = saveButton();
+    if (btn) btn.classList.toggle("has-changes", dirty);
+  }
+
+  function markDirty() { dirty = true; updateSaveButton(); }
+  function clearDirty() { dirty = false; updateSaveButton(); }
+
+  function initSaveButton() {
+    var form = document.querySelector(".sidebar-save-form");
+    if (!form) return;
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      try {
+        await fetch(form.action, { method: "POST", headers: { "X-Requested-With": "fetch" } });
+      } catch (err) { form.submit(); return; }  // fall back to a normal POST
+      clearDirty();
+      flashSaved();
+    });
+  }
+
   // --- in-place submit + refresh ---------------------------------------
 
   async function ajaxSubmit(form) {
@@ -24,6 +55,7 @@
       form.submit();  // network hiccup: fall back to a normal submit
       return;
     }
+    markDirty();  // change is in the server's memory, not yet on disk
     if (flash) flashSaved();
     await refreshMain(refocusPanel);
   }
@@ -304,6 +336,7 @@
         e.preventDefault();
         try { await fetch(f.action, { method: "POST", body: new FormData(f) }); }
         catch (err) { f.submit(); return; }
+        markDirty();
         // Delete removes the card from the river instead of re-rendering it
         // (the tiddler is gone; re-fetching would 404). Other cards still get
         // synced so any list that referenced it drops the row.
@@ -350,6 +383,7 @@
       var res;
       try { res = await fetch(form.action, { method: "POST", body: new FormData(form) }); }
       catch (err) { form.submit(); return; }
+      markDirty();
       flashSaved();
       if (isNew) {
         // /save redirects to the new tiddler's view; fetch follows it, so
@@ -420,6 +454,7 @@
         if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
         try { await fetch(f.action, { method: "POST", body: new FormData(f) }); } catch (err) { return; }
+        markDirty();
         await syncCards();
       });
     });
@@ -437,7 +472,7 @@
       radio.addEventListener("change", function () {
         document.documentElement.setAttribute("data-theme", radio.value);
         var form = radio.closest("form");
-        if (form) fetch(form.action, { method: "POST", body: new FormData(form) });
+        if (form) { fetch(form.action, { method: "POST", body: new FormData(form) }); markDirty(); }
       });
     });
   }
@@ -604,10 +639,17 @@
     if (saved) activate(saved);
   }
 
+  // Warn before leaving with changes that live only in the server's memory.
+  window.addEventListener("beforeunload", function (e) {
+    if (dirty) { e.preventDefault(); e.returnValue = ""; }
+  });
+
   document.addEventListener("keydown", onKey);
   bindMain();
   applyContextFilter();
   initSidebarTabs();
   initRiver();
+  initSaveButton();
+  updateSaveButton();  // reflect server-seeded dirty state on load
   bindPaletteRadios(document);  // full-page settings (river cards bind their own)
 })();

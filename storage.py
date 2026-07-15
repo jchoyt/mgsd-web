@@ -22,14 +22,21 @@ touching anything above this module:
     (Mongo/Dynamo/Firestore, keyed by username) is the whole migration.
   - everything else operates on the in-memory document dict.
 
-Writes are serialized with a lock and written atomically (temp file + rename),
-since one file now holds everything a user owns. No Flask/web dependency here.
+**Explicit-save model.** The process keeps each user's document in memory as the
+authoritative working copy: every read and write operates on it directly, and
+nothing touches disk until `flush()` is called (wired to the sidebar "Save"
+button). This is deliberate — the app targets a cheap cloud document store where
+writes cost money, so every change is batched into one explicit save. A per-user
+dirty flag records whether the working copy has changes not yet on disk, so the
+UI can warn before they're lost.
+
+Writes are serialized with a lock; a flush is written atomically (temp file +
+rename), since one file holds everything a user owns. No Flask/web dependency.
 """
 
 import re
 import json
 import threading
-import contextvars
 from datetime import datetime
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
@@ -110,37 +117,41 @@ def _save_doc(username: str, doc: dict) -> None:
     tmp.replace(path)  # atomic rename: a crash mid-write can't corrupt the live file
 
 
-# --- per-request cache ------------------------------------------------------
-# A single render reads the whole doc many times (tag cloud + GTD queries); an
-# open cache loads it once. Writes always re-read from the backend under the
-# lock, so a stale cache can never cause a lost write. contextvars keeps
-# concurrent requests isolated with no web-framework dependency.
+# --- in-memory working copy -------------------------------------------------
+# The process holds each user's document in memory and treats it as the single
+# authoritative copy: reads and writes both operate on it in place. The doc is
+# loaded from disk once, on first access; after that disk is untouched until
+# flush() writes it back. `_dirty` names the users whose in-memory copy has
+# changes not yet persisted.
 
-_cache: contextvars.ContextVar = contextvars.ContextVar("user_doc_cache", default=None)
-
-
-def open_cache() -> None:
-    _cache.set({})
-
-
-def close_cache() -> None:
-    _cache.set(None)
+_memory: dict[str, dict] = {}
+_dirty: set[str] = set()
 
 
 def _get_doc(username: str = DEFAULT_USER) -> dict:
-    box = _cache.get()
-    if box is not None and username in box:
-        return box[username]
-    doc = _load_doc(username)
-    if box is not None:
-        box[username] = doc
+    doc = _memory.get(username)
+    if doc is None:
+        doc = _load_doc(username)
+        _memory[username] = doc
     return doc
 
 
-def _cache_put(doc: dict) -> None:
-    box = _cache.get()
-    if box is not None:
-        box[doc["username"]] = doc
+def is_dirty(username: str = DEFAULT_USER) -> bool:
+    """True if the in-memory working copy has changes not yet written to disk."""
+    return username in _dirty
+
+
+def flush(username: str = DEFAULT_USER) -> bool:
+    """Persist the in-memory working copy to disk. Returns True if a write
+    happened, False if there was nothing unsaved. This is the *only* path that
+    writes tiddler/config changes to disk — every mutation below just updates
+    memory and marks the user dirty."""
+    with _write_lock:
+        if username not in _dirty:
+            return False
+        _save_doc(username, _get_doc(username))
+        _dirty.discard(username)
+        return True
 
 
 # --- tiddler API (unchanged surface for gtd.py / app.py / wikitext.py) -------
@@ -221,7 +232,7 @@ def save_tiddler(
     """Create a new tiddler, or update an existing one if slug is given."""
     now = datetime.now().isoformat(timespec="seconds")
     with _write_lock:
-        doc = _load_doc()  # authoritative read, bypassing any request cache
+        doc = _get_doc()  # the in-memory working copy is authoritative
         tiddlers = doc["tiddlers"]
         if slug:
             pos = next((i for i, td in enumerate(tiddlers) if td.get("slug") == slug), None)
@@ -244,8 +255,7 @@ def save_tiddler(
             tiddlers[pos] = record
         else:
             tiddlers.append(record)
-        _save_doc(doc["username"], doc)
-        _cache_put(doc)
+        _dirty.add(doc["username"])
     return t
 
 
@@ -269,13 +279,12 @@ def update_tiddler(t: Tiddler, **changes) -> Tiddler:
 
 def delete_tiddler(slug: str) -> None:
     with _write_lock:
-        doc = _load_doc()
+        doc = _get_doc()
         gone = next((td for td in doc["tiddlers"] if td.get("slug") == slug), None)
         if gone is not None:
             doc["tiddlers"] = [td for td in doc["tiddlers"] if td.get("slug") != slug]
             _remove_references(doc["tiddlers"], gone.get("title", ""))
-            _save_doc(doc["username"], doc)
-        _cache_put(doc)
+            _dirty.add(doc["username"])
 
 
 def all_tags() -> dict[str, int]:
@@ -295,7 +304,6 @@ def load_config() -> dict:
 
 def save_config(config: dict) -> None:
     with _write_lock:
-        doc = _load_doc()
+        doc = _get_doc()
         doc["config"] = dict(config)
-        _save_doc(doc["username"], doc)
-        _cache_put(doc)
+        _dirty.add(doc["username"])

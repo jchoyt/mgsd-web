@@ -23,10 +23,19 @@ reimplemented as a Flask app. Single user for now; being built toward multi-user
   `content/<username>.json`** (`{schema, username, config, tiddlers:[...]}`),
   username is `"user"` for now. The `_load_doc`/`_save_doc` pair is the only code
   that knows it's a file — swap those for a document store to go multi-user.
-  Writes are lock-serialized + atomic (temp file + rename). A contextvar request
-  cache (opened/closed by Flask hooks) collapses repeated reads. Public API
-  (`list/load/save/update_tiddler`, `delete`, `all_tags`, `open/close_cache`) is
-  stable — keep it that way so upper layers don't churn.
+  **Explicit-save model:** the process holds the doc in memory (`_memory`) as the
+  authoritative working copy; every mutation (`save/update/delete_tiddler`,
+  `save_config`) edits memory in place and marks the user dirty (`_dirty`). Disk
+  is untouched until `flush()` writes it back — wired to the sidebar "Save"
+  button (`/save-all`). This is deliberate: the app targets a cheap cloud
+  document store where writes cost money, so changes batch into one explicit
+  save. `is_dirty()` reports unsaved state (injected into every page as
+  `is_dirty` / `<body data-dirty>`; app.js mirrors it to warn on unload).
+  `flush()` is lock-serialized + atomic (temp file + rename). Public API
+  (`list/load/save/update_tiddler`, `delete`, `all_tags`, `is_dirty`, `flush`) is
+  stable — keep it that way so upper layers don't churn. **Nothing else writes to
+  disk** — a new mutation path must go through the in-memory doc + `_dirty`, not
+  its own `_save_doc`.
 - `gtd.py` — GTD logic over `storage.Tiddler`, no Flask. Type & status are **tags**
   (Action/Project/Context/Tickler; Next/Waiting For/Future/Done, Active/Someday-Maybe/
   Complete). Relationships: an action links to a project/context by being **tagged
@@ -82,6 +91,15 @@ to a tiddler by title use `storage.slug_for_title` (jinja global `slug_for`), ne
   `depends_on`, etc.).
 - Two save endpoints: `/save` (full form: vanilla editor, quick-add) and `/fields`
   (metadata only, view widgets). Both keep the depends→Future and completed-date logic.
+  Neither persists to disk anymore — they mutate the in-memory doc (see storage's
+  explicit-save model); `/save-all` (sidebar "Save") is the only disk write.
+- **Dirty tracking is mirrored client-side** in app.js (`dirty`, `markDirty()`,
+  `clearDirty()`): every ajax mutation handler calls `markDirty()` after its POST,
+  the sidebar Save button shows a dot (`.sidebar-save.has-changes`), and
+  `beforeunload` warns while dirty. It's seeded from the server on load via
+  `<body data-dirty>` (so a reload with unsaved changes still shows dirty). **A new
+  ajax mutation path must call `markDirty()`** or the Save button/unload guard
+  won't know. The Save button POSTs `/save-all` then `clearDirty()`s.
 - A form that guards with `onsubmit="return confirm(...)"` **must** be an `ajax-form`
   in the river (its native submit is blocked, and the JS handlers honor Cancel via
   the `e.defaultPrevented` bail). A non-`ajax-form` confirm still full-navigates.

@@ -519,8 +519,20 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 
 /* ---------- settings ---------- */
 
+.sidebar-bottom { margin-top: auto; padding-top: 12px; }
+
+.sidebar-save-form { margin: 0 0 6px; }
+.sidebar-save {
+  display: block; width: 100%; text-align: left; padding: 0; cursor: pointer;
+  background: none; border: none;
+  color: rgba(255,255,255,0.7); font-family: var(--font-mono); font-size: 12px;
+}
+.sidebar-save:hover { color: #fff; }
+/* Dirty state: unsaved in-memory changes. The dot draws the eye to Save. */
+.sidebar-save.has-changes { color: #fff; }
+.sidebar-save.has-changes::after { content: " ●"; color: var(--rust); font-size: 10px; }
+
 .sidebar-settings {
-  margin-top: auto; padding-top: 12px;
   color: rgba(255,255,255,0.7); font-family: var(--font-mono); font-size: 12px;
 }
 .sidebar-settings:hover { color: #fff; text-decoration: none; }

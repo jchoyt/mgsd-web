@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body data-dirty="{{ 'true' if is_dirty else 'false' }}">
   <div class="shell">
     <aside class="sidebar">
       <a class="brand" href="{{ url_for('index') }}">
@@ -60,7 +60,12 @@
         </ul>
       </div>
 
-      <a class="sidebar-settings" href="{{ url_for('settings') }}">settings</a>
+      <div class="sidebar-bottom">
+        <form class="sidebar-save-form" action="{{ url_for('save_all') }}" method="post">
+          <button type="submit" class="sidebar-save{{ ' has-changes' if is_dirty else '' }}">save</button>
+        </form>
+        <a class="sidebar-settings" href="{{ url_for('settings') }}">settings</a>
+      </div>
     </aside>
 
     <main class="content">

@@ -9,18 +9,6 @@ app.jinja_env.globals["gtd"] = gtd  # lets templates call gtd.action_status(t) e
 app.jinja_env.globals["slug_for"] = storage.slug_for_title  # title → tiddler slug (e.g. [P] project links)
 
 
-@app.before_request
-def _open_tiddler_cache():
-    # A single render calls list_tiddlers() many times; cache it for the
-    # duration of the request so the directory is read once, not repeatedly.
-    storage.open_cache()
-
-
-@app.teardown_request
-def _close_tiddler_cache(exc=None):
-    storage.close_cache()
-
-
 # Color palettes selectable in Settings; the first is the default. Each slug maps
 # to a [data-theme="slug"] block in style.css.
 PALETTES = [
@@ -43,6 +31,13 @@ def inject_sidebar_tags():
 def inject_palette():
     # base.html sets <html data-theme> from this, on every page.
     return {"palette": storage.load_config().get("palette", "green")}
+
+
+@app.context_processor
+def inject_dirty():
+    # The sidebar "Save" button and the beforeunload guard read this to know
+    # whether the in-memory working copy has changes not yet written to disk.
+    return {"is_dirty": storage.is_dirty()}
 
 
 def _edit_form_context(tag_list, t=None):
@@ -381,6 +376,17 @@ def cleanup_delete(type_name):
     if gtd.delete_old_completed(type_name) < 0:
         abort(404)
     return redirect(url_for("cleanup"))
+
+
+@app.route("/save-all", methods=["POST"])
+def save_all():
+    """Flush the in-memory working copy to disk — the sidebar "Save" button.
+    Every other write endpoint only mutates memory; this is where changes are
+    actually persisted."""
+    storage.flush()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return ("", 204)  # ajax path: app.js clears the dirty flag itself
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.route("/settings", methods=["GET", "POST"])
