@@ -3,8 +3,40 @@
    inside view.html for the full-page / no-JS view. #}
 <div class="river-card" data-slug="{{ t.slug }}">
   <article class="tiddler">
+    {# "Close" checkbox left of the title: mark this item done/complete without
+       leaving its detail view. Actions toggle Done↔Next and Projects
+       Complete↔Active (mirroring the dashboard row checkboxes); a Tickler posts
+       to its complete endpoint so a repeating one still rolls its due date
+       forward. `closed` also strikes the title through. #}
+    {% if is_action %}{% set closed = gtd.action_status(t) == 'Done' %}
+    {% elif is_project %}{% set closed = gtd.project_status(t) == 'Complete' %}
+    {% elif is_tickler %}{% set closed = 'Done' in t.tags %}
+    {% else %}{% set closed = false %}{% endif %}
     <header class="tiddler-header">
-      <h1>{{ t.title }}</h1>
+      <div class="tiddler-title-row">
+        {% if is_action %}
+        <form class="ajax-form done-form" action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post">
+          <input type="hidden" name="status" value="{{ 'Next' if closed else 'Done' }}">
+          <label class="done-checkbox" title="{{ 'Reopen (mark Next)' if closed else 'Close (mark Done)' }}">
+            <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
+          </label>
+        </form>
+        {% elif is_project %}
+        <form class="ajax-form done-form" action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post">
+          <input type="hidden" name="status" value="{{ 'Active' if closed else 'Complete' }}">
+          <label class="done-checkbox" title="{{ 'Reopen (mark Active)' if closed else 'Close (mark Complete)' }}">
+            <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
+          </label>
+        </form>
+        {% elif is_tickler %}
+        <form class="ajax-form done-form" action="{{ url_for('gtd_tickler_complete', slug=t.slug) }}" method="post">
+          <label class="done-checkbox" title="{{ 'Completed' if closed else ('Close (mark done)' if not t.repeat or t.repeat == 'Once' else 'Complete and reschedule') }}">
+            <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
+          </label>
+        </form>
+        {% endif %}
+        <h1{{ ' class=is-done' | safe if closed }}>{{ t.title }}</h1>
+      </div>
       <div class="tiddler-actions">
         <a href="{{ url_for('edit_tiddler', slug=t.slug) }}">edit</a>
         {% set current_type = 'Action' if is_action else ('Project' if is_project else ('Tickler' if is_tickler else '')) %}

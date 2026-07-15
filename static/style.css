@@ -220,6 +220,10 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 /* 22px to match a dashboard/list view card's title (.view-card .page-header h1),
    so a tiddler card and a dashboard card sit at the same title scale in the river. */
 .tiddler-header h1 { font-family: var(--font-display); font-size: 22px; margin: 0; }
+/* Close checkbox + title share a row; the box sits just left of the title. */
+.tiddler-title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tiddler-title-row .done-form { display: flex; flex-shrink: 0; }
+.tiddler-header h1.is-done { text-decoration: line-through; color: var(--ink-soft); }
 
 .tiddler-actions { display: flex; gap: 14px; font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
 .tiddler-actions form { display: inline; }
