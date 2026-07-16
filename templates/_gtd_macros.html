@@ -84,6 +84,41 @@
 </li>
 {% endmacro %}
 
+{% macro panel(title, count, add_tags=None, add_title=None, view_all=None, alert=False) %}
+{# A dashboard section: the titled <h2> (count badge, optional "+" new-item link
+   and "view all" link) plus whatever body is passed via {% call %} (a list, a
+   quick-add + list, a project_group, …). One place owns the panel chrome so a
+   new view just supplies a title and a body. #}
+<section class="gtd-panel{{ ' gtd-panel-alert' if alert }}">
+  <h2>{{ title }} <span class="panel-count">{{ count }}</span>
+    {%- if add_tags %} <a class="panel-add" href="{{ url_for('new_tiddler', tags=add_tags) }}" title="{{ add_title or ('new ' ~ title) }}">+</a>{% endif %}
+    {%- if view_all %} <a class="panel-link" href="{{ view_all }}">view all</a>{% endif %}
+  </h2>
+  {{ caller() }}
+</section>
+{% endmacro %}
+
+{% macro project_group(grouped, known_projects, known_contexts, empty_msg='nothing here') %}
+{# Render actions bucketed by project (from gtd.group_actions_by_project): a
+   small project subheading over each group's rows. hide_project drops the row's
+   [P] indicator since the subheading already names the project. #}
+{%- if grouped %}
+  {% for project, items in grouped.items() %}
+  <div class="proj-group">
+    <h3 class="proj-group-head">
+      {% if project != 'No project' %}<a href="{{ url_for('view_tiddler', slug=slug_for(project)) }}">{{ project }}</a>{% else %}<span class="proj-none">{{ project }}</span>{% endif %}
+      <span class="panel-count">{{ items | length }}</span>
+    </h3>
+    <ul class="gtd-list">
+      {% for t in items %}{{ action_row(t, known_projects, known_contexts, hide_project=True) }}{% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+{%- else %}
+  <ul class="gtd-list"><li class="muted-inline">{{ empty_msg }}</li></ul>
+{%- endif %}
+{% endmacro %}
+
 {% macro project_row(t) %}
 {% set status = gtd.project_status(t) %}
 <li class="gtd-row">

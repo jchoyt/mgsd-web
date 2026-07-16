@@ -13,32 +13,29 @@
 
     <div class="project-columns">
       <div class="project-col">
-        <section class="gtd-panel">
-          <h2>active <span class="panel-count">{{ active | length }}</span></h2>
+        {% call gm.panel('active', active | length) %}
           {{ gm.quick_add('Project,Active', 'active-projects') }}
           <ul class="gtd-list">
             {% for t in active %}{{ gm.project_row(t) }}{% else %}<li class="muted-inline">no active projects</li>{% endfor %}
           </ul>
-        </section>
+        {% endcall %}
       </div>
 
       <div class="project-col">
-        <section class="gtd-panel">
-          <h2>someday / maybe <span class="panel-count">{{ someday | length }}</span></h2>
+        {% call gm.panel('someday / maybe', someday | length) %}
           {{ gm.quick_add('Project,Someday/Maybe', 'someday-projects') }}
           <ul class="gtd-list">
             {% for t in someday %}{{ gm.project_row(t) }}{% else %}<li class="muted-inline">nothing on the someday list</li>{% endfor %}
           </ul>
-        </section>
+        {% endcall %}
 
         <hr class="section-divider">
 
-        <section class="gtd-panel">
-          <h2>complete <span class="panel-count">{{ complete | length }}</span></h2>
+        {% call gm.panel('complete', complete | length) %}
           <ul class="gtd-list">
             {% for t in complete %}{{ gm.project_row(t) }}{% else %}<li class="muted-inline">nothing completed yet</li>{% endfor %}
           </ul>
-        </section>
+        {% endcall %}
       </div>
     </div>
 

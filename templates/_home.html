@@ -1,0 +1,42 @@
+{% import "_gtd_macros.html" as gm %}
+{% set known_projects = gtd.project_names() | sort %}
+{% set known_contexts = gtd.context_names() | sort %}
+{% set next_total = next_grouped.values() | map('length') | sum %}
+{% set waiting_total = waiting_grouped.values() | map('length') | sum %}
+{% set future_total = future_grouped.values() | map('length') | sum %}
+<div class="content-box home-view">
+  <header class="page-header">
+    <div class="page-title-row"><h1>home</h1></div>
+    <p class="subtle">your working view · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>n</kbd>/<kbd>w</kbd>/<kbd>f</kbd> status · <kbd>d</kbd> done · <kbd>c</kbd> capture</p>
+  </header>
+
+  <div class="home-columns">
+    <div class="home-col">
+      {% if ticklers_due %}
+      {% call gm.panel('due now', ticklers_due | length, add_tags='Tickler', add_title='new tickler', alert=True) %}
+        <ul class="gtd-list">
+          {% for t in ticklers_due %}{{ gm.tickler_row(t) }}{% endfor %}
+        </ul>
+      {% endcall %}
+
+      <hr class="section-divider">
+      {% endif %}
+
+      {% call gm.panel('next actions', next_total, add_tags='Action,Next', add_title='new next action') %}
+        {{ gm.project_group(next_grouped, known_projects, known_contexts, empty_msg='nothing next') }}
+      {% endcall %}
+    </div>
+
+    <div class="home-col">
+      {% call gm.panel('future', future_total, add_tags='Action,Future', add_title='new future action') %}
+        {{ gm.project_group(future_grouped, known_projects, known_contexts, empty_msg='nothing on the back burner') }}
+      {% endcall %}
+
+      <hr class="section-divider">
+
+      {% call gm.panel('waiting for', waiting_total, add_tags='Action,Waiting For', add_title='new waiting-for action') %}
+        {{ gm.project_group(waiting_grouped, known_projects, known_contexts, empty_msg='not waiting on anything') }}
+      {% endcall %}
+    </div>
+  </div>
+</div>

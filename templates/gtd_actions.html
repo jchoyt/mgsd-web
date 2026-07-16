@@ -14,13 +14,12 @@
     {% if grouped %}
     {% for context, items in grouped.items() %}
     <hr class="section-divider">
-    <section class="gtd-panel">
-      <h2>{{ context }} <span class="panel-count">{{ items | length }}</span></h2>
+    {% call gm.panel(context, items | length) %}
       {{ gm.quick_add('Action,Next' ~ (',' ~ context if context != 'No context' else ''), context) }}
       <ul class="gtd-list">
         {% for t in items %}{{ gm.action_row(t, known_projects, known_contexts) }}{% endfor %}
       </ul>
-    </section>
+    {% endcall %}
     {% endfor %}
     {% else %}
     <hr class="section-divider">

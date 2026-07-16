@@ -69,9 +69,17 @@ def _edit_form_context(tag_list, t=None):
 
 @app.route("/")
 def index():
-    # Home is the story river; it fills itself from the URL hash client-side.
-    recent = sorted(storage.list_tiddlers(), key=lambda t: t.modified, reverse=True)[:12]
-    return render_template("river.html", recent=recent)
+    # Home is the story river; it fills itself from the URL hash client-side. Its
+    # empty state (first load / all cards closed) is the home working view: due
+    # ticklers + Next/Waiting actions on the left, Future on the right, each list
+    # grouped by project.
+    return render_template(
+        "river.html",
+        ticklers_due=gtd.ticklers_due(),
+        next_grouped=gtd.group_actions_by_project(gtd.actions(status="Next", exclude_status="Done")),
+        waiting_grouped=gtd.group_actions_by_project(gtd.actions(status="Waiting For", exclude_status="Done")),
+        future_grouped=gtd.group_actions_by_project(gtd.actions(status="Future", exclude_status="Done")),
+    )
 
 
 @app.route("/all")

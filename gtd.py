@@ -18,6 +18,7 @@ This module only knows about storage.Tiddler — no Flask dependency.
 """
 
 from datetime import date, timedelta
+from typing import Callable
 from dateutil.relativedelta import relativedelta
 
 import storage
@@ -143,6 +144,10 @@ def context_of(t: storage.Tiddler, known_contexts: set[str]) -> str:
     return next((tag for tag in t.tags if tag in known_contexts), "No context")
 
 
+def project_of(t: storage.Tiddler, known_projects: set[str]) -> str:
+    return next((tag for tag in t.tags if tag in known_projects), "No project")
+
+
 def context_tags(t: storage.Tiddler, known_contexts: set[str]) -> list[str]:
     """All of t's tags that are registered context names (usually one, but
     nothing stops tagging an action with more than one)."""
@@ -207,13 +212,27 @@ def projects(status: str | None = None, exclude_status: str | None = None) -> li
     return sorted(items, key=lambda t: display_name(t).lower())
 
 
-def group_actions_by_context(items: list[storage.Tiddler]) -> dict[str, list[storage.Tiddler]]:
-    known = context_names()
+def group_by(items: list[storage.Tiddler],
+             key_fn: Callable[[storage.Tiddler], str]) -> dict[str, list[storage.Tiddler]]:
+    """Bucket items into a dict keyed by key_fn(item), with the keys sorted.
+    The shared shape behind grouping by context or by project."""
     groups: dict[str, list[storage.Tiddler]] = {}
     for t in items:
-        ctx = context_of(t, known)
-        groups.setdefault(ctx, []).append(t)
+        groups.setdefault(key_fn(t), []).append(t)
     return dict(sorted(groups.items()))
+
+
+def group_actions_by_context(items: list[storage.Tiddler]) -> dict[str, list[storage.Tiddler]]:
+    known = context_names()
+    return group_by(items, lambda t: context_of(t, known))
+
+
+def group_actions_by_project(items: list[storage.Tiddler]) -> dict[str, list[storage.Tiddler]]:
+    """Bucket actions under their linked project title (an action's first project
+    tag; "No project" if it has none), the same way group_actions_by_context does
+    for contexts. Groups are sorted by project name."""
+    known = project_names()
+    return group_by(items, lambda t: project_of(t, known))
 
 
 def actions_for_project(project_title: str) -> list[storage.Tiddler]:

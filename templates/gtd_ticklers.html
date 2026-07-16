@@ -9,21 +9,19 @@
       <p class="subtle">date-deferred items — repeating ones reschedule themselves when completed</p>
     </header>
 
-    <section class="gtd-panel gtd-panel-alert">
-      <h2>due now <span class="panel-count">{{ due | length }}</span></h2>
+    {% call gm.panel('due now', due | length, alert=True) %}
       <ul class="gtd-list">
         {% for t in due %}{{ gm.tickler_row(t) }}{% else %}<li class="muted-inline">nothing due</li>{% endfor %}
       </ul>
-    </section>
+    {% endcall %}
 
     <hr class="section-divider">
 
-    <section class="gtd-panel">
-      <h2>upcoming <span class="panel-count">{{ upcoming | length }}</span></h2>
+    {% call gm.panel('upcoming', upcoming | length) %}
       <ul class="gtd-list">
         {% for t in upcoming %}{{ gm.tickler_row(t) }}{% else %}<li class="muted-inline">nothing scheduled</li>{% endfor %}
       </ul>
-    </section>
+    {% endcall %}
 
     <hr class="section-divider">
     <a class="new-btn-inline" href="{{ url_for('new_tiddler', type='Tickler') }}">+ new tickler</a>

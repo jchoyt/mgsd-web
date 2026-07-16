@@ -81,6 +81,12 @@
     var fresh = doc.querySelector("main.content");
     if (!fresh) { window.location.reload(); return; }
     main().replaceWith(fresh);
+    // On "/", <main> holds #river; replacing it detaches the old node, so
+    // re-point `river` at the fresh one (the home view's forms live in #river-empty
+    // and route through here). No cards are open when the home view is showing, so
+    // nothing is lost. Elsewhere there's no #river and this is just null.
+    river = document.getElementById("river");
+    if (river) updateEmpty();
     bindMain();
     applyContextFilter();
     if (refocusPanel) {

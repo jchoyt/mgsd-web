@@ -21,52 +21,37 @@
     {% endif %}
 
     {% if ticklers_due %}
-    <section class="gtd-panel gtd-panel-alert">
-      <h2>due now <span class="panel-count">{{ ticklers_due | length }}</span>
-        <a class="panel-add" href="{{ url_for('new_tiddler', tags='Tickler') }}" title="new tickler">+</a>
-      </h2>
+    {% call gm.panel('due now', ticklers_due | length, add_tags='Tickler', add_title='new tickler', alert=True) %}
       <ul class="gtd-list">
         {% for t in ticklers_due %}{{ gm.tickler_row(t) }}{% endfor %}
       </ul>
-    </section>
+    {% endcall %}
     <hr class="section-divider">
     {% endif %}
 
-    <section class="gtd-panel">
-      <h2>next actions <span class="panel-count">{{ next_actions | length }}</span>
-        <a class="panel-add" href="{{ url_for('new_tiddler', tags='Action,Next') }}" title="open full form for a new next action">+</a>
-        <a class="panel-link" href="{{ url_for('gtd_actions', status='Next') }}">view all</a>
-      </h2>
+    {% call gm.panel('next actions', next_actions | length, add_tags='Action,Next', add_title='open full form for a new next action', view_all=url_for('gtd_actions', status='Next')) %}
       {{ gm.quick_add('Action,Next', 'next') }}
       <ul class="gtd-list">
         {% for t in next_actions[:8] %}{{ gm.action_row(t, known_projects, known_contexts) }}{% else %}<li class="muted-inline">nothing next</li>{% endfor %}
       </ul>
-    </section>
+    {% endcall %}
 
     <hr class="section-divider">
 
-    <section class="gtd-panel">
-      <h2>waiting for <span class="panel-count">{{ waiting_actions | length }}</span>
-        <a class="panel-add" href="{{ url_for('new_tiddler', tags='Action,Waiting For') }}" title="open full form for a new waiting-for action">+</a>
-        <a class="panel-link" href="{{ url_for('gtd_actions', status='Waiting For') }}">view all</a>
-      </h2>
+    {% call gm.panel('waiting for', waiting_actions | length, add_tags='Action,Waiting For', add_title='open full form for a new waiting-for action', view_all=url_for('gtd_actions', status='Waiting For')) %}
       {{ gm.quick_add('Action,Waiting For', 'waiting') }}
       <ul class="gtd-list">
         {% for t in waiting_actions[:8] %}{{ gm.action_row(t, known_projects, known_contexts) }}{% else %}<li class="muted-inline">not waiting on anything</li>{% endfor %}
       </ul>
-    </section>
+    {% endcall %}
 
     <hr class="section-divider">
 
-    <section class="gtd-panel">
-      <h2>active projects <span class="panel-count">{{ active_projects | length }}</span>
-        <a class="panel-add" href="{{ url_for('new_tiddler', tags='Project,Active') }}" title="open full form for a new active project">+</a>
-        <a class="panel-link" href="{{ url_for('gtd_projects', status='Active') }}">view all</a>
-      </h2>
+    {% call gm.panel('active projects', active_projects | length, add_tags='Project,Active', add_title='open full form for a new active project', view_all=url_for('gtd_projects', status='Active')) %}
       {{ gm.quick_add('Project,Active', 'active-projects') }}
       <ul class="gtd-list">
         {% for t in active_projects[:8] %}{{ gm.project_row(t) }}{% else %}<li class="muted-inline">no active projects</li>{% endfor %}
       </ul>
-    </section>
+    {% endcall %}
   </div>
 {% endblock %}
