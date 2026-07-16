@@ -17,6 +17,38 @@ venv/bin/python app.py    # serves http://localhost:5000, debug reload on
 Dependencies: Flask, markdown-it-py, PyYAML (used only by the one-off migration
 script now), python-dateutil.
 
+## Tests
+
+`pytest` unit + integration tests live in `tests/`, layered the same way the
+code is: `test_storage.py` (persistence, the explicit-save model, rename/delete
+cascades), `test_gtd.py` (GTD logic), `test_wikitext.py` (rendering + backlinks),
+and `test_app.py` (Flask routes through the test client).
+
+Install the dev dependencies (pytest, on top of the app's) and run the suite from
+the project root:
+
+```
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/python -m pytest
+```
+
+**Run the suite before every commit** and keep it green — add or update tests
+alongside behavior changes.
+
+Useful variations:
+
+```
+venv/bin/python -m pytest -v                 # verbose, one line per test
+venv/bin/python -m pytest tests/test_gtd.py  # a single file
+venv/bin/python -m pytest -k rename          # tests matching an expression
+```
+
+The tests never touch your real data. An `autouse` fixture in
+`tests/conftest.py` redirects `storage.DATA_DIR` to a throwaway pytest tmp dir
+and clears storage's in-memory caches before/after each test, so every test
+starts from an empty document with nothing on disk (`content/user.json` is left
+alone).
+
 ## How it's organized
 
 Layered, each layer with no dependency on the one above it:

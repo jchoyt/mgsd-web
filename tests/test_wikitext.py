@@ -1,0 +1,97 @@
+"""Unit tests for wikitext.py — body rendering (macros, wikilinks, markdown)
+and the backlink index."""
+
+import wikitext
+
+
+# --- wikilink resolution ---------------------------------------------------
+
+def test_wikilink_to_existing_tiddler_is_plain_wikilink(make_tiddler):
+    make_tiddler("Target Page")
+    html = wikitext.render("See [[Target Page]]")
+    assert 'href="/tiddler/target-page"' in html
+    assert 'class="wikilink"' in html
+    assert "wikilink-missing" not in html
+
+
+def test_wikilink_to_missing_tiddler_marked_missing():
+    html = wikitext.render("See [[Ghost]]")
+    assert "wikilink-missing" in html
+    assert 'href="/tiddler/ghost"' in html
+
+
+def test_wikilink_with_label(make_tiddler):
+    make_tiddler("Real Title")
+    html = wikitext.render("[[click here|Real Title]]")
+    assert ">click here</a>" in html
+    assert 'href="/tiddler/real-title"' in html
+
+
+def test_extract_links_returns_titles_not_labels():
+    links = wikitext.extract_links("[[A]] and [[label|B]] and text")
+    assert links == {"A", "B"}
+
+
+# --- markdown --------------------------------------------------------------
+
+def test_markdown_renders_and_injected_anchors_survive(make_tiddler):
+    # html:True must be on so the injected <a> for a wikilink isn't escaped
+    make_tiddler("Page")
+    html = wikitext.render("**bold** and [[Page]]")
+    assert "<strong>bold</strong>" in html
+    assert "<a " in html  # anchor rendered as real HTML, not escaped
+
+
+# --- macros ----------------------------------------------------------------
+
+def test_macro_today_expands_to_iso_date():
+    from datetime import date
+    html = wikitext.render("<<today>>")
+    assert date.today().isoformat() in html
+
+
+def test_macro_count_by_tag(make_tiddler):
+    make_tiddler("P1", tags=["Project"])
+    make_tiddler("P2", tags=["Project"])
+    make_tiddler("A1", tags=["Action"])
+    html = wikitext.render('<<count tag:"Project">>')
+    assert "2" in html
+
+
+def test_macro_list_emits_wikilinks_that_resolve(make_tiddler):
+    make_tiddler("Alpha", tags=["Project"])
+    make_tiddler("Beta", tags=["Project"])
+    html = wikitext.render('<<list tag:"Project">>')
+    # list emits [[links]] which then resolve to anchors
+    assert 'href="/tiddler/alpha"' in html
+    assert 'href="/tiddler/beta"' in html
+
+
+def test_macro_list_empty_message(make_tiddler):
+    html = wikitext.render('<<list tag:"Nonexistent">>')
+    assert "no tiddlers found" in html
+
+
+def test_unknown_macro_reports_itself():
+    html = wikitext.render("<<frobnicate>>")
+    assert "unknown macro: frobnicate" in html
+
+
+# --- backlink index --------------------------------------------------------
+
+def test_build_link_index_outbound_and_backlinks(make_tiddler):
+    make_tiddler("Home", body="links to [[Work]] and [[Play]]")
+    make_tiddler("Work", body="")
+    make_tiddler("Play", body="")
+    outbound, backlinks = wikitext.build_link_index()
+    assert outbound["Home"] == {"Work", "Play"}
+    assert backlinks["Work"] == {"Home"}
+    assert backlinks["Play"] == {"Home"}
+
+
+def test_build_link_index_counts_macro_emitted_links(make_tiddler):
+    make_tiddler("Index", body='<<list tag:"Project">>')
+    make_tiddler("ProjA", tags=["Project"])
+    outbound, backlinks = wikitext.build_link_index()
+    assert "ProjA" in outbound["Index"]
+    assert "Index" in backlinks["ProjA"]

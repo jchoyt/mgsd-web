@@ -1,0 +1,4 @@
+# Development-only dependencies (test harness). Install on top of
+# requirements.txt:  venv/bin/pip install -r requirements-dev.txt
+-r requirements.txt
+pytest>=8.0

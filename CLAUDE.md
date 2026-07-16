@@ -89,6 +89,21 @@ to a tiddler by title use `storage.slug_for_title` (jinja global `slug_for`), ne
   status, d done, c capture, / search), client-side context filter. Everything still
   works with JS off.
 
+## Tests
+
+`pytest` suite in `tests/` (layered like the code: `test_storage/gtd/wikitext/app`).
+Install dev deps then run from the project root:
+
+```
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/python -m pytest
+```
+
+`tests/conftest.py` isolates storage per test (redirects `DATA_DIR` to a tmp dir,
+clears the in-memory caches), so tests never touch `content/user.json`. **Run the
+suite before every commit** and keep it green; add/update tests with behavior
+changes. See [README-DEV.md](README-DEV.md) for more.
+
 ## Conventions / gotchas
 
 - `storage.update_tiddler(t, **changes)` for partial updates — preferred over
