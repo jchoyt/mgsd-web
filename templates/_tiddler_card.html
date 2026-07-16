@@ -55,6 +55,21 @@
     </header>
 
     {% if is_action or is_project or is_tickler %}
+    {% if is_action %}
+    {# Status control: switch between the open states without leaving the view.
+       Its own form (posts to gtd_set_status), kept out of the gtd-widgets form
+       below since forms can't nest. Done is set via the header close checkbox,
+       so it isn't offered here — closing an action just clears these radios. #}
+    <form class="ajax-form status-radio-form" action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post">
+      <div class="gtd-fields">
+        <span class="gtd-fields-label">status</span>
+        {% set astatus = gtd.action_status(t) %}
+        {% for s in ['Next', 'Waiting For', 'Future'] %}
+        <label><input type="radio" name="status" value="{{ s }}" {{ 'checked' if astatus == s }} onchange="this.form.requestSubmit()"> {{ s }}</label>
+        {% endfor %}
+      </div>
+    </form>
+    {% endif %}
     <form class="gtd-widgets ajax-form" action="{{ url_for('save_gtd_fields', slug=t.slug) }}" method="post">
       {% if is_project %}
       <div class="gtd-fields">
@@ -130,14 +145,6 @@
       {{ html | safe }}
     </div>
 
-    <footer class="tiddler-meta">
-      <span>created {{ t.created[:10] }}</span>
-      <span>modified {{ t.modified[:10] }}</span>
-    </footer>
-    {% if t.tags %}
-    <p class="tiddler-tags-line">Tags: {{ t.tags | join(', ') }}</p>
-    {% endif %}
-
     {% if project_actions is not none %}
     <hr class="section-divider">
     <section class="gtd-panel project-actions">
@@ -156,6 +163,9 @@
     </section>
     {% endif %}
 
+    {# Backlinks are a wiki-note affordance; the GTD types (Action/Project/
+       Tickler) don't want them, so "linked from" only shows on plain tiddlers. #}
+    {% if not (is_action or is_project or is_tickler) %}
     <hr class="section-divider">
     <aside class="backlinks">
       <h3>linked from</h3>
@@ -169,5 +179,15 @@
       <p class="muted">nothing links here yet</p>
       {% endif %}
     </aside>
+    {% endif %}
+
+    <hr class="section-divider">
+    <footer class="tiddler-meta">
+      <span>created {{ t.created[:10] }}</span>
+      <span>modified {{ t.modified[:10] }}</span>
+    </footer>
+    {% if t.tags %}
+    <p class="tiddler-tags-line">Tags: {{ t.tags | join(', ') }}</p>
+    {% endif %}
   </article>
 </div>
