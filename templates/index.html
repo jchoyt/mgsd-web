@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_gtd_macros.html" as gm %}
 {% block title %}
   {% if active_tag %}#{{ active_tag }} · Wiki
   {% elif search_query %}"{{ search_query }}" · Wiki
@@ -21,8 +22,16 @@
 
   <div class="card-grid">
     {% for t in tiddlers %}
-    <a class="tiddler-card" href="{{ url_for('view_tiddler', slug=t.slug) }}">
-      <h2>{{ t.title }}</h2>
+    {% set closed = (gtd.is_action(t) and gtd.action_status(t) == 'Done')
+                 or (gtd.is_project(t) and gtd.project_status(t) == 'Complete')
+                 or (gtd.is_tickler(t) and 'Done' in t.tags) %}
+    {# The whole card is clickable via a stretched title link (::after overlay);
+       the close checkbox sits above it (z-index) so it toggles independently. #}
+    <div class="tiddler-card{{ ' is-done' if closed }}">
+      <div class="card-head">
+        {{ gm.close_checkbox(t) }}
+        <a class="card-link" href="{{ url_for('view_tiddler', slug=t.slug) }}"><h2>{{ t.title }}</h2></a>
+      </div>
       <p class="excerpt">{{ t.body[:140] }}{% if t.body|length > 140 %}…{% endif %}</p>
       {% if t.tags %}
       <div class="card-tags">
@@ -30,7 +39,7 @@
       </div>
       {% endif %}
       <time>{{ t.modified[:10] }}</time>
-    </a>
+    </div>
     {% else %}
     <p class="empty-state">Nothing here yet. <a href="{{ url_for('new_tiddler') }}">Create your first tiddler.</a></p>
     {% endfor %}

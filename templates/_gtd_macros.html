@@ -1,3 +1,35 @@
+{% macro close_checkbox(t) %}
+{# The "close" control shared by the detail view, the listing cards, and the
+   tickler rows: one checkbox that marks a GTD item done/complete. Actions
+   toggle Done↔Next, Projects Complete↔Active, and Ticklers post to their
+   complete endpoint (so a repeating one rolls its due date forward instead of
+   just being stamped Done). Renders nothing for a plain, non-GTD tiddler. #}
+{%- if gtd.is_action(t) %}
+{% set closed = gtd.action_status(t) == 'Done' %}
+<form class="ajax-form done-form" action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post">
+  <input type="hidden" name="status" value="{{ 'Next' if closed else 'Done' }}">
+  <label class="done-checkbox" title="{{ 'Reopen (mark Next)' if closed else 'Close (mark Done)' }}">
+    <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
+  </label>
+</form>
+{%- elif gtd.is_project(t) %}
+{% set closed = gtd.project_status(t) == 'Complete' %}
+<form class="ajax-form done-form" action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post">
+  <input type="hidden" name="status" value="{{ 'Active' if closed else 'Complete' }}">
+  <label class="done-checkbox" title="{{ 'Reopen (mark Active)' if closed else 'Close (mark Complete)' }}">
+    <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
+  </label>
+</form>
+{%- elif gtd.is_tickler(t) %}
+{% set closed = 'Done' in t.tags %}
+<form class="ajax-form done-form" action="{{ url_for('gtd_tickler_complete', slug=t.slug) }}" method="post">
+  <label class="done-checkbox" title="{{ 'Completed' if closed else ('Close (mark done)' if not t.repeat or t.repeat == 'Once' else 'Complete and reschedule') }}">
+    <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
+  </label>
+</form>
+{%- endif %}
+{% endmacro %}
+
 {% macro quick_add(tags, panel) %}
 <form class="quick-add-form ajax-form" action="{{ url_for('gtd_quickadd') }}" method="post" data-panel="{{ panel }}">
   <input type="hidden" name="tags" value="{{ tags }}">
@@ -66,12 +98,9 @@
 
 {% macro tickler_row(t) %}
 <li class="gtd-row tickler-row">
-  <form action="{{ url_for('gtd_tickler_complete', slug=t.slug) }}" method="post" class="status-form ajax-form">
-    <button type="submit" class="status-pill status-tickler" title="{{ 'complete' if not t.repeat or t.repeat == 'Once' else 'mark done and reschedule' }}">
-      {{ '✓ done' if not t.repeat or t.repeat == 'Once' else '↻ ' + t.repeat }}
-    </button>
-  </form>
+  {{ close_checkbox(t) }}
   <a class="gtd-title" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
+  {% if t.repeat and t.repeat != 'Once' %}<span class="tickler-repeat" title="repeats {{ t.repeat }}">↻ {{ t.repeat }}</span>{% endif %}
   <span class="tickler-due {{ 'overdue' if gtd.is_overdue(t) }}">{{ t.due }}</span>
 </li>
 {% endmacro %}

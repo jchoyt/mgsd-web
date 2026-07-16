@@ -188,6 +188,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   box-shadow: 0 6px 16px rgba(28,38,32,0.10);
 }
 .tiddler-card h2 { font-family: var(--font-display); font-size: 18px; margin: 0; color: var(--ink); }
+/* Head row: close checkbox left of the title. The title link is stretched over
+   the whole card (::after overlay) so the card stays fully clickable; the
+   checkbox sits above the overlay (z-index) so it toggles on its own. */
+.card-head { display: flex; align-items: center; gap: 8px; }
+.card-head .card-link { flex: 1 1 auto; min-width: 0; color: var(--ink); text-decoration: none; }
+.card-head .done-form { position: relative; z-index: 1; }
+.card-link::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+.tiddler-card.is-done .card-link h2 { text-decoration: line-through; color: var(--ink-soft); }
 .tiddler-card .excerpt { font-size: 13px; color: var(--ink-soft); margin: 0; flex-grow: 1; }
 .tiddler-card time { font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); opacity: 0.7; }
 
@@ -222,8 +230,10 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 .tiddler-header h1 { font-family: var(--font-display); font-size: 22px; margin: 0; }
 /* Close checkbox + title share a row; the box sits just left of the title. */
 .tiddler-title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.tiddler-title-row .done-form { display: flex; flex-shrink: 0; }
 .tiddler-header h1.is-done { text-decoration: line-through; color: var(--ink-soft); }
+/* Shared wrapper for the close_checkbox macro's form — never grows/shrinks in
+   its flex row (detail title row, listing card head, tickler row). */
+.done-form { display: flex; flex-shrink: 0; }
 
 .tiddler-actions { display: flex; gap: 14px; font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
 .tiddler-actions form { display: inline; }
@@ -459,6 +469,7 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 .status-complete { background: #8CA893; }
 .status-tickler { background: var(--rust); }
 
+.tickler-repeat { font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); flex-shrink: 0; }
 .tickler-due { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-soft); flex-shrink: 0; }
 .tickler-due.overdue { color: var(--rust); font-weight: 600; }
 

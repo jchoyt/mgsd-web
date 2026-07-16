@@ -14,27 +14,7 @@
     {% else %}{% set closed = false %}{% endif %}
     <header class="tiddler-header">
       <div class="tiddler-title-row">
-        {% if is_action %}
-        <form class="ajax-form done-form" action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post">
-          <input type="hidden" name="status" value="{{ 'Next' if closed else 'Done' }}">
-          <label class="done-checkbox" title="{{ 'Reopen (mark Next)' if closed else 'Close (mark Done)' }}">
-            <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
-          </label>
-        </form>
-        {% elif is_project %}
-        <form class="ajax-form done-form" action="{{ url_for('gtd_set_status', slug=t.slug) }}" method="post">
-          <input type="hidden" name="status" value="{{ 'Active' if closed else 'Complete' }}">
-          <label class="done-checkbox" title="{{ 'Reopen (mark Active)' if closed else 'Close (mark Complete)' }}">
-            <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
-          </label>
-        </form>
-        {% elif is_tickler %}
-        <form class="ajax-form done-form" action="{{ url_for('gtd_tickler_complete', slug=t.slug) }}" method="post">
-          <label class="done-checkbox" title="{{ 'Completed' if closed else ('Close (mark done)' if not t.repeat or t.repeat == 'Once' else 'Complete and reschedule') }}">
-            <input type="checkbox" onchange="this.form.requestSubmit()" {{ 'checked' if closed }}>
-          </label>
-        </form>
-        {% endif %}
+        {{ gm.close_checkbox(t) }}
         <h1{{ ' class=is-done' | safe if closed }}>{{ t.title }}</h1>
       </div>
       <div class="tiddler-actions">
