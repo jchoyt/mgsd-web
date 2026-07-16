@@ -31,6 +31,7 @@
       <div class="card-head">
         {{ gm.close_checkbox(t) }}
         <a class="card-link" href="{{ url_for('view_tiddler', slug=t.slug) }}"><h2>{{ t.title }}</h2></a>
+        {{ gm.star_toggle(t) }}
       </div>
       <p class="excerpt">{{ t.body[:140] }}{% if t.body|length > 140 %}…{% endif %}</p>
       {% if t.tags %}

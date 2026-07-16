@@ -177,6 +177,7 @@ def save():
     depends_on = request.form.get("depends_on", "").strip()
     due = request.form.get("due", "").strip()
     repeat = request.form.get("repeat", "").strip()
+    starred = bool(request.form.get("starred"))  # hidden field carries it through a raw edit
 
     if not title:
         abort(400, "Title is required")
@@ -193,7 +194,7 @@ def save():
     completed = gtd.completed_date(existing.tags if existing else [], tags, existing.completed if existing else "")
 
     t = storage.save_tiddler(title=title, body=body, tags=tags, slug=slug, due=due, repeat=repeat,
-                             completed=completed, parent=parent, depends_on=depends_on)
+                             completed=completed, parent=parent, depends_on=depends_on, starred=starred)
     return redirect(url_for("view_tiddler", slug=t.slug))
 
 
@@ -238,6 +239,16 @@ def save_gtd_fields(slug):
 
     storage.update_tiddler(t, **changes)
     return redirect(url_for("view_tiddler", slug=t.slug))
+
+
+@app.route("/tiddler/<slug>/star", methods=["POST"])
+def toggle_star(slug):
+    """Flip the Starred flag on an Action/Project/Tickler (metadata-only)."""
+    t = storage.load_tiddler(slug)
+    if not t:
+        abort(404)
+    storage.update_tiddler(t, starred=not t.starred)
+    return redirect(request.referrer or url_for("view_tiddler", slug=t.slug))
 
 
 @app.route("/tiddler/<slug>/convert", methods=["POST"])

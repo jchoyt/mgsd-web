@@ -30,6 +30,19 @@
 {%- endif %}
 {% endmacro %}
 
+{% macro star_toggle(t) %}
+{# Starred flag for Action/Project/Tickler: a filled star when on, a hollow
+   outline when off. Its own ajax form posts to toggle_star. Renders nothing
+   for a plain, non-GTD tiddler, so it's safe to drop into any card. #}
+{%- if gtd.is_action(t) or gtd.is_project(t) or gtd.is_tickler(t) %}
+<form class="ajax-form star-form" action="{{ url_for('toggle_star', slug=t.slug) }}" method="post">
+  <button type="submit" class="star-btn{{ ' on' if t.starred }}" title="{{ 'Unstar' if t.starred else 'Star' }}" aria-pressed="{{ 'true' if t.starred else 'false' }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.786 1.402 8.174L12 18.896l-7.336 3.868 1.402-8.174L.132 9.21l8.2-1.192z"/></svg>
+  </button>
+</form>
+{%- endif %}
+{% endmacro %}
+
 {% macro quick_add(tags, panel) %}
 <form class="quick-add-form ajax-form" action="{{ url_for('gtd_quickadd') }}" method="post" data-panel="{{ panel }}">
   <input type="hidden" name="tags" value="{{ tags }}">
@@ -58,6 +71,7 @@
     </form>
     {% endfor %}
   </span>
+  {{ star_toggle(t) }}
   <span class="gtd-title-cell">
     <a class="gtd-title{{ ' is-done' if status == 'Done' }}" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
     {% if not hide_project %}{% for proj in proj_tags %}<a class="row-indicator" href="{{ url_for('view_tiddler', slug=slug_for(proj)) }}" title="{{ proj }}">[P]</a>{% endfor %}{% endif %}
@@ -87,6 +101,7 @@
     </form>
     {% endfor %}
   </span>
+  {{ star_toggle(t) }}
   <a class="gtd-title{{ ' is-done' if status == 'Complete' }}" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ gtd.display_name(t) }}</a>
   <span class="gtd-row-tags">
     {% for tag in t.tags if tag not in ['Project', 'Active', 'Someday/Maybe', 'Complete'] %}
@@ -99,6 +114,7 @@
 {% macro tickler_row(t) %}
 <li class="gtd-row tickler-row">
   {{ close_checkbox(t) }}
+  {{ star_toggle(t) }}
   <a class="gtd-title" href="{{ url_for('view_tiddler', slug=t.slug) }}">{{ t.title }}</a>
   {% if t.repeat and t.repeat != 'Once' %}<span class="tickler-repeat" title="repeats {{ t.repeat }}">↻ {{ t.repeat }}</span>{% endif %}
   <span class="tickler-due {{ 'overdue' if gtd.is_overdue(t) }}">{{ t.due }}</span>

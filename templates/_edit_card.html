@@ -10,6 +10,7 @@
     <input type="hidden" name="depends_on" value="{{ t.depends_on }}">
     <input type="hidden" name="due" value="{{ t.due }}">
     <input type="hidden" name="repeat" value="{{ t.repeat }}">
+    <input type="hidden" name="starred" value="{{ '1' if t.starred else '' }}">
     {% endif %}
 
     <input class="title-input" type="text" name="title"

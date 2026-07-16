@@ -16,6 +16,7 @@
       <div class="tiddler-title-row">
         {{ gm.close_checkbox(t) }}
         <h1{{ ' class=is-done' | safe if closed }}>{{ t.title }}</h1>
+        {{ gm.star_toggle(t) }}
       </div>
       <div class="tiddler-actions">
         <a href="{{ url_for('edit_tiddler', slug=t.slug) }}">edit</a>

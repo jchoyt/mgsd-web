@@ -49,10 +49,15 @@ reimplemented as a Flask app. Single user for now; being built toward multi-user
 ## Tiddler model (`storage.Tiddler`)
 
 Fields: `slug, title, body, tags[], created, modified, due, repeat, completed,
-parent, depends_on`. Slug is derived from title, stable after creation, used as the
-URL/key. `due`/`repeat` = ticklers; `completed` = ISO date stamped when Done/Complete
-first applied; `parent` = project's parent (sub-projects); `depends_on` = an action's
-antecedent.
+parent, depends_on, starred`. Slug is derived from title, stable after creation, used
+as the URL/key. `due`/`repeat` = ticklers; `completed` = ISO date stamped when
+Done/Complete first applied; `parent` = project's parent (sub-projects); `depends_on`
+= an action's antecedent. `starred` = a plain bool (the only non-string field), a
+user flag on Action/Project/Tickler; toggled via `POST /tiddler/<slug>/star`, shown
+as the `star_toggle` macro (filled star on, hollow off) — after the status boxes in
+row lists, at the end of the title in the detail header / listing cards. Like the
+other GTD-only fields it rides as a hidden input in the vanilla editor so a raw edit
+can't drop it.
 
 **Renames and deletes cascade.** Because relationships are stored as the *title*
 string (an action tagged with its project/context title; `parent`/`depends_on`

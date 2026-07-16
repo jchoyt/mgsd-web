@@ -8,6 +8,7 @@
   --rust: #A6501F;
   --rust-soft: #F1E1D6;
   --border: #C9D0C4;
+  --star: #E3A81E;  /* Starred toggle; intentionally shared across all palettes */
 
   --font-display: 'Source Serif 4', Georgia, serif;
   --font-body: 'IBM Plex Sans', -apple-system, sans-serif;
@@ -193,7 +194,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
    checkbox sits above the overlay (z-index) so it toggles on its own. */
 .card-head { display: flex; align-items: center; gap: 8px; }
 .card-head .card-link { flex: 1 1 auto; min-width: 0; color: var(--ink); text-decoration: none; }
-.card-head .done-form { position: relative; z-index: 1; }
+.card-head .done-form, .card-head .star-form { position: relative; z-index: 1; }
 .card-link::after { content: ""; position: absolute; inset: 0; z-index: 0; }
 .tiddler-card.is-done .card-link h2 { text-decoration: line-through; color: var(--ink-soft); }
 .tiddler-card .excerpt { font-size: 13px; color: var(--ink-soft); margin: 0; flex-grow: 1; }
@@ -234,6 +235,17 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 /* Shared wrapper for the close_checkbox macro's form — never grows/shrinks in
    its flex row (detail title row, listing card head, tickler row). */
 .done-form { display: flex; flex-shrink: 0; }
+
+/* Starred toggle: filled star when on, hollow outline when off. */
+.star-form { display: flex; flex-shrink: 0; }
+.star-btn {
+  background: none; border: none; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; line-height: 0;
+}
+.star-btn svg { width: 16px; height: 16px; }
+.star-btn svg path { fill: none; stroke: var(--ink-soft); stroke-width: 1.6; stroke-linejoin: round; }
+.star-btn:hover svg path { stroke: var(--star); }
+.star-btn.on svg path { fill: var(--star); stroke: var(--star); }
 
 .tiddler-actions { display: flex; gap: 14px; font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
 .tiddler-actions form { display: inline; }

@@ -64,6 +64,7 @@ class Tiddler:
     completed: str = ""  # ISO date the item was marked Done/Complete
     parent: str = ""   # parent project's title, only meaningful for tiddlers tagged "Project"
     depends_on: str = ""  # antecedent action's title; only meaningful for tiddlers tagged "Action"
+    starred: bool = False  # user flag to surface an Action/Project/Tickler
 
 
 def slugify(title: str) -> str:
@@ -84,6 +85,7 @@ def _tiddler_from_dict(d: dict) -> Tiddler:
         completed=str(d.get("completed", "") or ""),
         parent=str(d.get("parent", "") or ""),
         depends_on=str(d.get("depends_on", "") or ""),
+        starred=bool(d.get("starred", False)),
     )
 
 
@@ -228,6 +230,7 @@ def save_tiddler(
     completed: str = "",
     parent: str = "",
     depends_on: str = "",
+    starred: bool = False,
 ) -> Tiddler:
     """Create a new tiddler, or update an existing one if slug is given."""
     now = datetime.now().isoformat(timespec="seconds")
@@ -249,6 +252,7 @@ def save_tiddler(
             slug=slug, title=title, body=body, tags=list(tags),
             created=created, modified=now, due=due, repeat=repeat,
             completed=completed, parent=parent, depends_on=depends_on,
+            starred=starred,
         )
         record = asdict(t)
         if pos is not None:
@@ -274,6 +278,7 @@ def update_tiddler(t: Tiddler, **changes) -> Tiddler:
         completed=changes.get("completed", t.completed),
         parent=changes.get("parent", t.parent),
         depends_on=changes.get("depends_on", t.depends_on),
+        starred=changes.get("starred", t.starred),
     )
 
 
