@@ -113,6 +113,63 @@ def logout():
     return redirect(url_for("login"))
 
 
+MIN_PASSWORD_LEN = 8
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+    if request.method == "POST":
+        username = request.form.get("username", "").strip().lower()
+        password = request.form.get("password", "")
+        display_name = request.form.get("display_name", "").strip()
+        error = accounts.validate_username(username)
+        if not error and len(password) < MIN_PASSWORD_LEN:
+            error = f"Password must be at least {MIN_PASSWORD_LEN} characters."
+        if error:
+            return render_template("register.html", error=error,
+                                   username=username, display_name=display_name)
+        accounts.create_user(username, password, display_name=display_name)
+        storage.create_empty_doc(username)  # persist an empty doc immediately
+        rec = accounts.get_user(username)
+        login_user(User(username, role=rec["role"], display_name=rec["display_name"]))
+        return redirect(url_for("index"))
+    return render_template("register.html")
+
+
+@app.route("/account")
+@login_required
+def account():
+    return render_template("account.html")
+
+
+@app.route("/account/delete", methods=["POST"])
+@login_required
+def account_delete():
+    # Demo accounts have no registry entry / password — nothing to self-delete
+    # (logout tears their doc down instead).
+    if current_user.is_demo:
+        abort(403)
+    username = current_user.username
+    # Don't let the last admin delete themselves and orphan the instance.
+    if current_user.is_admin and accounts.count_admins() <= 1:
+        return render_template(
+            "account.html",
+            error="You're the only admin — promote another admin before deleting this account.",
+        )
+    if not accounts.verify_password(username, request.form.get("password", "")):
+        return render_template("account.html", error="Password incorrect.")
+    accounts.delete_user(username)
+    storage.delete_user_doc(username)
+    logout_user()
+    # The contextvar still names the just-deleted user; rendering goodbye.html
+    # runs the sidebar/palette context processors, which would otherwise re-read
+    # storage and recreate an empty in-memory doc for them. Point it away first.
+    storage.set_current_user(storage.DEFAULT_USER)
+    return render_template("goodbye.html")
+
+
 # Color palettes selectable in Settings; the first is the default. Each slug maps
 # to a [data-theme="slug"] block in style.css.
 PALETTES = [

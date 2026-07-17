@@ -637,7 +637,9 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 }
 .auth-alt { margin: 16px 0 0; font-size: 13px; color: var(--ink-soft); }
 .auth-hint { font-size: 12px; color: var(--ink-soft); margin: -6px 0 12px; }
-.auth-danger {
-  margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);
-}
-.auth-danger .auth-submit { background: var(--rust); }
+.auth-danger { margin-top: 4px; }
+.auth-danger .auth-submit { background: var(--rust); width: auto; padding-left: 18px; padding-right: 18px; }
+.danger-title { font-family: var(--font-display); font-size: 17px; color: var(--rust); margin: 0 0 4px; }
+.account-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 6px 0 0; }
+.account-facts dt { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); }
+.account-facts dd { margin: 0; font-size: 14px; color: var(--ink); }
