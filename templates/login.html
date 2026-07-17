@@ -12,5 +12,8 @@
   </label>
   <button type="submit" class="auth-submit">Sign in</button>
 </form>
-<p class="auth-alt">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+<p class="auth-alt">
+  New here? <a href="{{ url_for('register') }}">Create an account</a>
+  · <a href="{{ url_for('demo') }}">Try the demo</a>
+</p>
 {% endblock %}

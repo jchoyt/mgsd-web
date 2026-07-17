@@ -643,3 +643,16 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 .account-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; margin: 6px 0 0; }
 .account-facts dt { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); }
 .account-facts dd { margin: 0; font-size: 14px; color: var(--ink); }
+
+/* Demo-mode banner across the top of the content area. */
+.demo-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--rust-soft); color: var(--rust); border: 1px solid var(--rust);
+  border-radius: 5px; padding: 8px 14px; margin-bottom: 16px; font-size: 13px;
+}
+.demo-end {
+  background: var(--rust); color: #fff; border: none; border-radius: 4px;
+  padding: 5px 12px; cursor: pointer; font-family: var(--font-body); font-size: 12px;
+  white-space: nowrap;
+}
+.demo-end:hover { opacity: 0.92; }

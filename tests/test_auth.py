@@ -4,6 +4,9 @@ These use the `auth_client` fixture (real login gate enabled), unlike the app
 route tests which run with the gate disabled as the default user.
 """
 
+import os
+import time
+
 import accounts
 import storage
 
@@ -11,6 +14,14 @@ import storage
 def _make_member(username="alice", password="s3cret"):
     accounts.create_user(username, password, display_name=username.title(), role="member")
     storage.create_empty_doc(username)
+
+
+def _build_demo_seed():
+    """A minimal demo-seed doc so /demo has something to clone."""
+    storage.set_current_user("demo-seed")
+    storage.save_tiddler(title="Sample action", body="", tags=["Action", "Next"])
+    storage.flush("demo-seed")
+    storage.set_current_user(storage.DEFAULT_USER)
 
 
 # --- the gate --------------------------------------------------------------
@@ -140,3 +151,62 @@ def test_last_admin_cannot_self_delete(auth_client):
     resp = auth_client.post("/account/delete", data={"password": "s3cret1x"})
     assert b"only admin" in resp.data.lower()
     assert accounts.get_user("owner") is not None
+
+
+# --- ephemeral demo --------------------------------------------------------
+
+def test_demo_is_public_and_clones_the_seed(auth_client):
+    _build_demo_seed()
+    resp = auth_client.get("/demo")
+    assert resp.status_code == 302  # minted + logged in, redirect home
+    # exactly one demo doc now exists, cloned from the seed
+    demos = list(storage.DATA_DIR.glob("demo-*.json"))
+    demos = [p for p in demos if p.stem != "demo-seed"]
+    assert len(demos) == 1
+    # the demo session can reach the app and sees the seeded content
+    assert b"Sample action" in auth_client.get("/all").data
+
+
+def test_demo_sessions_are_isolated(auth_client):
+    _build_demo_seed()
+    auth_client.get("/demo")
+    # a demo edits its copy; the seed must be untouched
+    auth_client.post("/gtd/quickadd", data={"title": "Demo-only note", "tags": "Action,Next"})
+    storage.set_current_user("demo-seed")
+    seed_titles = {t.title for t in storage.list_tiddlers()}
+    assert "Demo-only note" not in seed_titles
+
+
+def test_demo_has_no_save_button(auth_client):
+    _build_demo_seed()
+    auth_client.get("/demo")
+    assert b"sidebar-save" not in auth_client.get("/").data  # explicit-save hidden for demo
+
+
+def test_demo_autopersists_without_save(auth_client):
+    _build_demo_seed()
+    auth_client.get("/demo")
+    auth_client.post("/gtd/quickadd", data={"title": "Auto note", "tags": "Action,Next"})
+    # find the demo doc on disk and confirm the change is already persisted
+    demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
+    import json
+    doc = json.loads(demo_path.read_text())
+    assert any(td["title"] == "Auto note" for td in doc["tiddlers"])
+
+
+def test_demo_logout_deletes_its_doc(auth_client):
+    _build_demo_seed()
+    auth_client.get("/demo")
+    demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
+    auth_client.post("/logout")
+    assert not demo_path.exists()
+
+
+def test_demo_visit_sweeps_idle_demos(auth_client):
+    _build_demo_seed()
+    # a stale demo doc left over from a previous visitor
+    storage.clone_doc("demo-seed", "demo-stale")
+    stale = time.time() - 10_000
+    os.utime(storage._doc_path("demo-stale"), (stale, stale))
+    auth_client.get("/demo")  # triggers sweep_demo()
+    assert not storage._doc_path("demo-stale").exists()

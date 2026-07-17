@@ -1,4 +1,5 @@
 import os
+import secrets
 
 from flask import Flask, render_template, request, redirect, url_for, abort
 from flask_login import (
@@ -168,6 +169,25 @@ def account_delete():
     # storage and recreate an empty in-memory doc for them. Point it away first.
     storage.set_current_user(storage.DEFAULT_USER)
     return render_template("goodbye.html")
+
+
+DEMO_SEED_USER = "demo-seed"
+
+
+@app.route("/demo")
+def demo():
+    """Start an ephemeral demo: sweep stale demos, then clone the demo-seed into
+    a fresh throwaway account and log in. The account (and its data) is deleted on
+    sign-out or by the idle-TTL sweep on a later /demo visit."""
+    storage.sweep_demo()  # opportunistic cleanup (no external scheduler needed)
+    if current_user.is_authenticated and not current_user.is_demo:
+        return redirect(url_for("index"))  # a real user; don't hijack their session
+    if not storage.doc_exists(DEMO_SEED_USER):
+        abort(503, "The demo isn't set up yet.")
+    username = storage.DEMO_PREFIX + secrets.token_hex(8)
+    storage.clone_doc(DEMO_SEED_USER, username)
+    login_user(User(username, role="demo", display_name="Demo user"))
+    return redirect(url_for("index"))
 
 
 # Color palettes selectable in Settings; the first is the default. Each slug maps

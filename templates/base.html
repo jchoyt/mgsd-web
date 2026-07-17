@@ -81,6 +81,14 @@
     </aside>
 
     <main class="content">
+      {% if current_user.is_authenticated and current_user.is_demo %}
+      <div class="demo-banner">
+        <span>Demo mode — your changes save automatically and are cleared when you sign out.</span>
+        <form class="logout-form" action="{{ url_for('logout') }}" method="post">
+          <button type="submit" class="demo-end">End demo</button>
+        </form>
+      </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>
