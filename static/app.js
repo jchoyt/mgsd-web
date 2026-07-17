@@ -228,8 +228,13 @@
   function bindMain() {
     var m = main();
     if (!m) return;
+    // On the river page the home working view lives in #river-empty; its forms
+    // are bound by bindHome instead (they must refresh only the home list, not
+    // swap the whole <main> and blow away any open cards). Skip them here.
+    var onRiver = !!document.getElementById("river");
     m.querySelectorAll("form.ajax-form").forEach(function (f) {
       if (f.closest(".river-card")) return;  // river cards handle their own submits
+      if (onRiver && f.closest("#river-empty")) return;  // home view: bound by bindHome
       f.addEventListener("submit", function (e) {
         if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
@@ -237,8 +242,66 @@
       });
     });
     m.querySelectorAll(".ctx-chip").forEach(function (chip) {
+      if (onRiver && chip.closest("#river-empty")) return;  // home view: bound by bindHome
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
     });
+  }
+
+  // --- home working view (river's pinned bottom panel) -----------------
+  // #river-empty stays visible below the river. Its forms (status flips,
+  // quick-add) must update only the home list + any open cards — never swap the
+  // whole <main>, which would nuke the river — so they get their own submit path
+  // instead of ajaxSubmit/refreshMain.
+
+  function bindHome(empty) {
+    if (!empty) return;
+    empty.querySelectorAll("form.ajax-form").forEach(function (f) {
+      f.addEventListener("submit", function (e) {
+        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
+        e.preventDefault();
+        ajaxSubmitHome(f);
+      });
+    });
+    empty.querySelectorAll(".ctx-chip").forEach(function (chip) {
+      chip.addEventListener("click", function () { setContext(chip.dataset.context); });
+    });
+  }
+
+  async function ajaxSubmitHome(form) {
+    var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
+    try {
+      await fetch(form.action, { method: "POST", body: new FormData(form) });
+    } catch (err) {
+      form.submit();  // network hiccup: fall back to a normal submit
+      return;
+    }
+    markDirty();
+    await syncCards();  // re-renders the home list and every open card
+    if (refocusPanel) {
+      var empty = document.getElementById("river-empty");
+      var input = empty && empty.querySelector('.quick-add-form[data-panel="' + refocusPanel + '"] .quick-add-input');
+      if (input) input.focus();
+    }
+    var rows = visibleRows();
+    if (cursorIndex >= 0 && rows.length) {
+      cursorIndex = Math.min(cursorIndex, rows.length - 1);
+      highlightCursor(rows);
+    }
+  }
+
+  // Re-fetch "/" and swap in just the home view's body, so a change made on a
+  // card (or a home row) keeps the pinned working list current without touching
+  // the open cards above it.
+  async function refreshHome() {
+    var empty = document.getElementById("river-empty");
+    if (!empty || !river) return;
+    var res = await fetch("/", { headers: { "X-Requested-With": "fetch" } });
+    var doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    var fresh = doc.getElementById("river-empty");
+    if (!fresh) return;
+    empty.innerHTML = fresh.innerHTML;
+    bindHome(empty);
+    applyContextFilter();
   }
 
   // --- story river (SPA) ------------------------------------------------
@@ -254,8 +317,11 @@
   }
 
   function updateEmpty() {
+    // The home working view stays pinned below the river: cards stack on top of
+    // it instead of hiding it, so the working list is always available. (Kept as
+    // a function since several callers still invoke it.)
     var empty = document.getElementById("river-empty");
-    if (empty) empty.style.display = river.children.length ? "none" : "";
+    if (empty) empty.style.display = "";
   }
 
   // Insert a new card at the top with a one-shot enter animation. The class is
@@ -509,6 +575,7 @@
       if (c.dataset.slug) await refreshCard(c.dataset.slug);
       else if (c.dataset.url) await refreshViewCard(c.dataset.url);
     }
+    await refreshHome();  // keep the pinned home working list in sync too
   }
 
   async function openViewCard(url) {
@@ -619,6 +686,7 @@
     initLinkInterception();  // links work from any page (dashboards → /#slug)
     initSearchForm();
     if (river) {
+      bindHome(document.getElementById("river-empty"));  // home view stays pinned below the river
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
     }

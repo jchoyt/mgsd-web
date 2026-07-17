@@ -90,7 +90,7 @@
    quick-add + list, a project_group, …). One place owns the panel chrome so a
    new view just supplies a title and a body. #}
 <section class="gtd-panel{{ ' gtd-panel-alert' if alert }}">
-  <h2>{{ title }} <span class="panel-count">{{ count }}</span>
+  <h2>{{ title }}{% if count is not none %} <span class="panel-count">{{ count }}</span>{% endif %}
     {%- if add_tags %} <a class="panel-add" href="{{ url_for('new_tiddler', tags=add_tags) }}" title="{{ add_title or ('new ' ~ title) }}">+</a>{% endif %}
     {%- if view_all %} <a class="panel-link" href="{{ view_all }}">view all</a>{% endif %}
   </h2>

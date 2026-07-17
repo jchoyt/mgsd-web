@@ -192,9 +192,23 @@ a close button. Opening an already-open tiddler surfaces it (no duplicate). The 
 of open tiddlers lives in the **URL hash** so reload/back/bookmark work. Server
 still renders full pages as the no-JS fallback.
 
-**Decisions agreed with the user:** cards open at the TOP; dashboards stay normal
-pages for now (folded into the SPA in Phase 3); this is a **proof of concept** —
-explicitly skip close-all / close-others and per-card delete for now.
+**INVARIANT — no card is ever hidden.** Every card opens at the TOP of the river
+and pushes the rest down; closing a card removes it and the river flows back up to
+fill the gap. The stack is a flex column and cards are **added/removed nodes, never
+toggled `display:none`** — so `insertTop` / re-opening (`openTiddler` /
+`openViewCard`) insert at `river.firstChild`, and `removeWithAnim` deletes the node.
+The **home working view** (`#river-empty`) is **not** a disappearing empty state: it
+stays pinned at the bottom of the river and is always visible, with cards stacking on
+top of it. `updateEmpty()` keeps it shown (never hidden); its forms route through
+`bindHome`/`ajaxSubmitHome` (refresh only the home list + open cards, never
+`refreshMain` — that would nuke the river), and `syncCards()`→`refreshHome()` keeps
+the pinned list current when any card mutates. Keep this invariant when adding
+anything to the river.
+
+**Decisions agreed with the user:** cards open at the TOP; the home working view is
+pinned below and never hidden (see invariant above); dashboards stay normal pages for
+now (folded into the SPA in Phase 3); this is a **proof of concept** — explicitly
+skip close-all / close-others and per-card delete for now.
 
 **Architecture:**
 - A **fragment endpoint** returns one tiddler's rich-view HTML *without* the shell.

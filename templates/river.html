@@ -4,9 +4,9 @@
 {% block content %}
   <div id="river" class="river"></div>
 
-  {# The home working view is the river's empty state: shown on first load and
-     whenever every card is closed. Opening a tiddler/dashboard stacks a card on
-     top and hides this; closing them all returns here. #}
+  {# The home working view is pinned at the bottom of the river and is always
+     visible — never hidden. Opening a tiddler/dashboard stacks a card on top and
+     pushes it down; closing every card lets the river flow back up to just this. #}
   <div class="river-empty" id="river-empty">
     {% include "_home.html" %}
   </div>

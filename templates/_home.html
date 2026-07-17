@@ -13,7 +13,7 @@
   <div class="home-columns">
     <div class="home-col">
       {% if ticklers_due %}
-      {% call gm.panel('due now', ticklers_due | length, add_tags='Tickler', add_title='new tickler', alert=True) %}
+      {% call gm.panel('ticklers', none, add_tags='Tickler', add_title='new tickler') %}
         <ul class="gtd-list">
           {% for t in ticklers_due %}{{ gm.tickler_row(t) }}{% endfor %}
         </ul>
