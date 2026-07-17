@@ -647,6 +647,16 @@
       var a = e.target.closest('a[href]');
       if (!a) return;
       var href = a.getAttribute("href");
+      // home link → the home working view is pinned at the bottom of the river,
+      // so just scroll to it instead of a full navigation (which would reload the
+      // page, drop the river, and trip the unsaved-changes warning). When there's
+      // no river on the page (a full-page fallback), fall through and navigate.
+      if (href === "/" && river) {
+        e.preventDefault();
+        var empty = document.getElementById("river-empty");
+        if (empty) empty.scrollIntoView({ block: "start", behavior: "smooth" });
+        return;
+      }
       // "edit" on a river card → edit inline instead of navigating to the editor page
       var em = href.match(/^\/tiddler\/([^\/#?]+)\/edit$/);
       if (em && river && a.closest(".river-card")) { e.preventDefault(); swapToEdit(em[1]); return; }
