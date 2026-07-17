@@ -30,12 +30,15 @@ def isolate_storage(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DATA_DIR", data_dir)
 
     # Wipe the process-wide caches both before and after so nothing leaks
-    # between tests (or in from a real run).
+    # between tests (or in from a real run), and reset the request-scoped
+    # current-user contextvar to the default so a test can't leak a login.
     storage._memory.clear()
     storage._dirty.clear()
+    storage.set_current_user(storage.DEFAULT_USER)
     yield
     storage._memory.clear()
     storage._dirty.clear()
+    storage.set_current_user(storage.DEFAULT_USER)
 
 
 @pytest.fixture

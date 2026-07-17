@@ -9,6 +9,8 @@ Focus areas that carry real logic (not just field plumbing):
 """
 
 import json
+import os
+import time
 
 import storage
 
@@ -205,3 +207,93 @@ def test_load_doc_backfills_missing_keys():
     assert doc["schema"] == storage.SCHEMA_VERSION
     assert doc["config"] == {}
     assert doc["username"] == storage.DEFAULT_USER
+
+
+# --- current-user contextvar: the public API operates on the selected user ---
+
+def test_current_user_selects_the_document(make_tiddler):
+    storage.set_current_user("alice")
+    make_tiddler("Alice Note")
+    storage.set_current_user("bob")
+    make_tiddler("Bob Note")
+
+    storage.set_current_user("alice")
+    slugs = [t.slug for t in storage.list_tiddlers()]
+    assert slugs == ["alice-note"]  # bob's note is invisible to alice
+    assert storage.current_user() == "alice"
+
+
+def test_dirty_and_flush_are_per_user(make_tiddler):
+    storage.set_current_user("alice")
+    make_tiddler("A")
+    storage.set_current_user("bob")
+    assert storage.is_dirty() is False  # bob has no unsaved changes
+    storage.set_current_user("alice")
+    assert storage.is_dirty() is True
+
+
+# --- account/document lifecycle -------------------------------------------
+
+def test_create_empty_doc_persists_immediately():
+    storage.create_empty_doc("newbie")
+    path = storage._doc_path("newbie")
+    assert path.exists()
+    assert storage.is_dirty("newbie") is False
+    doc = json.loads(path.read_text())
+    assert doc["username"] == "newbie" and doc["tiddlers"] == []
+
+
+def test_clone_doc_copies_content_and_restamps_username(make_tiddler):
+    storage.set_current_user("demo-seed")
+    make_tiddler("Sample", body="hi", tags=["Action", "Next"])
+    storage.flush("demo-seed")
+
+    storage.clone_doc("demo-seed", "demo-abc")
+    storage.set_current_user("demo-abc")
+    t = storage.load_tiddler("sample")
+    assert t is not None and t.body == "hi"
+    # editing the clone must not touch the seed
+    storage.update_tiddler(t, body="changed")
+    storage.set_current_user("demo-seed")
+    assert storage.load_tiddler("sample").body == "hi"
+    assert json.loads(storage._doc_path("demo-abc").read_text())["username"] == "demo-abc"
+
+
+def test_delete_user_doc_removes_file_and_cache(make_tiddler):
+    storage.set_current_user("goner")
+    make_tiddler("X")
+    storage.flush("goner")
+    assert storage._doc_path("goner").exists()
+
+    storage.delete_user_doc("goner")
+    assert not storage._doc_path("goner").exists()
+    assert "goner" not in storage._memory
+
+
+def test_sweep_demo_removes_idle_docs_only(make_tiddler):
+    storage.clone_doc  # keep import tidy
+    for name in ("demo-old", "demo-fresh"):
+        storage.set_current_user(name)
+        make_tiddler("N")
+        storage.flush(name)
+    # age demo-old well past the TTL, leave demo-fresh recent
+    old = storage._doc_path("demo-old")
+    stale = time.time() - 10_000
+    os.utime(old, (stale, stale))
+
+    removed = storage.sweep_demo(idle_seconds=7200)
+    assert removed == 1
+    assert not storage._doc_path("demo-old").exists()
+    assert storage._doc_path("demo-fresh").exists()
+
+
+def test_sweep_demo_ignores_real_accounts(make_tiddler):
+    storage.set_current_user("realuser")
+    make_tiddler("N")
+    storage.flush("realuser")
+    old = storage._doc_path("realuser")
+    stale = time.time() - 10_000
+    os.utime(old, (stale, stale))
+
+    storage.sweep_demo(idle_seconds=7200)
+    assert storage._doc_path("realuser").exists()  # no demo- prefix, untouched

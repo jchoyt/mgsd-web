@@ -36,7 +36,10 @@ rename), since one file holds everything a user owns. No Flask/web dependency.
 
 import re
 import json
+import time
+import shutil
 import threading
+import contextvars
 from datetime import datetime
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
@@ -44,11 +47,36 @@ from dataclasses import dataclass, field, asdict
 DATA_DIR = Path(__file__).parent / "content"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-# Single user for now; multi-user will select this per request instead.
+# Fallback user for a request/CLI/test with no one logged in. Multi-user selects
+# the real user per request via the `_current_user` contextvar below.
 DEFAULT_USER = "user"
 SCHEMA_VERSION = 1
 
+# Prefix marking an ephemeral demo account (see sweep_demo / app's /demo route).
+DEMO_PREFIX = "demo-"
+
 _write_lock = threading.Lock()
+
+# The current user for this request, threaded down without churning the public
+# API (no `username=` arg on every function). app.before_request sets it from the
+# logged-in identity; CLI and tests get DEFAULT_USER. Resolved by `_resolve`.
+_current_user: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "current_user", default=DEFAULT_USER
+)
+
+
+def set_current_user(username: str) -> None:
+    """Select the user whose document the public API operates on for this request."""
+    _current_user.set(username)
+
+
+def current_user() -> str:
+    return _current_user.get()
+
+
+def _resolve(username: str | None) -> str:
+    """A None username means 'whoever the contextvar names' (the request's user)."""
+    return _current_user.get() if username is None else username
 
 
 @dataclass
@@ -130,7 +158,8 @@ _memory: dict[str, dict] = {}
 _dirty: set[str] = set()
 
 
-def _get_doc(username: str = DEFAULT_USER) -> dict:
+def _get_doc(username: str | None = None) -> dict:
+    username = _resolve(username)
     doc = _memory.get(username)
     if doc is None:
         doc = _load_doc(username)
@@ -138,16 +167,17 @@ def _get_doc(username: str = DEFAULT_USER) -> dict:
     return doc
 
 
-def is_dirty(username: str = DEFAULT_USER) -> bool:
+def is_dirty(username: str | None = None) -> bool:
     """True if the in-memory working copy has changes not yet written to disk."""
-    return username in _dirty
+    return _resolve(username) in _dirty
 
 
-def flush(username: str = DEFAULT_USER) -> bool:
+def flush(username: str | None = None) -> bool:
     """Persist the in-memory working copy to disk. Returns True if a write
     happened, False if there was nothing unsaved. This is the *only* path that
     writes tiddler/config changes to disk — every mutation below just updates
     memory and marks the user dirty."""
+    username = _resolve(username)
     with _write_lock:
         if username not in _dirty:
             return False
@@ -312,3 +342,65 @@ def save_config(config: dict) -> None:
         doc = _get_doc()
         doc["config"] = dict(config)
         _dirty.add(doc["username"])
+
+
+# --- account/document lifecycle ---------------------------------------------
+# Whole-document operations used by registration, account deletion, and the
+# ephemeral demo. Each keeps the in-memory cache and disk in step, and goes
+# through the same document backend as everything else.
+
+def create_empty_doc(username: str) -> None:
+    """Persist a fresh, empty document for a brand-new account so it exists on
+    disk immediately (registration) rather than lazily on first flush."""
+    with _write_lock:
+        doc = _empty_doc(username)
+        _memory[username] = doc
+        _save_doc(username, doc)
+        _dirty.discard(username)
+
+
+def clone_doc(src: str, dst: str) -> None:
+    """Copy the src user's document to a new dst user (e.g. demo-seed → a fresh
+    demo-<token>). Loads src through the normal path so an in-memory-only src is
+    honored, restamps the username, and persists dst so it's immediately live."""
+    with _write_lock:
+        src_doc = _memory.get(src) or _load_doc(src)
+        doc = json.loads(json.dumps(src_doc))  # deep copy
+        doc["username"] = dst
+        _memory[dst] = doc
+        _save_doc(dst, doc)
+        _dirty.discard(dst)
+
+
+def delete_user_doc(username: str) -> None:
+    """Delete a user's document from disk and evict it from the caches. Used by
+    account deletion and demo teardown."""
+    with _write_lock:
+        _memory.pop(username, None)
+        _dirty.discard(username)
+        path = _doc_path(username)
+        path.unlink(missing_ok=True)
+
+
+def sweep_demo(idle_seconds: int = 7200, cap: int = 50) -> int:
+    """Delete ephemeral demo documents (username starts with DEMO_PREFIX) that
+    have been idle longer than idle_seconds, keyed on file mtime so an active
+    demo isn't wiped mid-use. If more than `cap` demo docs are live, the oldest
+    beyond the cap are swept regardless of age. Returns how many were removed.
+
+    Standalone so it can be triggered opportunistically (on each /demo start) or
+    from a cron/background thread. Also evicts any matching in-memory-only docs
+    (created but never flushed) whose file is already gone."""
+    now = time.time()
+    docs = sorted(
+        (p for p in DATA_DIR.glob(f"{DEMO_PREFIX}*.json")),
+        key=lambda p: p.stat().st_mtime,
+    )
+    expired = [p for p in docs if now - p.stat().st_mtime > idle_seconds]
+    if len(docs) > cap:  # oldest-first beyond the cap, even if not yet idle
+        over = docs[: len(docs) - cap]
+        expired = list({p for p in expired + over})
+    for path in expired:
+        username = path.stem
+        delete_user_doc(username)
+    return len(expired)
