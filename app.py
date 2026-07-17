@@ -1,12 +1,116 @@
+import os
+
 from flask import Flask, render_template, request, redirect, url_for, abort
+from flask_login import (
+    LoginManager, UserMixin, login_user, logout_user, login_required, current_user,
+)
 
 import storage
+import accounts
 import wikitext
 import gtd
 
 app = Flask(__name__)
+# Sessions need a secret key; supply a real one via the environment in any
+# deployment (a fixed dev fallback keeps local runs frictionless).
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-insecure-key-change-me")
 app.jinja_env.globals["gtd"] = gtd  # lets templates call gtd.action_status(t) etc. directly
 app.jinja_env.globals["slug_for"] = storage.slug_for_title  # title → tiddler slug (e.g. [P] project links)
+
+login_manager = LoginManager(app)
+login_manager.login_view = "login"
+
+# Endpoints reachable without a login. Everything else is gated in before_request.
+PUBLIC_ENDPOINTS = {"login", "register", "demo", "static"}
+
+
+class User(UserMixin):
+    """A logged-in identity. `role` is 'admin' | 'member' | 'demo'. Demo users
+    are ephemeral (prefix-named, no registry entry — see the /demo route)."""
+
+    def __init__(self, username, role="member", display_name=""):
+        self.id = username
+        self.username = username
+        self.role = role
+        self.display_name = display_name or username
+
+    @property
+    def is_demo(self):
+        return self.username.startswith(storage.DEMO_PREFIX)
+
+    @property
+    def is_admin(self):
+        return self.role == "admin"
+
+
+@login_manager.user_loader
+def load_user(username):
+    if username.startswith(storage.DEMO_PREFIX):
+        # A demo session is valid only while its throwaway doc still exists; once
+        # swept (idle-TTL) the login silently lapses.
+        if storage.doc_exists(username):
+            return User(username, role="demo", display_name="Demo user")
+        return None
+    rec = accounts.get_user(username)
+    if rec:
+        return User(username, role=rec["role"], display_name=rec["display_name"])
+    return None
+
+
+@app.before_request
+def _select_user_and_gate():
+    # Thread the acting user into storage for this request, then enforce login.
+    if current_user.is_authenticated:
+        storage.set_current_user(current_user.username)
+    else:
+        storage.set_current_user(storage.DEFAULT_USER)
+
+    if app.config.get("LOGIN_DISABLED"):  # tests operate as the default user
+        return
+    if request.endpoint in PUBLIC_ENDPOINTS or current_user.is_authenticated:
+        return
+    return redirect(url_for("login", next=request.path))
+
+
+@app.after_request
+def _demo_autosave(response):
+    # The demo bypasses the explicit-save model: it has no Save button, so persist
+    # its in-memory changes on every request (keeps the doc's mtime = activity,
+    # which the idle-TTL sweep relies on). No-op when nothing is dirty.
+    if current_user.is_authenticated and current_user.is_demo:
+        storage.flush()
+    return response
+
+
+def _safe_next(target, fallback):
+    """Only honor a relative same-site next target (guards against open redirect)."""
+    if target and target.startswith("/") and not target.startswith("//"):
+        return target
+    return fallback
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+    if request.method == "POST":
+        username = request.form.get("username", "").strip().lower()
+        password = request.form.get("password", "")
+        if accounts.verify_password(username, password):
+            rec = accounts.get_user(username)
+            login_user(User(username, role=rec["role"], display_name=rec["display_name"]))
+            return redirect(_safe_next(request.args.get("next"), url_for("index")))
+        return render_template("login.html", error="Invalid username or password.", username=username)
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    # Demo teardown: drop the throwaway doc on the way out (the sweep is a backstop).
+    if current_user.is_authenticated and current_user.is_demo:
+        storage.delete_user_doc(current_user.username)
+    logout_user()
+    return redirect(url_for("login"))
 
 
 # Color palettes selectable in Settings; the first is the default. Each slug maps

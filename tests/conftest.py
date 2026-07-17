@@ -43,11 +43,25 @@ def isolate_storage(tmp_path, monkeypatch):
 
 @pytest.fixture
 def app_client(isolate_storage):
-    """A Flask test client wired to the isolated storage. Imported lazily so the
+    """A Flask test client wired to the isolated storage, with the login gate
+    disabled so these tests exercise the app as the default (single) user —
+    unchanged behavior from before multi-user. Imported lazily so the
     monkeypatched DATA_DIR is already in place."""
     import app as app_module
 
-    app_module.app.config.update(TESTING=True)
+    app_module.app.config.update(TESTING=True, LOGIN_DISABLED=True)
+    return app_module.app.test_client()
+
+
+@pytest.fixture
+def auth_client(isolate_storage):
+    """A test client with the real login gate ENABLED, for the auth flows
+    (login/logout/register/delete/demo). Tests drive it through the actual
+    endpoints."""
+    import app as app_module
+
+    app_module.app.config.update(TESTING=True, LOGIN_DISABLED=False)
+    app_module.app.secret_key = "test-secret"
     return app_module.app.test_client()
 
 

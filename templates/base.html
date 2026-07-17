@@ -62,10 +62,20 @@
       </div>
 
       <div class="sidebar-bottom">
+        {% if not (current_user.is_authenticated and current_user.is_demo) %}
         <form class="sidebar-save-form" action="{{ url_for('save_all') }}" method="post">
           <button type="submit" class="sidebar-save{{ ' has-changes' if is_dirty else '' }}">save</button>
         </form>
+        {% endif %}
         <a class="sidebar-settings" href="{{ url_for('settings') }}">settings</a>
+        {% if current_user.is_authenticated %}
+        <div class="sidebar-user">
+          <span class="user-name">{{ current_user.display_name }}{% if current_user.is_demo %} · demo{% endif %}</span>
+          <form class="logout-form" action="{{ url_for('logout') }}" method="post">
+            <button type="submit" class="logout-btn">sign out</button>
+          </form>
+        </div>
+        {% endif %}
       </div>
     </aside>
 

@@ -382,6 +382,13 @@ def delete_user_doc(username: str) -> None:
         path.unlink(missing_ok=True)
 
 
+def doc_exists(username: str) -> bool:
+    """Whether a user's document exists (loaded in memory or on disk). Used to
+    validate an ephemeral demo session — a swept demo's doc is gone, so its
+    login is no longer valid."""
+    return username in _memory or _doc_path(username).exists()
+
+
 def sweep_demo(idle_seconds: int = 7200, cap: int = 50) -> int:
     """Delete ephemeral demo documents (username starts with DEMO_PREFIX) that
     have been idle longer than idle_seconds, keyed on file mtime so an active

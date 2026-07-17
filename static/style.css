@@ -592,3 +592,52 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 .palette-dot[data-palette="dark-gray"] { background: #41464D; }
 .palette-dot[data-palette="orange"]    { background: #B25E1B; }
 .palette-dot[data-palette="purple"]    { background: #5E4B86; }
+
+/* Signed-in identity + sign-out, at the foot of the (dark) sidebar. */
+.sidebar-user {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.12);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.sidebar-user .user-name {
+  color: rgba(255,255,255,0.8); font-family: var(--font-mono); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.logout-form { margin: 0; }
+.logout-btn {
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: rgba(255,255,255,0.55); font-family: var(--font-mono); font-size: 12px;
+}
+.logout-btn:hover { color: #fff; }
+
+/* --- auth pages (login / register / account-gate) — slim, no sidebar --- */
+.auth-body { background: var(--bg); }
+.auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.auth-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 32px 32px 28px; width: 100%; max-width: 360px;
+}
+.auth-card .brand { color: var(--ink); font-size: 20px; display: inline-block; margin-bottom: 18px; }
+.auth-title { font-family: var(--font-display); font-size: 22px; margin: 0 0 16px; color: var(--ink); }
+.auth-form label { display: block; font-size: 13px; color: var(--ink-soft); margin-bottom: 12px; }
+.auth-form input {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 14px;
+  font-family: var(--font-body); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 4px; background: var(--bg);
+}
+.auth-form input:focus { outline: none; border-color: var(--accent); }
+.auth-submit {
+  width: 100%; margin-top: 6px; padding: 9px 12px; cursor: pointer;
+  background: var(--accent); color: #fff; border: none; border-radius: 4px;
+  font-family: var(--font-body); font-size: 14px; font-weight: 500;
+}
+.auth-submit:hover { opacity: 0.92; }
+.auth-error {
+  background: var(--rust-soft); color: var(--rust); border-radius: 4px;
+  padding: 8px 10px; font-size: 13px; margin: 0 0 14px;
+}
+.auth-alt { margin: 16px 0 0; font-size: 13px; color: var(--ink-soft); }
+.auth-hint { font-size: 12px; color: var(--ink-soft); margin: -6px 0 12px; }
+.auth-danger {
+  margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);
+}
+.auth-danger .auth-submit { background: var(--rust); }

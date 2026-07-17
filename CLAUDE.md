@@ -231,3 +231,6 @@ sanitization before multi-user.
 - Autosave currently only on the view widgets; vanilla edit + quick-add keep buttons
   (by user preference).
 - Multi-user (the storage seam is ready), auth/hosting, transclusion.
+- **Export / import of account data** — let a user download their whole content
+  doc (and re-upload it). Natural once multi-user lands; also the backstop for
+  account deletion.
