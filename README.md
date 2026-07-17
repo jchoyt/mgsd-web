@@ -1,6 +1,6 @@
-# notebook
+# mGSD web
 
-A personal notebook and GTD task manager that works like a **TiddlyWiki story
+A personal notebook and GTD task manager that works like a **story
 river** — everything is a small linked document (a *tiddler*), and clicking a link
 opens it as a card stacked on your screen rather than loading a new page. On top
 of the notebook sits a full Getting-Things-Done workflow: your notes, actions,

@@ -1,4 +1,4 @@
-# notebook — developer notes
+# mGSD web — developer notes
 
 Developer-facing orientation. For the end-user guide see [README.md](README.md)
 and [docs/](docs/). For the working context an AI assistant loads each session

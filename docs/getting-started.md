@@ -4,7 +4,7 @@
 
 ## What this is
 
-**notebook** is a personal notebook and task manager. Every note, task, project,
+**mGSD web** is a personal notebook and task manager. Every note, task, project,
 and reference is a **tiddler** — a small titled document with tags and a body.
 On top of the plain notebook sits a full GTD (Getting Things Done) workflow, so
 the same tiddlers double as your actions, projects, and reminders. See the
@@ -25,7 +25,7 @@ Then open **http://localhost:5000** in your browser.
 ## The story river — how the screen works
 
 The app doesn't work like a normal website where every click loads a new page.
-Instead it behaves like a TiddlyWiki **story river**:
+Instead it behaves like a **story river**:
 
 - **Clicking a link opens that tiddler as a card at the top of a stack**, pushing
   the ones already open down the page. Nothing navigates away.

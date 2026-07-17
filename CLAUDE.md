@@ -5,7 +5,7 @@ conventions change; `git log` is the detailed history.
 
 ## What this is
 
-A personal GTD tool modeled on a TiddlyWiki + MonkeyGTD (mGSD) workflow,
+A personal GTD tool modeled on the MonkeyGTD (mGSD) workflow,
 reimplemented as a Flask app. **Multi-user:** accounts with login/registration,
 per-user content documents, and a public ephemeral demo.
 
@@ -183,9 +183,9 @@ changes. See [README-DEV.md](README-DEV.md) for more.
   gate for the auth flows. Both are in `tests/conftest.py`, which also resets the
   current-user contextvar between tests.
 
-## In progress: SPA "story river" (TiddlyWiki mode)
+## In progress: SPA "story river"
 
-The next big effort. Goal: stop being page-per-view and behave like TiddlyWiki.
+The next big effort. Goal: stop being page-per-view and behave like a story river.
 One page, no full navigations — clicking any tiddler link opens it as a **card at
 the top of a scrollable stack** (the "river"), pushing the others down. Cards have
 a close button. Opening an already-open tiddler surfaces it (no duplicate). The set
