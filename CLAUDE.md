@@ -6,7 +6,8 @@ conventions change; `git log` is the detailed history.
 ## What this is
 
 A personal GTD tool modeled on a TiddlyWiki + MonkeyGTD (mGSD) workflow,
-reimplemented as a Flask app. Single user for now; being built toward multi-user.
+reimplemented as a Flask app. **Multi-user:** accounts with login/registration,
+per-user content documents, and a public ephemeral demo.
 
 ## Run / dev
 
@@ -14,15 +15,29 @@ reimplemented as a Flask app. Single user for now; being built toward multi-user
 - Preview/verify via the `preview_*` tools (config in `.claude/launch.json`, name
   `flask-app`), not raw shell servers. Screenshots have been flaky this project —
   prefer `preview_eval` / DOM inspection to verify.
-- `migrate_to_json.py` is a one-off (already run); safe to delete. `PyYAML` is now
-  only used by it — droppable from requirements once the script goes.
+- **Auth is on:** every route is login-gated, so the app redirects to `/login`
+  until you sign in. Run `venv/bin/python migrate_multiuser.py` once to create the
+  owner account (migrates `content/user.json` → `content/<owner>.json`), build the
+  demo seed, and make the `claude-test` sandbox. Set `FLASK_SECRET_KEY` in the env
+  for any real deployment (a dev fallback keeps local runs working).
+- For automated/preview testing, sign in as `claude-test` (a member sandbox) so you
+  never touch real or demo data; or use `/demo` (no login needed).
+- `migrate_to_json.py` and `migrate_multiuser.py` are one-offs; safe to delete once
+  run. `PyYAML` is now only used by `migrate_to_json.py` — droppable once it goes.
 
 ## Architecture (layered; each layer has no dependency on the one above)
 
 - `storage.py` — persistence. **All of a user's content lives in one JSON doc,
-  `content/<username>.json`** (`{schema, username, config, tiddlers:[...]}`),
-  username is `"user"` for now. The `_load_doc`/`_save_doc` pair is the only code
-  that knows it's a file — swap those for a document store to go multi-user.
+  `content/<username>.json`** (`{schema, username, config, tiddlers:[...]}`). The
+  acting user is chosen per request by the **`_current_user` contextvar** (default
+  `DEFAULT_USER` for CLI/tests), set by `app.before_request` from the logged-in
+  identity — so the public API keeps its signatures (no `username=` arg churn) while
+  operating per-user. Use `set_current_user`/`current_user` to read it; storage has
+  **no Flask/web dependency** (that's why auth lives in `accounts.py`, not here). The
+  `_load_doc`/`_save_doc` pair is the only code that knows it's a file — swap those
+  for a document store to scale out. Whole-document lifecycle helpers
+  (`create_empty_doc`, `clone_doc`, `delete_user_doc`, `sweep_demo`, `doc_exists`)
+  back registration, the demo, and account deletion.
   **Explicit-save model:** the process holds the doc in memory (`_memory`) as the
   authoritative working copy; every mutation (`save/update/delete_tiddler`,
   `save_config`) edits memory in place and marks the user dirty (`_dirty`). Disk
@@ -43,7 +58,18 @@ reimplemented as a Flask app. Single user for now; being built toward multi-user
   fields (`parent`, `depends_on`).
 - `wikitext.py` — renders body markdown, resolves `[[wikilinks]]`, expands
   `<<macros>>`, builds the backlink index.
-- `app.py` — Flask routes + small view helpers (`_edit_form_context`).
+- `accounts.py` — the **user registry + password hashing** (werkzeug), stored in
+  `content/users.json` (`{username: {password_hash, display_name, role, created}}`).
+  Kept separate from storage so storage stays web/security-free, and because a login
+  must be resolved *before* we know which content doc to load. `_load`/`_save` are
+  the only file-aware code (the auth seam). Validation blocks reserved/system names
+  and the `demo-` prefix. **Demo users are not in here** — they're prefix-named
+  (`demo-<token>`), passwordless, and identified by their doc's existence.
+- `app.py` — Flask routes + small view helpers (`_edit_form_context`) + **auth**:
+  Flask-Login, a `User` model + `user_loader`, and a `before_request` that threads
+  the current user into storage and enforces a **blanket login gate** (only
+  `PUBLIC_ENDPOINTS` — login/register/demo/static — are open; new routes are
+  protected by default). `after_request` auto-flushes demo users.
 - `templates/`, `static/style.css`, `static/app.js` — UI.
 
 ## Tiddler model (`storage.Tiddler`)
@@ -143,6 +169,19 @@ changes. See [README-DEV.md](README-DEV.md) for more.
   the reserved config slot — the pattern to add more settings later.
 - Test tiddlers: create/delete via the app; the user doesn't mind data drift, but
   clean up obvious throwaways.
+- **Auth / accounts:** roles are `admin` / `member` / `demo`. The login gate is
+  enforced in `before_request`, not per-route decorators — a new route is protected
+  automatically; only add to `PUBLIC_ENDPOINTS` if it must be reachable logged-out.
+  Any endpoint that renders a template *after* `logout_user()` must
+  `storage.set_current_user(storage.DEFAULT_USER)` first, or the sidebar/palette
+  context processors re-create an in-memory doc for the just-gone user (see
+  `account_delete`). **Demo** accounts auto-persist (no Save button) and are
+  disposable: created by `/demo` from `demo-seed`, deleted on logout or by
+  `sweep_demo`'s idle-TTL on the next `/demo` visit.
+- **Tests & the gate:** `app_client` runs with `LOGIN_DISABLED=True` (exercises the
+  app as `DEFAULT_USER`, unchanged pre-auth behavior); `auth_client` enables the real
+  gate for the auth flows. Both are in `tests/conftest.py`, which also resets the
+  current-user contextvar between tests.
 
 ## In progress: SPA "story river" (TiddlyWiki mode)
 
@@ -230,7 +269,12 @@ sanitization before multi-user.
   remove it as a "dead link."
 - Autosave currently only on the view widgets; vanilla edit + quick-add keep buttons
   (by user preference).
-- Multi-user (the storage seam is ready), auth/hosting, transclusion.
+- Multi-user auth is **done** (accounts, login/registration, self-service account
+  deletion, ephemeral demo). Still open: **hosting/deployment** (set a real
+  `FLASK_SECRET_KEY`; note each worker keeps its own `_memory`, so multi-worker
+  needs a shared store), an **admin "manage all users"** screen (self-delete exists;
+  admin-delete-others is a cheap add), and transclusion.
 - **Export / import of account data** — let a user download their whole content
-  doc (and re-upload it). Natural once multi-user lands; also the backstop for
-  account deletion.
+  doc (and re-upload it). The intended backstop before account deletion.
+- **markdown-it `html:True` sanitization** — now that untrusted users can register,
+  sanitize rendered body HTML before this is public-facing.
