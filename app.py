@@ -1,7 +1,8 @@
 import os
+import json
 import secrets
 
-from flask import Flask, render_template, request, redirect, url_for, abort
+from flask import Flask, render_template, request, redirect, url_for, abort, Response
 from flask_login import (
     LoginManager, UserMixin, login_user, logout_user, login_required, current_user,
 )
@@ -143,6 +144,23 @@ def register():
 @login_required
 def account():
     return render_template("account.html")
+
+
+@app.route("/account/export")
+@login_required
+def account_export():
+    # Let a user download their own data. It's just their content document —
+    # tiddlers + settings, nothing else (password hashes live in
+    # accounts/users.json, not here) — so there's nothing sensitive to guard.
+    # Served from the live in-memory copy so it captures unsaved edits too.
+    doc = storage.export_doc()
+    payload = json.dumps(doc, indent=2, ensure_ascii=False)
+    filename = f"{doc.get('username') or storage.current_user()}-mgsd.json"
+    return Response(
+        payload,
+        mimetype="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.route("/account/delete", methods=["POST"])

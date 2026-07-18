@@ -32,6 +32,17 @@ def test_slugify_empty_falls_back_to_untitled():
 
 # --- create / load / list --------------------------------------------------
 
+def test_export_doc_is_a_deep_copy(make_tiddler):
+    make_tiddler("Thing", body="original")
+    exported = storage.export_doc()
+    assert exported["tiddlers"], "export should include the saved tiddler"
+    # Mutating the exported copy must not touch the live in-memory doc.
+    exported["tiddlers"][0]["body"] = "tampered"
+    exported["config"]["palette"] = "hacked"
+    assert storage.load_tiddler("thing").body == "original"
+    assert "palette" not in storage.load_config()
+
+
 def test_save_and_load_roundtrip(make_tiddler):
     make_tiddler("My Note", body="hi", tags=["Action", "Next"])
     t = storage.load_tiddler("my-note")

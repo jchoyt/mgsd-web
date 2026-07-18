@@ -655,6 +655,10 @@
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
       var a = e.target.closest('a[href]');
       if (!a) return;
+      // Native-download links (e.g. the account data export) and links that
+      // opt into a new tab must reach the browser untouched — the SPA router
+      // would otherwise fetch them as a view card and swallow the download.
+      if (a.hasAttribute("download") || a.target) return;
       var href = a.getAttribute("href");
       // home link → the home working view is pinned at the bottom of the river,
       // so just scroll to it instead of a full navigation (which would reload the

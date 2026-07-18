@@ -40,6 +40,33 @@ def test_save_requires_title(app_client):
     assert app_client.post("/save", data={"title": "  ", "body": "x"}).status_code == 400
 
 
+# --- account data export ---------------------------------------------------
+
+def test_account_export_downloads_current_doc(app_client, make_tiddler):
+    import json as _json
+
+    make_tiddler("Exportable", body="keep me", tags=["Action", "Next"])
+    resp = app_client.get("/account/export")
+    assert resp.status_code == 200
+    assert resp.mimetype == "application/json"
+    assert "attachment" in resp.headers["Content-Disposition"]
+    doc = _json.loads(resp.data)
+    assert {"schema", "username", "config", "tiddlers"} <= doc.keys()
+    assert any(t["title"] == "Exportable" for t in doc["tiddlers"])
+
+
+def test_account_export_reflects_unsaved_edits(app_client, make_tiddler):
+    """Export pulls the live in-memory copy, so an unflushed edit is included
+    even though disk still has the old version."""
+    import json as _json
+
+    make_tiddler("Draft", body="v1")
+    storage.update_tiddler(storage.load_tiddler("draft"), body="v2 unsaved")
+    doc = _json.loads(app_client.get("/account/export").data)
+    body = next(t["body"] for t in doc["tiddlers"] if t["slug"] == "draft")
+    assert body == "v2 unsaved"
+
+
 def test_save_new_dependency_forces_future(app_client, make_tiddler):
     make_tiddler("Antecedent", tags=["Action", "Next"])
     app_client.post("/save", data={

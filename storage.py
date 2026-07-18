@@ -35,6 +35,7 @@ rename), since one file holds everything a user owns. No Flask/web dependency.
 """
 
 import re
+import copy
 import json
 import time
 import shutil
@@ -329,6 +330,15 @@ def all_tags() -> dict[str, int]:
         for tag in t.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return counts
+
+
+def export_doc(username: str | None = None) -> dict:
+    """A deep copy of the user's whole document — the live in-memory working
+    copy, so it includes not-yet-flushed edits. Deep-copied so a caller
+    serializing it can't mutate the authoritative doc. Backs the account
+    "download my data" export; it's the user's own tiddlers + config only
+    (credentials live in accounts/users.json, never here)."""
+    return copy.deepcopy(_get_doc(username))
 
 
 # --- config (reserved for later; the slot exists in every document today) ---
