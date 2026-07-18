@@ -6,7 +6,11 @@
 {% set future_total = future_grouped.values() | map('length') | sum %}
 <div class="content-box home-view">
   <header class="page-header">
-    <div class="page-title-row"><h1>home</h1></div>
+    <div class="page-title-row"><h1>home</h1>
+      <div class="tiddler-actions">
+        <button type="button" class="card-close" title="close" aria-label="close">×</button>
+      </div>
+    </div>
     <p class="subtle">your working view · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>n</kbd>/<kbd>w</kbd>/<kbd>f</kbd> status · <kbd>d</kbd> done · <kbd>c</kbd> capture</p>
   </header>
 

@@ -1,6 +1,9 @@
 {# The vanilla editor. Rendered as a bare fragment for inline editing in the
    river, and inside edit.html for the full-page / no-JS editor. #}
 <div class="river-card editing" data-slug="{{ t.slug if t else '' }}">
+  <div class="tiddler-actions edit-card-actions">
+    <button type="button" class="card-close" title="close" aria-label="close">×</button>
+  </div>
   <form class="editor ajax-edit" action="{{ url_for('save') }}" method="post">
     {% if t %}
     <input type="hidden" name="slug" value="{{ t.slug }}">

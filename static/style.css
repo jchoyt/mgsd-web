@@ -551,9 +551,16 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 
 .card-close {
   background: none; border: none; cursor: pointer; padding: 0 2px;
-  color: var(--ink-soft); line-height: 1;
+  color: var(--ink-soft); line-height: 1; align-self: center;
 }
 .card-close:hover { color: var(--rust); }
+/* Win over `.tiddler-actions button` (which pins font-size to 12.5px) so the
+   close × renders at double size everywhere it appears. */
+.tiddler-actions .card-close { font-size: 25px; }
+
+/* The new-tiddler / inline editor card has no title row, so its close button
+   sits in its own right-aligned bar at the top of the card. */
+.edit-card-actions { justify-content: flex-end; margin-bottom: 6px; }
 
 .river-empty { color: var(--ink-soft); }
 .river-empty .subtle { margin-bottom: 14px; }
@@ -600,8 +607,9 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 }
 .sidebar-user .user-name {
   color: rgba(255,255,255,0.8); font-family: var(--font-mono); font-size: 12px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none;
 }
+.sidebar-user .user-name:hover { color: #fff; }
 .logout-form { margin: 0; }
 .logout-btn {
   background: none; border: none; padding: 0; cursor: pointer;

@@ -265,6 +265,11 @@
     empty.querySelectorAll(".ctx-chip").forEach(function (chip) {
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
     });
+    // The home card has a close × like every other card. Closing it is an
+    // explicit user action (distinct from auto-hiding): it hides the pinned
+    // home view; the sidebar "home" link re-opens it (see initLinkInterception).
+    var close = empty.querySelector(".card-close");
+    if (close) close.addEventListener("click", function () { homeClosed = true; updateEmpty(); });
   }
 
   async function ajaxSubmitHome(form) {
@@ -311,17 +316,19 @@
   // buttons) re-render just that card instead of the whole page.
 
   var river = null;
+  var homeClosed = false;  // only set by the home card's own × (never auto-hidden)
 
   function riverCard(slug) {
     return river && river.querySelector('.river-card[data-slug="' + slug + '"]');
   }
 
   function updateEmpty() {
-    // The home working view stays pinned below the river: cards stack on top of
-    // it instead of hiding it, so the working list is always available. (Kept as
-    // a function since several callers still invoke it.)
+    // The home working view stays pinned below the river: opening/closing other
+    // cards never hides it (cards just stack on top). It's only hidden when the
+    // user explicitly closes it via its own × (homeClosed); the "home" link
+    // re-opens it.
     var empty = document.getElementById("river-empty");
-    if (empty) empty.style.display = "";
+    if (empty) empty.style.display = homeClosed ? "none" : "";
   }
 
   // Insert a new card at the top with a one-shot enter animation. The class is
@@ -471,14 +478,16 @@
       }
       await syncCards();
     });
-    var cancel = editCard.querySelector(".edit-cancel");
-    if (cancel) cancel.addEventListener("click", function (e) {
-      e.preventDefault();
-      // Cancelling a new-tiddler editor just drops the card (nothing was saved);
-      // cancelling an edit of an existing tiddler returns to its view card.
+    // Cancelling (or closing via the ×) a new-tiddler editor just drops the card
+    // (nothing was saved); on an existing tiddler it returns to its view card.
+    function closeEdit() {
       if (isNew) removeWithAnim(editCard, function () { commitState(true); });
       else swapToView(slug);
-    });
+    }
+    var cancel = editCard.querySelector(".edit-cancel");
+    if (cancel) cancel.addEventListener("click", function (e) { e.preventDefault(); closeEdit(); });
+    var close = editCard.querySelector(".card-close");
+    if (close) close.addEventListener("click", closeEdit);
   }
 
   async function swapToView(slug) {
@@ -586,7 +595,7 @@
       // flows down instead of just vanishing.
       var current = location.pathname + location.search;
       var tokens = ["~" + encodeURIComponent(url)];
-      if (current !== url && /^\/(gtd|cleanup|tag|search|all|settings)(\/|\?|$)/.test(current)) {
+      if (current !== url && /^\/(gtd|cleanup|tag|search|all|settings|account)(\/|\?|$)/.test(current)) {
         tokens.push("~" + encodeURIComponent(current));
       }
       location.href = "/#" + tokens.join(";");
@@ -653,6 +662,7 @@
       // no river on the page (a full-page fallback), fall through and navigate.
       if (href === "/" && river) {
         e.preventDefault();
+        if (homeClosed) { homeClosed = false; updateEmpty(); }  // re-open if the user closed it
         var empty = document.getElementById("river-empty");
         if (empty) empty.scrollIntoView({ block: "start", behavior: "smooth" });
         return;
@@ -668,7 +678,7 @@
       // dashboards / lists / settings → open as a view card in the river
       // (openViewCard falls back to opening the river on "/" when there's no
       // river on the current page, same as openTiddler above)
-      if (!a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings)(\/|\?|$)/.test(href)) {
+      if (!a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings|account)(\/|\?|$)/.test(href)) {
         e.preventDefault();
         openViewCard(href);
       }
