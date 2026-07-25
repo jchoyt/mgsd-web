@@ -3,19 +3,30 @@
 // base.html), holds it as the working copy, and PUTs it back to
 // /api/doc on save.
 //
-// Phase 2 of the river->browser migration (see CLAUDE.md / the migration
-// plan): the store is currently a MIRROR, not the authority — every mutation
-// still goes through the legacy server routes first; static/js/dualwrite.js
-// replays the same mutation here afterward, and checkDivergence() below
-// proves the replay agrees with what the server actually did. Nothing renders
-// from this store yet. The authority flip (making this the sole writer, with
-// Save/logout PUTing it back) is a later commit.
+// Migration note (see CLAUDE.md / the migration plan): the store is
+// currently a MIRROR, not the authority — every mutation still goes through
+// a legacy server route first (either directly, for a client-rendered view's
+// own actions.js calls, or replayed by static/js/dualwrite.js for a still-
+// server-rendered view's form submit), and checkDivergence() below proves
+// the replay agrees with what the server actually did. The authority flip
+// (making this the sole writer, with Save/logout PUTing it back) is a later
+// commit.
 
 const state = {
   doc: null, // {schema, rev, username, config, tiddlers}
   user: null, // {username, display_name, role, is_demo}
   dirty: false,
 };
+
+// Client-rendered views subscribe here to re-render after any mutation —
+// whether it came from their own actions.js call or was mirrored in by
+// dualwrite.js on behalf of a still-server-rendered view elsewhere. Returns
+// an unsubscribe function.
+const listeners = new Set();
+export function onChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
 
 function readBootDoc() {
   const el = document.getElementById("boot-doc");
@@ -45,6 +56,7 @@ export function isDirty() { return state.dirty; }
 export function mutate(fn) {
   state.doc = fn(state.doc);
   state.dirty = true;
+  for (const fn_ of listeners) fn_();
   return state.doc;
 }
 

@@ -12,8 +12,10 @@
  * same mutation against the client-side store as a temporary correctness
  * check (see static/js/dualwrite.js) — nothing renders from the store yet.
  */
+import { render } from "./vendor/lit-html/lit-html.js";
 import * as store from "./js/store.js";
 import { mirrorMutation } from "./js/dualwrite.js";
+import { homeView } from "./js/render/home.js";
 
 (function () {
   "use strict";
@@ -173,7 +175,11 @@ import { mirrorMutation } from "./js/dualwrite.js";
     var row = cursorRow(rows);
     if (!row) return;
     var cb = row.querySelector(".done-checkbox input");
-    if (cb) { cb.checked = !cb.checked; cb.form.requestSubmit(); }
+    // .click() toggles .checked AND dispatches 'change' — works whether the
+    // checkbox is a legacy form control (form.requestSubmit() via its own
+    // change listener) or a client-rendered one with a lit @change binding
+    // and no enclosing <form> at all.
+    if (cb) cb.click();
   }
 
   function openCursor(rows, mode) {
@@ -240,13 +246,13 @@ import { mirrorMutation } from "./js/dualwrite.js";
   function bindMain() {
     var m = main();
     if (!m) return;
-    // On the river page the home working view lives in #river-empty; its forms
-    // are bound by bindHome instead (they must refresh only the home list, not
-    // swap the whole <main> and blow away any open cards). Skip them here.
+    // On the river page the home working view lives in #river-empty and is
+    // client-rendered (see renderHomeView) — its own re-render handles
+    // whatever bindMain would otherwise wire up here. Skip it.
     var onRiver = !!document.getElementById("river");
     m.querySelectorAll("form.ajax-form").forEach(function (f) {
       if (f.closest(".river-card")) return;  // river cards handle their own submits
-      if (onRiver && f.closest("#river-empty")) return;  // home view: bound by bindHome
+      if (onRiver && f.closest("#river-empty")) return;  // home view: client-rendered
       f.addEventListener("submit", function (e) {
         if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
@@ -254,73 +260,38 @@ import { mirrorMutation } from "./js/dualwrite.js";
       });
     });
     m.querySelectorAll(".ctx-chip").forEach(function (chip) {
-      if (onRiver && chip.closest("#river-empty")) return;  // home view: bound by bindHome
+      if (onRiver && chip.closest("#river-empty")) return;  // home view: client-rendered
       chip.addEventListener("click", function () { setContext(chip.dataset.context); });
     });
   }
 
   // --- home working view (river's pinned bottom panel) -----------------
-  // #river-empty stays visible below the river. Its forms (status flips,
-  // quick-add) must update only the home list + any open cards — never swap the
-  // whole <main>, which would nuke the river — so they get their own submit path
-  // instead of ajaxSubmit/refreshMain.
+  // #river-empty stays visible below the river. It's rendered client-side
+  // from the store (see static/js/render/home.js) — renderHomeView() re-runs
+  // on load and whenever the store changes (store.onChange, wired in
+  // initRiver), whether the mutation came from the home view's own controls
+  // (static/js/actions.js) or was mirrored in from a still-server-rendered
+  // view elsewhere (static/js/dualwrite.js). No fetch involved.
 
-  function bindHome(empty) {
-    if (!empty) return;
-    empty.querySelectorAll("form.ajax-form").forEach(function (f) {
-      f.addEventListener("submit", function (e) {
-        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
-        e.preventDefault();
-        ajaxSubmitHome(f);
-      });
-    });
-    empty.querySelectorAll(".ctx-chip").forEach(function (chip) {
-      chip.addEventListener("click", function () { setContext(chip.dataset.context); });
-    });
-    // The home card has a close × like every other card. Closing it is an
-    // explicit user action (distinct from auto-hiding): it hides the pinned
-    // home view; the sidebar "home" link re-opens it (see initLinkInterception).
-    var close = empty.querySelector(".card-close");
-    if (close) close.addEventListener("click", function () { homeClosed = true; updateEmpty(); });
-  }
+  // river.html still server-renders _home.html today (that leftover markup
+  // is removed once the server routes it replaces are deleted, later in the
+  // migration). lit-html's render() doesn't clear pre-existing static markup
+  // on its first call into a container — it just appends its own tracked
+  // nodes alongside it — so that server-rendered copy must be wiped once, up
+  // front, or the home view would visibly double up.
+  var homeViewCleared = false;
 
-  async function ajaxSubmitHome(form) {
-    var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
-    var fd = new FormData(form);
-    try {
-      await fetch(form.action, { method: "POST", body: fd });
-    } catch (err) {
-      form.submit();  // network hiccup: fall back to a normal submit
-      return;
-    }
-    markDirty();
-    await mirrorMutation(form.action, fd);
-    await syncCards();  // re-renders the home list and every open card
-    if (refocusPanel) {
-      var empty = document.getElementById("river-empty");
-      var input = empty && empty.querySelector('.quick-add-form[data-panel="' + refocusPanel + '"] .quick-add-input');
-      if (input) input.focus();
-    }
-    var rows = visibleRows();
-    if (cursorIndex >= 0 && rows.length) {
-      cursorIndex = Math.min(cursorIndex, rows.length - 1);
-      highlightCursor(rows);
-    }
-  }
-
-  // Re-fetch "/" and swap in just the home view's body, so a change made on a
-  // card (or a home row) keeps the pinned working list current without touching
-  // the open cards above it.
-  async function refreshHome() {
+  function renderHomeView() {
     var empty = document.getElementById("river-empty");
-    if (!empty || !river) return;
-    var res = await fetch("/", { headers: { "X-Requested-With": "fetch" } });
-    var doc = new DOMParser().parseFromString(await res.text(), "text/html");
-    var fresh = doc.getElementById("river-empty");
-    if (!fresh) return;
-    empty.innerHTML = fresh.innerHTML;
-    bindHome(empty);
-    applyContextFilter();
+    if (!empty) return;
+    if (!homeViewCleared) { empty.innerHTML = ""; homeViewCleared = true; }
+    render(homeView(store.getDoc(), { onClose: function () { homeClosed = true; updateEmpty(); } }), empty);
+    applyContextFilter();  // reapply any active context filter to the fresh rows
+  }
+
+  function refreshHome() {
+    if (!river) return;
+    renderHomeView();
   }
 
   // --- story river (SPA) ------------------------------------------------
@@ -734,7 +705,8 @@ import { mirrorMutation } from "./js/dualwrite.js";
     initLinkInterception();  // links work from any page (dashboards → /#slug)
     initSearchForm();
     if (river) {
-      bindHome(document.getElementById("river-empty"));  // home view stays pinned below the river
+      renderHomeView();  // home view stays pinned below the river
+      store.onChange(renderHomeView);  // re-render on any mutation, own or mirrored-in
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
     }

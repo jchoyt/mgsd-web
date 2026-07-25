@@ -1,0 +1,155 @@
+// macros.js — lit-html port of the reusable pieces of templates/_gtd_macros.html.
+// One function per macro, composed the same way the Jinja macros compose.
+//
+// Escaping is correct by construction: lit-html sets values through DOM APIs
+// (text nodes, setAttribute) rather than string concatenation, so there's no
+// injection risk from an interpolated title/tag — unlike an innerHTML-string
+// approach, no separate escaping discipline is needed here.
+//
+// Links (tiddler titles, [P] project indicators, tag chips, "+" new-item
+// links) are plain <a href="..."> with no click handler — the existing
+// document-level initLinkInterception() in app.js already intercepts these
+// by href pattern and opens them in the river, exactly as it does for
+// server-rendered links. Only actual mutations (status/star/tickler-
+// complete) get their own handler, via actions.js.
+
+import { html } from "../../vendor/lit-html/lit-html.js";
+import * as gtd from "../gtd.js";
+import * as doc from "../doc.js";
+import * as actions from "../actions.js";
+
+// The "close" control shared by the detail view, listing cards, and tickler
+// rows: one checkbox that marks a GTD item done/complete. Renders nothing for
+// a plain, non-GTD tiddler.
+export function closeCheckbox(t) {
+  if (gtd.isAction(t)) {
+    const closed = gtd.actionStatus(t) === "Done";
+    return html`
+      <label class="done-checkbox" title=${closed ? "Reopen (mark Next)" : "Close (mark Done)"}>
+        <input type="checkbox" .checked=${closed}
+               @change=${() => actions.setStatus(t.slug, closed ? "Next" : "Done")}>
+      </label>`;
+  }
+  if (gtd.isProject(t)) {
+    const closed = gtd.projectStatus(t) === "Complete";
+    return html`
+      <label class="done-checkbox" title=${closed ? "Reopen (mark Active)" : "Close (mark Complete)"}>
+        <input type="checkbox" .checked=${closed}
+               @change=${() => actions.setStatus(t.slug, closed ? "Active" : "Complete")}>
+      </label>`;
+  }
+  if (gtd.isTickler(t)) {
+    const closed = t.tags.includes("Done");
+    const title = closed ? "Completed"
+      : (!t.repeat || t.repeat === "Once") ? "Close (mark done)" : "Complete and reschedule";
+    return html`
+      <label class="done-checkbox" title=${title}>
+        <input type="checkbox" .checked=${closed} @change=${() => actions.completeTickler(t.slug)}>
+      </label>`;
+  }
+  return html``;
+}
+
+// Starred flag for Action/Project/Tickler. Renders nothing for a plain,
+// non-GTD tiddler, so it's safe to drop into any row/card.
+export function starToggle(t) {
+  if (!(gtd.isAction(t) || gtd.isProject(t) || gtd.isTickler(t))) return html``;
+  return html`
+    <button type="button" class="star-btn${t.starred ? " on" : ""}"
+            title=${t.starred ? "Unstar" : "Star"} aria-pressed=${t.starred ? "true" : "false"}
+            @click=${() => actions.toggleStar(t.slug)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .587l3.668 7.431 8.2 1.192-5.934 5.786 1.402 8.174L12 18.896l-7.336 3.868 1.402-8.174L.132 9.21l8.2-1.192z"/></svg>
+    </button>`;
+}
+
+const STATUS_BUTTONS = [
+  ["Next", "n", "btn-next"],
+  ["Waiting For", "w", "btn-waiting"],
+  ["Future", "f", "btn-future"],
+];
+
+// One <li class="gtd-row"> for an Action: done checkbox, Next/Waiting/Future
+// status-switch buttons, star, title link (+ optional [P] project
+// indicator), remaining tags. `tiddlers` is needed to resolve a linked
+// project's title to its frozen slug (doc.slugForTitle).
+export function actionRow(t, tiddlers, knownProjects, knownContexts, hideProject = false) {
+  const status = gtd.actionStatus(t);
+  const projTags = gtd.projectTags(t, knownProjects);
+  const ctxTags = gtd.contextTags(t, knownContexts);
+  const exclude = new Set(["Action", "Next", "Waiting For", "Future", "Done", ...projTags, ...ctxTags]);
+  const otherTags = t.tags.filter((tag) => !exclude.has(tag));
+
+  return html`
+    <li class="gtd-row" data-contexts=${ctxTags.join("|")}>
+      <label class="done-checkbox" title=${status === "Done" ? "Mark not done" : "Mark complete"}>
+        <input type="checkbox" .checked=${status === "Done"}
+               @change=${() => actions.setStatus(t.slug, status === "Done" ? "Next" : "Done")}>
+      </label>
+      <span class="status-switch">
+        ${STATUS_BUTTONS.map(([code, letter, cls]) => html`
+          <button type="submit" class="status-btn ${cls}${status === code ? " active" : ""}"
+                  title="Mark ${code}" @click=${() => actions.setStatus(t.slug, code)}>${letter}</button>
+        `)}
+      </span>
+      ${starToggle(t)}
+      <span class="gtd-title-cell">
+        <a class="gtd-title${status === "Done" ? " is-done" : ""}" href="/tiddler/${t.slug}">${t.title}</a>
+        ${!hideProject ? projTags.map((proj) => html`
+          <a class="row-indicator" href="/tiddler/${doc.slugForTitle(tiddlers, proj)}" title=${proj}>[P]</a>
+        `) : ""}
+      </span>
+      <span class="gtd-row-tags">
+        ${otherTags.map((tag) => html`<a class="tag" href="/tag/${tag}">${tag}</a>`)}
+      </span>
+    </li>`;
+}
+
+// A dashboard section: the titled <h2> (count badge, optional "+" new-item
+// link and "view all" link) wrapping whatever body is passed. One place owns
+// the panel chrome so a new view just supplies a title and a body.
+export function panel(title, count, body, { addTags = null, addTitle = null, viewAll = null, alert = false } = {}) {
+  return html`
+    <section class="gtd-panel${alert ? " gtd-panel-alert" : ""}">
+      <h2>${title}${count !== null ? html` <span class="panel-count">${count}</span>` : ""}
+        ${addTags ? html` <a class="panel-add" href="/new?tags=${encodeURIComponent(addTags)}" title=${addTitle || `new ${title}`}>+</a>` : ""}
+        ${viewAll ? html` <a class="panel-link" href=${viewAll}>view all</a>` : ""}
+      </h2>
+      ${body}
+    </section>`;
+}
+
+// Render actions bucketed by project (from gtd.groupActionsByProject): a
+// small project subheading over each group's rows. hideProject (passed
+// through to actionRow) drops the row's [P] indicator since the subheading
+// already names the project.
+export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, emptyMsg = "nothing here") {
+  const entries = Object.entries(grouped);
+  if (!entries.length) {
+    return html`<ul class="gtd-list"><li class="muted-inline">${emptyMsg}</li></ul>`;
+  }
+  return entries.map(([project, items]) => html`
+    <div class="proj-group">
+      <h3 class="proj-group-head">
+        ${project !== "No project"
+          ? html`<a href="/tiddler/${doc.slugForTitle(tiddlers, project)}">${project}</a>`
+          : html`<span class="proj-none">${project}</span>`}
+        <span class="panel-count">${items.length}</span>
+      </h3>
+      <ul class="gtd-list">
+        ${items.map((t) => actionRow(t, tiddlers, knownProjects, knownContexts, true))}
+      </ul>
+    </div>`);
+}
+
+// One <li class="gtd-row tickler-row"> for a Tickler: close checkbox, star,
+// title, repeat badge, due date (overdue-flagged).
+export function tickerRow(t) {
+  return html`
+    <li class="gtd-row tickler-row">
+      ${closeCheckbox(t)}
+      ${starToggle(t)}
+      <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
+      ${t.repeat && t.repeat !== "Once" ? html`<span class="tickler-repeat" title="repeats ${t.repeat}">↻ ${t.repeat}</span>` : ""}
+      <span class="tickler-due${gtd.isOverdue(t) ? " overdue" : ""}">${t.due}</span>
+    </li>`;
+}
