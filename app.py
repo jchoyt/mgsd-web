@@ -3,7 +3,7 @@ import json
 import secrets
 from functools import wraps
 
-from flask import Flask, render_template, request, redirect, url_for, abort, Response
+from flask import Flask, render_template, request, redirect, url_for, abort, Response, jsonify
 from flask_login import (
     LoginManager, UserMixin, login_user, logout_user, login_required, current_user,
 )
@@ -72,6 +72,14 @@ def _select_user_and_gate():
         return
     if request.endpoint in PUBLIC_ENDPOINTS or current_user.is_authenticated:
         return
+    if request.path.startswith("/api/"):
+        # A redirect here is actively dangerous: fetch() follows a 302
+        # transparently, so the client would see res.ok===true with login-page
+        # HTML as the body, conclude a save succeeded, and discard unsaved
+        # work. The client-side store must be able to tell "you got logged
+        # out" apart from "that worked" — so /api/* always gets JSON, never a
+        # redirect to /login.
+        return jsonify(error="unauthenticated"), 401
     return redirect(url_for("login", next=request.path))
 
 
@@ -201,6 +209,55 @@ def account_delete():
     return render_template("goodbye.html")
 
 
+MAX_DOC_BYTES = 5 * 1024 * 1024  # generous for a personal GTD doc; catches a runaway client
+
+
+@app.route("/api/doc", methods=["GET"])
+def api_get_doc():
+    doc = storage.get_doc_for_api()
+    return jsonify({
+        "rev": doc.get("rev", 0),
+        "doc": doc,
+        "user": {
+            "username": current_user.username,
+            "display_name": current_user.display_name,
+            "role": current_user.role,
+            "is_demo": current_user.is_demo,
+        },
+    })
+
+
+@app.route("/api/doc", methods=["PUT"])
+def api_put_doc():
+    # Checked before parsing the body — no reason to decode a runaway payload.
+    if request.content_length and request.content_length > MAX_DOC_BYTES:
+        return jsonify(error="too_large"), 413
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        abort(400)
+    client_rev = payload.get("rev")
+    doc = payload.get("doc")
+    if not isinstance(client_rev, int) or not isinstance(doc, dict):
+        abort(400)
+    if doc.get("schema") != storage.SCHEMA_VERSION:
+        abort(400, "unsupported schema version")
+    tiddlers = doc.get("tiddlers")
+    config = doc.get("config")
+    if not isinstance(tiddlers, list) or not isinstance(config, dict):
+        abort(400)
+
+    # doc["username"] from the client is never read — the acting user is
+    # always the session's, via storage's current-user contextvar. Same for
+    # doc["rev"]: only the top-level `rev` field (compared server-side) matters.
+    try:
+        new_doc = storage.put_doc_for_api(client_rev, tiddlers, config)
+    except storage.StaleWriteError as e:
+        return jsonify(error="stale", server_rev=e.server_doc.get("rev", 0), doc=e.server_doc), 409
+
+    return jsonify(rev=new_doc.get("rev", 0))
+
+
 @app.route("/admin")
 @login_required
 @admin_required
@@ -300,6 +357,29 @@ def inject_dirty():
     # The sidebar "Save" button and the beforeunload guard read this to know
     # whether the in-memory working copy has changes not yet written to disk.
     return {"is_dirty": storage.is_dirty()}
+
+
+@app.context_processor
+def inject_boot_doc():
+    # Inlines the user's whole document into the shell so static/js/store.js
+    # can boot from it without a second request (see GET /api/doc, which
+    # serves the same shape for a later reload/conflict-refresh). Escaping
+    # "<" as the < JSON escape is required, not cosmetic: a tiddler body
+    # containing a literal "</script>" would otherwise close this tag early
+    # and truncate the page (see the boot-doc tests in tests/test_api.py).
+    if not current_user.is_authenticated:
+        return {}
+    doc = storage.get_doc_for_api()
+    payload = {
+        "doc": doc,
+        "user": {
+            "username": current_user.username,
+            "display_name": current_user.display_name,
+            "role": current_user.role,
+            "is_demo": current_user.is_demo,
+        },
+    }
+    return {"boot_doc_json": json.dumps(payload).replace("<", "\\u003c")}
 
 
 def _edit_form_context(tag_list, t=None):

@@ -4,7 +4,17 @@
  * JS on, status changes and quick-adds happen in place (no full-page reload,
  * scroll position kept), contexts filter client-side, and the keyboard drives
  * the whole list. Nothing here is required for correctness — it's all speed.
+ *
+ * Migration note: this is now a module (see base.html's <script type=module>),
+ * which is what lets it import store.js/dualwrite.js below. Every mutation
+ * still goes through the legacy server routes exactly as before; the
+ * mirrorMutation() calls sprinkled through the submit handlers replay the
+ * same mutation against the client-side store as a temporary correctness
+ * check (see static/js/dualwrite.js) — nothing renders from the store yet.
  */
+import * as store from "./js/store.js";
+import { mirrorMutation } from "./js/dualwrite.js";
+
 (function () {
   "use strict";
 
@@ -49,13 +59,15 @@
   async function ajaxSubmit(form) {
     var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
     var flash = form.classList.contains("gtd-widgets");  // field widgets: confirm the autosave
+    var fd = new FormData(form);
     try {
-      await fetch(form.action, { method: "POST", body: new FormData(form) });
+      await fetch(form.action, { method: "POST", body: fd });
     } catch (err) {
       form.submit();  // network hiccup: fall back to a normal submit
       return;
     }
     markDirty();  // change is in the server's memory, not yet on disk
+    await mirrorMutation(form.action, fd);
     if (flash) flashSaved();
     await refreshMain(refocusPanel);
   }
@@ -274,13 +286,15 @@
 
   async function ajaxSubmitHome(form) {
     var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
+    var fd = new FormData(form);
     try {
-      await fetch(form.action, { method: "POST", body: new FormData(form) });
+      await fetch(form.action, { method: "POST", body: fd });
     } catch (err) {
       form.submit();  // network hiccup: fall back to a normal submit
       return;
     }
     markDirty();
+    await mirrorMutation(form.action, fd);
     await syncCards();  // re-renders the home list and every open card
     if (refocusPanel) {
       var empty = document.getElementById("river-empty");
@@ -413,9 +427,11 @@
       f.addEventListener("submit", async function (e) {
         if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
-        try { await fetch(f.action, { method: "POST", body: new FormData(f) }); }
+        var fd = new FormData(f);
+        try { await fetch(f.action, { method: "POST", body: fd }); }
         catch (err) { f.submit(); return; }
         markDirty();
+        await mirrorMutation(f.action, fd);
         // Delete removes the card from the river instead of re-rendering it
         // (the tiddler is gone; re-fetching would 404). Other cards still get
         // synced so any list that referenced it drops the row.
@@ -459,10 +475,12 @@
     if (form) form.addEventListener("submit", async function (e) {
       if (e.defaultPrevented) return;
       e.preventDefault();
+      var fd = new FormData(form);
       var res;
-      try { res = await fetch(form.action, { method: "POST", body: new FormData(form) }); }
+      try { res = await fetch(form.action, { method: "POST", body: fd }); }
       catch (err) { form.submit(); return; }
       markDirty();
+      await mirrorMutation(form.action, fd);
       flashSaved();
       if (isNew) {
         // /save redirects to the new tiddler's view; fetch follows it, so
@@ -534,8 +552,10 @@
       f.addEventListener("submit", async function (e) {
         if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
-        try { await fetch(f.action, { method: "POST", body: new FormData(f) }); } catch (err) { return; }
+        var fd = new FormData(f);
+        try { await fetch(f.action, { method: "POST", body: fd }); } catch (err) { return; }
         markDirty();
+        await mirrorMutation(f.action, fd);
         await syncCards();
       });
     });
@@ -553,7 +573,11 @@
       radio.addEventListener("change", function () {
         document.documentElement.setAttribute("data-theme", radio.value);
         var form = radio.closest("form");
-        if (form) { fetch(form.action, { method: "POST", body: new FormData(form) }); markDirty(); }
+        if (form) {
+          var fd = new FormData(form);
+          fetch(form.action, { method: "POST", body: fd }).then(function () { mirrorMutation(form.action, fd); });
+          markDirty();
+        }
       });
     });
   }
@@ -742,6 +766,7 @@
     if (dirty) { e.preventDefault(); e.returnValue = ""; }
   });
 
+  store.init();  // load the boot doc, if this page rendered one (see base.html)
   document.addEventListener("keydown", onKey);
   bindMain();
   applyContextFilter();

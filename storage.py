@@ -125,7 +125,7 @@ def _doc_path(username: str) -> Path:
 
 
 def _empty_doc(username: str) -> dict:
-    return {"schema": SCHEMA_VERSION, "username": username, "config": {}, "tiddlers": []}
+    return {"schema": SCHEMA_VERSION, "username": username, "config": {}, "tiddlers": [], "rev": 0}
 
 
 def _load_doc(username: str = DEFAULT_USER) -> dict:
@@ -138,6 +138,12 @@ def _load_doc(username: str = DEFAULT_USER) -> dict:
     doc.setdefault("username", username)
     doc.setdefault("config", {})
     doc.setdefault("tiddlers", [])
+    # Added for the client-side document API (GET/PUT /api/doc): a monotonic
+    # counter the server increments on every accepted PUT, so a stale write
+    # (a second tab, an expired session that reconnects) gets rejected
+    # instead of silently clobbering newer data. Existing on-disk docs
+    # predate this field, hence the default rather than a schema bump.
+    doc.setdefault("rev", 0)
     return doc
 
 
@@ -330,6 +336,48 @@ def all_tags() -> dict[str, int]:
         for tag in t.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return counts
+
+
+class StaleWriteError(Exception):
+    """Raised by put_doc_for_api when the client's rev doesn't match the
+    server's current rev — a second tab, or a reconnect after an expired
+    session, saved over the same document. Carries a deep copy of the
+    server's current doc so the caller (the /api/doc route) can hand it back
+    in a 409 body without a second read."""
+
+    def __init__(self, server_doc: dict):
+        super().__init__("stale write")
+        self.server_doc = server_doc
+
+
+def get_doc_for_api(username: str | None = None) -> dict:
+    """A deep copy of the live in-memory document — includes edits from the
+    legacy mutation routes not yet flushed to disk, same as export_doc().
+    Backs GET /api/doc."""
+    return copy.deepcopy(_get_doc(username))
+
+
+def put_doc_for_api(client_rev: int, tiddlers: list[dict], config: dict,
+                     username: str | None = None) -> dict:
+    """Compare-and-swap the whole document for PUT /api/doc. If client_rev
+    matches the server's current rev, replaces tiddlers/config, bumps rev,
+    and flushes to disk immediately — a PUT *is* an explicit save, unlike
+    every other mutation in this module. Each tiddler is round-tripped
+    through Tiddler (via _tiddler_from_dict/asdict) so a malformed or
+    hand-edited client payload can't corrupt the stored document with
+    unknown fields or wrong types. Returns a deep copy of the new server doc.
+    Raises StaleWriteError if client_rev is stale."""
+    username = _resolve(username)
+    with _write_lock:
+        doc = _get_doc(username)
+        if doc.get("rev", 0) != client_rev:
+            raise StaleWriteError(copy.deepcopy(doc))
+        doc["tiddlers"] = [asdict(_tiddler_from_dict(td)) for td in tiddlers]
+        doc["config"] = config
+        doc["rev"] = doc.get("rev", 0) + 1
+        _dirty.discard(username)  # flushing unconditionally below
+        _save_doc(username, doc)
+        return copy.deepcopy(doc)
 
 
 def export_doc(username: str | None = None) -> dict:

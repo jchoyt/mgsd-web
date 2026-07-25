@@ -9,6 +9,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body data-dirty="{{ 'true' if is_dirty else 'false' }}">
+  {% if boot_doc_json %}
+  <script type="application/json" id="boot-doc">{{ boot_doc_json | safe }}</script>
+  {% endif %}
   <div class="shell">
     <aside class="sidebar">
       <a class="brand" href="{{ url_for('index') }}">
@@ -94,6 +97,6 @@
       {% block content %}{% endblock %}
     </main>
   </div>
-  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}" type="module"></script>
 </body>
 </html>
