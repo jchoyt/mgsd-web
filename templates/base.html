@@ -68,6 +68,9 @@
         </form>
         {% endif %}
         <a class="sidebar-settings" href="{{ url_for('settings') }}">settings</a>
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <a class="sidebar-settings" href="{{ url_for('admin_users') }}">admin</a>
+        {% endif %}
         {% if current_user.is_authenticated %}
         <div class="sidebar-user">
           <a class="user-name" href="{{ url_for('account') }}" title="Account">{{ current_user.display_name }}{% if current_user.is_demo %} · demo{% endif %}</a>

@@ -652,6 +652,35 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 .account-facts dt { font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); }
 .account-facts dd { margin: 0; font-size: 14px; color: var(--ink); }
 
+/* --- admin page --- */
+.admin-tabs { display: flex; gap: 4px; margin: 10px 0 0; }
+.admin-tab {
+  font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-soft);
+  padding: 6px 12px; border-radius: 3px 3px 0 0; border: 1px solid transparent;
+}
+.admin-tab.active {
+  color: var(--ink); background: var(--surface);
+  border-color: var(--border); border-bottom-color: var(--surface);
+}
+.admin-tab:hover { text-decoration: none; color: var(--ink); }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.admin-table th {
+  text-align: left; font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
+  color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.02em;
+  padding: 6px 10px; border-bottom: 1px solid var(--border);
+}
+.admin-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.admin-table select {
+  font-family: var(--font-mono); font-size: 12.5px; padding: 3px 5px;
+  border: 1px solid var(--border); border-radius: 2px; background: var(--bg);
+}
+.admin-delete-btn {
+  font-family: var(--font-mono); font-size: 12px; color: var(--rust);
+  background: none; border: 1px solid var(--rust); border-radius: 3px;
+  padding: 4px 9px; cursor: pointer;
+}
+.admin-delete-btn:hover { background: var(--rust-soft); }
+
 /* Demo-mode banner across the top of the content area. */
 .demo-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

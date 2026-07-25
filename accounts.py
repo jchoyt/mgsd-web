@@ -135,6 +135,15 @@ def set_password(username: str, password: str) -> None:
             _save(doc)
 
 
+def set_role(username: str, role: str) -> None:
+    with _write_lock:
+        doc = _load()
+        rec = doc["users"].get(username.lower())
+        if rec:
+            rec["role"] = role
+            _save(doc)
+
+
 def delete_user(username: str) -> bool:
     with _write_lock:
         doc = _load()

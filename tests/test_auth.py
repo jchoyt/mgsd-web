@@ -202,6 +202,82 @@ def test_demo_logout_deletes_its_doc(auth_client):
     assert not demo_path.exists()
 
 
+def _make_admin(username="owner", password="s3cret1x"):
+    accounts.create_user(username, password, role="admin")
+    storage.create_empty_doc(username)
+
+
+# --- admin ------------------------------------------------------------------
+
+def test_admin_page_requires_admin_role(auth_client):
+    _make_member("alice")
+    auth_client.post("/login", data={"username": "alice", "password": "s3cret"})
+    assert auth_client.get("/admin").status_code == 403
+    assert auth_client.get("/admin/users").status_code == 403
+
+
+def test_admin_users_lists_accounts(auth_client):
+    _make_admin()
+    _make_member("alice")
+    auth_client.post("/login", data={"username": "owner", "password": "s3cret1x"})
+    resp = auth_client.get("/admin/users")
+    assert resp.status_code == 200
+    assert b"owner" in resp.data
+    assert b"alice" in resp.data
+
+
+def test_admin_can_promote_member_to_admin(auth_client):
+    _make_admin()
+    _make_member("alice")
+    auth_client.post("/login", data={"username": "owner", "password": "s3cret1x"})
+    resp = auth_client.post("/admin/users/alice/role", data={"role": "admin"})
+    assert resp.status_code == 302
+    assert accounts.get_user("alice")["role"] == "admin"
+
+
+def test_admin_can_demote_admin_when_others_remain(auth_client):
+    _make_admin("owner")
+    _make_admin("deputy", "s3cret1x")
+    auth_client.post("/login", data={"username": "owner", "password": "s3cret1x"})
+    resp = auth_client.post("/admin/users/deputy/role", data={"role": "member"})
+    assert resp.status_code == 302
+    assert accounts.get_user("deputy")["role"] == "member"
+
+
+def test_admin_cannot_change_own_role(auth_client):
+    _make_admin()
+    auth_client.post("/login", data={"username": "owner", "password": "s3cret1x"})
+    resp = auth_client.post("/admin/users/owner/role", data={"role": "member"})
+    assert resp.status_code == 400
+    assert accounts.get_user("owner")["role"] == "admin"
+
+
+def test_admin_can_delete_other_user(auth_client):
+    _make_admin()
+    _make_member("alice")
+    auth_client.post("/login", data={"username": "owner", "password": "s3cret1x"})
+    resp = auth_client.post("/admin/users/alice/delete")
+    assert resp.status_code == 302
+    assert accounts.get_user("alice") is None
+    assert not storage.doc_exists("alice")
+
+
+def test_admin_cannot_delete_self(auth_client):
+    _make_admin()
+    auth_client.post("/login", data={"username": "owner", "password": "s3cret1x"})
+    resp = auth_client.post("/admin/users/owner/delete")
+    assert resp.status_code == 400
+    assert accounts.get_user("owner") is not None
+
+
+def test_non_admin_cannot_mutate_users(auth_client):
+    _make_member("alice")
+    _make_member("bob")
+    auth_client.post("/login", data={"username": "alice", "password": "s3cret"})
+    assert auth_client.post("/admin/users/bob/role", data={"role": "admin"}).status_code == 403
+    assert auth_client.post("/admin/users/bob/delete").status_code == 403
+
+
 def test_demo_visit_sweeps_idle_demos(auth_client):
     _build_demo_seed()
     # a stale demo doc left over from a previous visitor

@@ -1,6 +1,7 @@
 import os
 import json
 import secrets
+from functools import wraps
 
 from flask import Flask, render_template, request, redirect, url_for, abort, Response
 from flask_login import (
@@ -89,6 +90,17 @@ def _safe_next(target, fallback):
     if target and target.startswith("/") and not target.startswith("//"):
         return target
     return fallback
+
+
+def admin_required(view):
+    """Gate a route to admins only. Layered on top of the blanket login gate,
+    so unauthenticated requests never reach this check."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not (current_user.is_authenticated and current_user.is_admin):
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -187,6 +199,57 @@ def account_delete():
     # storage and recreate an empty in-memory doc for them. Point it away first.
     storage.set_current_user(storage.DEFAULT_USER)
     return render_template("goodbye.html")
+
+
+@app.route("/admin")
+@login_required
+@admin_required
+def admin_home():
+    return redirect(url_for("admin_users"))
+
+
+@app.route("/admin/users")
+@login_required
+@admin_required
+def admin_users():
+    return render_template("admin.html", users=accounts.list_users())
+
+
+@app.route("/admin/users/<username>/role", methods=["POST"])
+@login_required
+@admin_required
+def admin_set_role(username):
+    username = username.lower()
+    if username == current_user.username:
+        abort(400)  # use /account, not this page, to change your own role
+    role = request.form.get("role")
+    if role not in ("admin", "member"):
+        abort(400)
+    rec = accounts.get_user(username)
+    if not rec:
+        abort(404)
+    if rec["role"] == "admin" and role != "admin" and accounts.count_admins() <= 1:
+        return render_template(
+            "admin.html", users=accounts.list_users(),
+            error="Can't demote the only admin.",
+        )
+    accounts.set_role(username, role)
+    return redirect(url_for("admin_users"))
+
+
+@app.route("/admin/users/<username>/delete", methods=["POST"])
+@login_required
+@admin_required
+def admin_delete_user(username):
+    username = username.lower()
+    if username == current_user.username:
+        abort(400)  # use /account to delete your own account
+    rec = accounts.get_user(username)
+    if not rec:
+        abort(404)
+    accounts.delete_user(username)
+    storage.delete_user_doc(username)
+    return redirect(url_for("admin_users"))
 
 
 DEMO_SEED_USER = "demo-seed"

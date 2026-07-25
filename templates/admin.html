@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Admin · mGSD web{% endblock %}
+
+{% block content %}
+  <div class="content-box">
+    <header class="page-header">
+      <div class="page-title-row"><h1>Admin</h1></div>
+      <p class="subtle">instance administration</p>
+    </header>
+
+    <nav class="admin-tabs">
+      <a class="admin-tab active" href="{{ url_for('admin_users') }}">Users</a>
+    </nav>
+
+    {% if error %}<p class="auth-error">{{ error }}</p>{% endif %}
+
+    <hr class="section-divider">
+
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Display name</th>
+          <th>Role</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.username }}{% if u.username == current_user.username %} <span class="subtle">(you)</span>{% endif %}</td>
+          <td>{{ u.display_name }}</td>
+          <td>
+            {% if u.username == current_user.username %}
+              {{ u.role }}
+            {% else %}
+              <form method="post" action="{{ url_for('admin_set_role', username=u.username) }}" class="admin-role-form">
+                <select name="role" onchange="this.form.requestSubmit()">
+                  <option value="member" {{ 'selected' if u.role == 'member' }}>member</option>
+                  <option value="admin" {{ 'selected' if u.role == 'admin' }}>admin</option>
+                </select>
+                <noscript><button type="submit">save</button></noscript>
+              </form>
+            {% endif %}
+          </td>
+          <td class="subtle">{{ u.created.split('T')[0] }}</td>
+          <td>
+            {% if u.username != current_user.username %}
+            <form method="post" action="{{ url_for('admin_delete_user', username=u.username) }}"
+                  onsubmit="return confirm('Delete account {{ u.username }} and all its data? This cannot be undone.');">
+              <button type="submit" class="admin-delete-btn">delete</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty-state">No users yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
