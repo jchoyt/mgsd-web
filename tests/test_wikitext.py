@@ -1,6 +1,7 @@
 """Unit tests for wikitext.py — body rendering (macros, wikilinks, markdown)
 and the backlink index."""
 
+import storage
 import wikitext
 
 
@@ -30,6 +31,20 @@ def test_wikilink_with_label(make_tiddler):
 def test_extract_links_returns_titles_not_labels():
     links = wikitext.extract_links("[[A]] and [[label|B]] and text")
     assert links == {"A", "B"}
+
+
+def test_wikilink_to_renamed_tiddler_uses_frozen_slug(make_tiddler):
+    # Slugs are frozen at creation (storage.slug_for_title), so a renamed
+    # tiddler's slug no longer equals slugify(its new title). A link must
+    # resolve through the frozen slug, not slugify — otherwise it renders
+    # styled as valid but hrefs a slug that doesn't exist.
+    t = make_tiddler("Original Title")
+    storage.save_tiddler(title="Renamed Title", body="", tags=[], slug=t.slug)
+    html = wikitext.render("See [[Renamed Title]]")
+    assert f'href="/tiddler/{t.slug}"' in html
+    assert 'href="/tiddler/renamed-title"' not in html
+    assert 'class="wikilink"' in html
+    assert "wikilink-missing" not in html
 
 
 # --- markdown --------------------------------------------------------------

@@ -101,21 +101,18 @@ def _expand_macros(text: str) -> str:
 
 
 def _resolve_links(text: str, existing_titles: set[str]) -> str:
-    def replace(match: re.Match) -> str:
-        label = match.group(1)
-        title = match.group(2)
-        display = label or title
-        slug = storage.slugify(title)
-        css_class = "wikilink" if title in existing_titles else "wikilink wikilink-missing"
-        return f'[{display}](/tiddler/{slug} "{title}"){{: .{css_class.replace(" ", ".")} }}'
-
-    # Markdown-it doesn't support the {: .class} attr syntax by default,
-    # so we resolve straight to an HTML <a> instead and mark it "raw".
+    # Markdown-it doesn't support Kramdown's {: .class} attr syntax, so we
+    # resolve straight to an HTML <a> and mark it "raw" for the renderer.
     def replace_html(match: re.Match) -> str:
         label = match.group(1)
         title = match.group(2)
         display = label or title
-        slug = storage.slugify(title)
+        # slug_for_title, not slugify: a renamed tiddler's slug is frozen at
+        # creation and no longer equals slugify(its current title) (see
+        # storage.slug_for_title). Using slugify here would link a renamed
+        # tiddler to a slug that doesn't exist while still styling it as a
+        # valid (non-"missing") link.
+        slug = storage.slug_for_title(title)
         cls = "wikilink" if title in existing_titles else "wikilink wikilink-missing"
         return f'<a class="{cls}" href="/tiddler/{slug}">{display}</a>'
 
