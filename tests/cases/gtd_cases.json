@@ -1,0 +1,62 @@
+{
+  "_notes": "Shared gtd.py <-> gtd.js parity fixtures. Consumed by tests/test_shared_cases.py (Python) and tests/js/runner.html (JS) via a camelCase fn-name dispatcher in each. 'tiddler' args are plain objects with the storage.Tiddler field set; unspecified fields default to '' / [] / false in each runner. Date-math cases use base dates in 2031-2033 (safely future of any plausible test-run date) so advanceDueDate's 'skip past occurrences already before today' loop never fires — that loop is covered separately by the expectMinToday cases, which assert an invariant (result not in the past) rather than an exact value, since 'today' isn't fixed.",
+  "cases": [
+    { "name": "isAction true", "fn": "isAction", "args": [{ "tags": ["Action", "Next"] }], "expect": true },
+    { "name": "isAction false", "fn": "isAction", "args": [{ "tags": ["Project", "Active"] }], "expect": false },
+    { "name": "isProject true", "fn": "isProject", "args": [{ "tags": ["Project"] }], "expect": true },
+    { "name": "isTickler true", "fn": "isTickler", "args": [{ "tags": ["Tickler"] }], "expect": true },
+    { "name": "isContext true", "fn": "isContext", "args": [{ "tags": ["Context"] }], "expect": true },
+
+    { "name": "actionStatus found", "fn": "actionStatus", "args": [{ "tags": ["Action", "Waiting For"] }], "expect": "Waiting For" },
+    { "name": "actionStatus none", "fn": "actionStatus", "args": [{ "tags": ["Action"] }], "expect": null },
+    { "name": "projectStatus found", "fn": "projectStatus", "args": [{ "tags": ["Project", "Complete"] }], "expect": "Complete" },
+
+    { "name": "setStatus action valid", "fn": "setStatus", "args": [{ "tags": ["Action", "Next", "Home"] }, "Waiting For"], "expect": ["Action", "Home", "Waiting For"] },
+    { "name": "setStatus project valid", "fn": "setStatus", "args": [{ "tags": ["Project", "Active"] }, "Complete"], "expect": ["Project", "Complete"] },
+    { "name": "setStatus non-gtd returns null", "fn": "setStatus", "args": [{ "tags": ["Random"] }, "Next"], "expect": null },
+    { "name": "setStatus invalid status for type", "fn": "setStatus", "args": [{ "tags": ["Action", "Next"] }, "Complete"], "expect": null },
+
+    {
+      "name": "convertType action to project",
+      "fn": "convertType",
+      "args": [{ "tags": ["Action", "Next", "Home"], "completed": "", "parent": "", "depends_on": "", "due": "", "repeat": "" }, "Project"],
+      "expect": { "tags": ["Home", "Project", "Active"], "completed": "", "parent": "", "depends_on": "", "due": "", "repeat": "" }
+    },
+    {
+      "name": "convertType project to tickler, was complete so completed clears",
+      "fn": "convertType",
+      "args": [{ "tags": ["Project", "Complete", "Work"], "completed": "2026-01-01", "parent": "Some Parent", "depends_on": "", "due": "", "repeat": "" }, "Tickler"],
+      "expect": { "tags": ["Work", "Tickler"], "completed": "", "parent": "", "depends_on": "", "due": "", "repeat": "" }
+    },
+    {
+      "name": "convertType unknown type returns null",
+      "fn": "convertType",
+      "args": [{ "tags": ["Action", "Next"], "completed": "", "parent": "", "depends_on": "", "due": "", "repeat": "" }, "Bogus"],
+      "expect": null
+    },
+
+    { "name": "completedDate newly done stamps today", "fn": "completedDate", "args": [["Action", "Next"], ["Action", "Done"], ""], "expect": "__TODAY__" },
+    { "name": "completedDate stays done keeps existing date", "fn": "completedDate", "args": [["Action", "Done"], ["Action", "Done"], "2025-03-01"], "expect": "2025-03-01" },
+    { "name": "completedDate no longer done clears", "fn": "completedDate", "args": [["Action", "Done"], ["Action", "Next"], "2025-03-01"], "expect": "" },
+    { "name": "completedDate never done stays empty", "fn": "completedDate", "args": [["Action", "Next"], ["Action", "Waiting For"], ""], "expect": "" },
+
+    { "name": "advanceDueDate monthly clamps non-leap Feb", "fn": "advanceDueDate", "args": ["2031-01-31", "Monthly"], "expect": "2031-02-28" },
+    { "name": "advanceDueDate monthly clamps leap Feb", "fn": "advanceDueDate", "args": ["2032-01-31", "Monthly"], "expect": "2032-02-29" },
+    { "name": "advanceDueDate yearly no clamp needed", "fn": "advanceDueDate", "args": ["2031-02-28", "Yearly"], "expect": "2032-02-28" },
+    { "name": "advanceDueDate yearly clamps leap day forward", "fn": "advanceDueDate", "args": ["2032-02-29", "Yearly"], "expect": "2033-02-28" },
+    { "name": "advanceDueDate monthly rolls year boundary", "fn": "advanceDueDate", "args": ["2031-12-31", "Monthly"], "expect": "2032-01-31" },
+    { "name": "advanceDueDate daily", "fn": "advanceDueDate", "args": ["2031-06-15", "Daily"], "expect": "2031-06-16" },
+    { "name": "advanceDueDate weekly", "fn": "advanceDueDate", "args": ["2031-06-15", "Weekly"], "expect": "2031-06-22" },
+    { "name": "advanceDueDate fortnightly", "fn": "advanceDueDate", "args": ["2031-06-15", "Fortnightly"], "expect": "2031-06-29" },
+    { "name": "advanceDueDate once returns null", "fn": "advanceDueDate", "args": ["2031-06-15", "Once"], "expect": null },
+    { "name": "advanceDueDate unknown repeat returns null", "fn": "advanceDueDate", "args": ["2031-06-15", "Bogus"], "expect": null },
+    { "name": "advanceDueDate skips past occurrences (invariant only, not exact — 'today' is not fixed)", "fn": "advanceDueDate", "args": ["2020-01-01", "Weekly"], "expectMinToday": true },
+
+    { "name": "isOverdue past due date", "fn": "isOverdue", "args": [{ "due": "2020-01-01" }], "expect": true },
+    { "name": "isOverdue no due date", "fn": "isOverdue", "args": [{ "due": "" }], "expect": false },
+    { "name": "isOverdue future due date", "fn": "isOverdue", "args": [{ "due": "2099-01-01" }], "expect": false },
+
+    { "name": "displayName plain title", "fn": "displayName", "args": [{ "tags": ["Action"], "title": "Buy milk", "parent": "" }], "expect": "Buy milk" },
+    { "name": "displayName subproject shows parent::child", "fn": "displayName", "args": [{ "tags": ["Project"], "title": "Child", "parent": "Parent" }], "expect": "Parent::Child" }
+  ]
+}

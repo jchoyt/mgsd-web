@@ -2,3 +2,8 @@
 # requirements.txt:  venv/bin/pip install -r requirements-dev.txt
 -r requirements.txt
 pytest>=8.0
+# Runs tests/js/runner.html in headless Chromium (see tests/test_js.py) to
+# check gtd.js/doc.js/wikitext.js against the same fixtures the Python
+# originals are tested against. `playwright install chromium` after
+# installing this (~150MB browser download, cached in ~/.cache/ms-playwright).
+playwright>=1.40

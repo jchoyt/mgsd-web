@@ -1,0 +1,323 @@
+// gtd.js — port of gtd.py.
+//
+// Adds GTD (mGSD-style) capability on top of the plain tiddler model:
+//
+//   - An item's "type" is a tag: Action, Project, Context, Tickler.
+//   - An item's status is also a tag, cycled through a fixed list:
+//         Action:  Next -> Waiting For -> Future -> Done -> (back to Next)
+//         Project: Active -> Someday/Maybe -> Complete -> (back to Active)
+//   - An Action is linked to a Context or Project by being tagged with that
+//     Context/Project's own title — the same trick [[wikilinks]] use, just
+//     applied to tags instead of body text. No separate schema needed.
+//   - A Tickler is a tiddler tagged "Tickler" with a `due` date and an
+//     optional `repeat` interval; completing it either advances the due
+//     date (repeating) or marks it Done (one-off).
+//
+// Tiddler fields are kept snake_case here (depends_on, not dependsOn) because
+// these objects ARE the wire format shared with the server — no case
+// conversion boundary, so no translation-layer bugs.
+//
+// Every function here is pure and takes the tiddler array as a parameter
+// (never reaches into a global store) — that's what makes this testable in
+// isolation, unlike gtd.py's implicit storage.list_tiddlers() calls.
+
+export const ACTION_STATUSES = ["Next", "Waiting For", "Future", "Done"];
+export const PROJECT_STATUSES = ["Active", "Someday/Maybe", "Complete"];
+export const DONE_STATUSES = new Set(["Done", "Complete"]);
+export const CLEANUP_DAYS = 30;
+export const REPEAT_INTERVALS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Yearly"];
+export const TYPE_TAGS = ["Action", "Project", "Tickler"];
+
+// --- date helpers (calendar-aware month/year math, matching
+// dateutil.relativedelta's day-clamping behavior: Jan 31 + 1 month = Feb 28,
+// not the naive JS Date rollover to Mar 3) -----------------------------
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+
+function isoDate(y, m, d) { return `${y}-${pad2(m)}-${pad2(d)}`; }
+
+// "Today" per the browser's local clock — the server used its own local
+// clock for date.today(); after this port, the client's clock becomes
+// authoritative for stamping/comparing dates. See CLAUDE.md.
+export function todayISO() {
+  const d = new Date();
+  return isoDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+
+function daysInMonth(y, m1to12) {
+  // day 0 of the *next* month = last day of this one.
+  return new Date(y, m1to12, 0).getDate();
+}
+
+function addDays(dateStr, n) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + n);
+  return isoDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+}
+
+function addMonths(dateStr, n) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const total = (m - 1) + n;
+  const newY = y + Math.floor(total / 12);
+  const newM0 = ((total % 12) + 12) % 12; // 0-11
+  const newD = Math.min(d, daysInMonth(newY, newM0 + 1));
+  return isoDate(newY, newM0 + 1, newD);
+}
+
+const _REPEAT_STEP = {
+  Daily: (s) => addDays(s, 1),
+  Weekly: (s) => addDays(s, 7),
+  Fortnightly: (s) => addDays(s, 14),
+  Monthly: (s) => addMonths(s, 1),
+  Yearly: (s) => addMonths(s, 12),
+};
+
+// --- type / status helpers ---------------------------------------------
+
+export function isAction(t) { return t.tags.includes("Action"); }
+export function isProject(t) { return t.tags.includes("Project"); }
+export function isTickler(t) { return t.tags.includes("Tickler"); }
+export function isContext(t) { return t.tags.includes("Context"); }
+
+export function actionStatus(t) {
+  return ACTION_STATUSES.find((s) => t.tags.includes(s)) ?? null;
+}
+
+export function projectStatus(t) {
+  return PROJECT_STATUSES.find((s) => t.tags.includes(s)) ?? null;
+}
+
+// Directly set an Action's or Project's status tag, rather than cycling
+// through the sequence. Returns the new tag list, or null if `t` isn't an
+// Action/Project or `newStatus` isn't valid for it.
+export function setStatus(t, newStatus) {
+  let cycle;
+  if (isAction(t)) cycle = ACTION_STATUSES;
+  else if (isProject(t)) cycle = PROJECT_STATUSES;
+  else return null;
+
+  if (!cycle.includes(newStatus)) return null;
+
+  const kept = t.tags.filter((tag) => !cycle.includes(tag));
+  return [...kept, newStatus];
+}
+
+// Change t's type tag (Action/Project/Tickler) to `newType`. Drops the other
+// types' status tags and type-only fields (parent, depends_on, due, repeat)
+// — they don't apply anymore — and gives the new type its usual starting
+// status (Next for an Action, Active for a Project; a Tickler has no status
+// tag of its own). Returns a changes object to merge into the tiddler, or
+// null if `newType` isn't recognized.
+export function convertType(t, newType) {
+  if (!TYPE_TAGS.includes(newType)) return null;
+
+  const tags = t.tags.filter(
+    (tag) => !TYPE_TAGS.includes(tag) && !ACTION_STATUSES.includes(tag) && !PROJECT_STATUSES.includes(tag)
+  );
+  tags.push(newType);
+  if (newType === "Action") tags.push("Next");
+  else if (newType === "Project") tags.push("Active");
+
+  return {
+    tags,
+    completed: completedDate(t.tags, tags, t.completed),
+    parent: "",
+    depends_on: "",
+    due: "",
+    repeat: "",
+  };
+}
+
+// The `completed` date to persist for a save: stamps today when a
+// Done/Complete tag is newly applied, clears it if removed, otherwise keeps
+// the existing date unchanged.
+export function completedDate(prevTags, newTags, prevCompleted) {
+  const wasDone = prevTags.some((tag) => DONE_STATUSES.has(tag));
+  const isDone = newTags.some((tag) => DONE_STATUSES.has(tag));
+  if (isDone && !wasDone) return todayISO();
+  if (!isDone) return "";
+  return prevCompleted;
+}
+
+// --- context / project grouping -----------------------------------------
+
+export function contextNames(tiddlers) {
+  return new Set(tiddlers.filter(isContext).map((t) => t.title));
+}
+
+export function projectNames(tiddlers) {
+  return new Set(tiddlers.filter(isProject).map((t) => t.title));
+}
+
+export function actionNames(tiddlers) {
+  return new Set(tiddlers.filter(isAction).map((t) => t.title));
+}
+
+export function contextOf(t, knownContexts) {
+  return t.tags.find((tag) => knownContexts.has(tag)) ?? "No context";
+}
+
+export function projectOf(t, knownProjects) {
+  return t.tags.find((tag) => knownProjects.has(tag)) ?? "No project";
+}
+
+// All of t's tags that are registered context names (usually one, but
+// nothing stops tagging an action with more than one).
+export function contextTags(t, knownContexts) {
+  return t.tags.filter((tag) => knownContexts.has(tag));
+}
+
+// All of t's tags that are registered project names.
+export function projectTags(t, knownProjects) {
+  return t.tags.filter((tag) => knownProjects.has(tag));
+}
+
+// A sub-project shows as 'Parent::Child' so an alphabetical sort groups it
+// under its parent; everything else shows as its plain title.
+export function displayName(t) {
+  if (isProject(t) && t.parent) return `${t.parent}::${t.title}`;
+  return t.title;
+}
+
+// --- tickler scheduling ---------------------------------------------------
+
+// Next due date for a repeating tickler, skipping past any occurrences
+// already in the past. Returns null for 'Once' or an unrecognized repeat —
+// caller should mark the tiddler Done instead of rescheduling it.
+export function advanceDueDate(currentDue, repeat) {
+  const step = _REPEAT_STEP[repeat];
+  if (!step) return null;
+
+  let nextDue = step(currentDue || todayISO());
+  const today = todayISO();
+  while (nextDue < today) {
+    nextDue = step(nextDue);
+  }
+  return nextDue;
+}
+
+export function isOverdue(t) {
+  if (!t.due) return false;
+  return t.due <= todayISO();
+}
+
+// --- dashboard queries ------------------------------------------------
+
+function cmpStr(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+
+export function actions(tiddlers, status = null, excludeStatus = null) {
+  let items = tiddlers.filter(isAction);
+  if (status) items = items.filter((t) => t.tags.includes(status));
+  if (excludeStatus) items = items.filter((t) => !t.tags.includes(excludeStatus));
+  return [...items].sort((a, b) => cmpStr(b.modified, a.modified)); // reverse=True
+}
+
+export function projects(tiddlers, status = null, excludeStatus = null) {
+  let items = tiddlers.filter(isProject);
+  if (status) items = items.filter((t) => t.tags.includes(status));
+  if (excludeStatus) items = items.filter((t) => !t.tags.includes(excludeStatus));
+  // Sort by display name ("Parent::Child") so sub-projects sit under their parent.
+  return [...items].sort((a, b) => cmpStr(displayName(a).toLowerCase(), displayName(b).toLowerCase()));
+}
+
+// Bucket items into an object keyed by keyFn(item), with the keys sorted.
+// The shared shape behind grouping by context or by project.
+export function groupBy(items, keyFn) {
+  const groups = {};
+  for (const t of items) {
+    const k = keyFn(t);
+    (groups[k] ??= []).push(t);
+  }
+  const sorted = {};
+  for (const k of Object.keys(groups).sort()) sorted[k] = groups[k];
+  return sorted;
+}
+
+export function groupActionsByContext(tiddlers, items) {
+  const known = contextNames(tiddlers);
+  return groupBy(items, (t) => contextOf(t, known));
+}
+
+// Bucket actions under their linked project title (an action's first project
+// tag; "No project" if it has none), the same way groupActionsByContext does
+// for contexts. Groups are sorted by project name.
+export function groupActionsByProject(tiddlers, items) {
+  const known = projectNames(tiddlers);
+  return groupBy(items, (t) => projectOf(t, known));
+}
+
+// Every action tagged with this project's title (how actions link to a project).
+export function actionsForProject(tiddlers, projectTitle) {
+  return tiddlers.filter((t) => isAction(t) && t.tags.includes(projectTitle));
+}
+
+// Bucket actions into the fixed status order (Next, Waiting For, Future,
+// Done); actions with no recognized status are dropped.
+export function groupActionsByStatus(items) {
+  const groups = {};
+  for (const s of ACTION_STATUSES) groups[s] = [];
+  for (const t of items) {
+    const status = actionStatus(t);
+    if (status in groups) groups[status].push(t);
+  }
+  return groups;
+}
+
+export function ticklersDue(tiddlers) {
+  const items = tiddlers.filter((t) => isTickler(t) && !t.tags.includes("Done"));
+  return items.filter(isOverdue).sort((a, b) => cmpStr(a.due, b.due));
+}
+
+export function ticklersUpcoming(tiddlers) {
+  const items = tiddlers.filter((t) => isTickler(t) && !t.tags.includes("Done"));
+  return items.filter((t) => t.due && !isOverdue(t)).sort((a, b) => cmpStr(a.due, b.due));
+}
+
+// --- cleanup -------------------------------------------------------------
+
+// Item types that can be "completed" and cleaned up, in display order, each
+// paired with the predicate that recognizes it. Single source of truth for
+// the Cleanup page's grouping and its per-type delete action.
+export const TYPE_MATCHERS = {
+  Action: isAction,
+  Project: isProject,
+  Tickler: isTickler,
+};
+
+function isValidISODate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+// Actions, Projects, and Ticklers marked Done/Complete more than `days` ago.
+// Pure query — deleting them is the caller's job (doc.js), so this module
+// stays free of mutation.
+export function oldCompleted(tiddlers, days = CLEANUP_DAYS) {
+  const cutoff = addDays(todayISO(), -days);
+  const items = [];
+  for (const t of tiddlers) {
+    if (!t.completed || !t.tags.some((tag) => DONE_STATUSES.has(tag))) continue;
+    if (!Object.values(TYPE_MATCHERS).some((matches) => matches(t))) continue;
+    if (!isValidISODate(t.completed)) continue;
+    if (t.completed <= cutoff) items.push(t);
+  }
+  return items.sort((a, b) => cmpStr(a.completed, b.completed));
+}
+
+export function groupOldCompleted(items) {
+  const groups = {};
+  for (const name of Object.keys(TYPE_MATCHERS)) groups[name] = [];
+  for (const t of items) {
+    for (const [name, matches] of Object.entries(TYPE_MATCHERS)) {
+      if (matches(t)) {
+        groups[name].push(t);
+        break;
+      }
+    }
+  }
+  const result = {};
+  for (const [name, group] of Object.entries(groups)) if (group.length) result[name] = group;
+  return result;
+}

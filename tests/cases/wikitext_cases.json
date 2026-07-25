@@ -1,0 +1,107 @@
+{
+  "_notes": "Shared wikitext.py <-> wikitext.js parity fixtures. Deliberately behavioral ('mustContain'/'mustNotContain' substring checks on render() output) rather than byte-exact goldens — markdown-it-py/markdown-it JS and nh3/DOMPurify won't agree byte-for-byte, but they must agree on the properties that matter: wikilink hrefs/classes, macro output, and that XSS payloads are neutralized. 'extractLinks' cases are the one exception that IS exact, since it's pure regex/set logic with no markdown or sanitizer involved.",
+  "cases": [
+    {
+      "name": "extractLinks returns titles not labels",
+      "fn": "extractLinks",
+      "args": ["[[A]] and [[label|B]] and text"],
+      "expectSet": ["A", "B"]
+    },
+
+    {
+      "name": "wikilink to existing tiddler is a plain wikilink",
+      "fn": "render",
+      "args": ["See [[Target Page]]"],
+      "tiddlers": [{ "slug": "target-page", "title": "Target Page", "tags": [] }],
+      "mustContain": ["href=\"/tiddler/target-page\"", "class=\"wikilink\""],
+      "mustNotContain": ["wikilink-missing"]
+    },
+    {
+      "name": "wikilink to missing tiddler is marked missing",
+      "fn": "render",
+      "args": ["See [[Ghost]]"],
+      "tiddlers": [],
+      "mustContain": ["wikilink-missing", "href=\"/tiddler/ghost\""]
+    },
+    {
+      "name": "wikilink with a label uses the label as display text",
+      "fn": "render",
+      "args": ["[[click here|Real Title]]"],
+      "tiddlers": [{ "slug": "real-title", "title": "Real Title", "tags": [] }],
+      "mustContain": [">click here<", "href=\"/tiddler/real-title\""]
+    },
+    {
+      "name": "wikilink to a renamed tiddler uses its frozen slug, not slugify(new title)",
+      "fn": "render",
+      "args": ["See [[Renamed Title]]"],
+      "tiddlers": [{ "slug": "original-slug", "title": "Renamed Title", "tags": [] }],
+      "mustContain": ["href=\"/tiddler/original-slug\"", "class=\"wikilink\""],
+      "mustNotContain": ["href=\"/tiddler/renamed-title\"", "wikilink-missing"]
+    },
+
+    {
+      "name": "script tag is stripped",
+      "fn": "render",
+      "args": ["before<script>alert(1)</script>after"],
+      "tiddlers": [],
+      "mustNotContain": ["<script", "alert(1)"]
+    },
+    {
+      "name": "event handler attribute is stripped",
+      "fn": "render",
+      "args": ["<img src=\"x\" onerror=\"alert(1)\">"],
+      "tiddlers": [],
+      "mustNotContain": ["onerror"]
+    },
+    {
+      "name": "javascript href is stripped",
+      "fn": "render",
+      "args": ["<a href=\"javascript:alert(1)\">click</a>"],
+      "tiddlers": [],
+      "mustNotContain": ["javascript:"]
+    },
+
+    {
+      "name": "macro today expands to today's iso date",
+      "fn": "render",
+      "args": ["Today is <<today>>"],
+      "tiddlers": [],
+      "mustContainToday": true
+    },
+    {
+      "name": "macro count by tag",
+      "fn": "render",
+      "args": ["Count: <<count tag:\"Project\">>"],
+      "tiddlers": [
+        { "slug": "alpha", "title": "Alpha", "tags": ["Project"] },
+        { "slug": "beta", "title": "Beta", "tags": ["Project"] },
+        { "slug": "gamma", "title": "Gamma", "tags": ["Action"] }
+      ],
+      "mustContain": ["Count: 2"]
+    },
+    {
+      "name": "macro list emits wikilinks that resolve",
+      "fn": "render",
+      "args": ["<<list tag:\"Project\">>"],
+      "tiddlers": [
+        { "slug": "alpha", "title": "Alpha", "tags": ["Project"] },
+        { "slug": "beta", "title": "Beta", "tags": ["Project"] }
+      ],
+      "mustContain": ["href=\"/tiddler/alpha\"", "href=\"/tiddler/beta\""]
+    },
+    {
+      "name": "macro list empty message",
+      "fn": "render",
+      "args": ["<<list tag:\"Nonexistent\">>"],
+      "tiddlers": [{ "slug": "alpha", "title": "Alpha", "tags": ["Project"] }],
+      "mustContain": ["no tiddlers found"]
+    },
+    {
+      "name": "unknown macro reports itself",
+      "fn": "render",
+      "args": ["<<frobnicate>>"],
+      "tiddlers": [],
+      "mustContain": ["unknown macro: frobnicate"]
+    }
+  ]
+}

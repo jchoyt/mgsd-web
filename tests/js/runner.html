@@ -1,0 +1,144 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>mGSD-web JS logic tests</title></head>
+<body>
+<pre id="out">running...</pre>
+<script src="/static/vendor/markdown-it-14.3.0.min.js"></script>
+<script src="/static/vendor/purify-3.4.12.min.js"></script>
+<script type="module">
+import * as gtd from "/static/js/gtd.js";
+import * as doc from "/static/js/doc.js";
+import * as wikitext from "/static/js/wikitext.js";
+
+const failures = [];
+let total = 0;
+
+function todayISO() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== typeof b) return false;
+  if (a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((v, i) => deepEqual(v, b[i]));
+  }
+  if (typeof a === "object") {
+    const ak = Object.keys(a).sort(), bk = Object.keys(b).sort();
+    if (ak.length !== bk.length || !ak.every((k, i) => k === bk[i])) return false;
+    return ak.every((k) => deepEqual(a[k], b[k]));
+  }
+  return false;
+}
+
+function check(name, cond, detail) {
+  total++;
+  if (!cond) failures.push(detail ? `${name}: ${detail}` : name);
+}
+
+async function loadCases(file) {
+  const res = await fetch(`/tests/cases/${file}`);
+  return (await res.json()).cases;
+}
+
+// --- gtd_cases.json ------------------------------------------------------
+
+const GTD_DISPATCH = {
+  isAction: gtd.isAction, isProject: gtd.isProject, isTickler: gtd.isTickler, isContext: gtd.isContext,
+  actionStatus: gtd.actionStatus, projectStatus: gtd.projectStatus,
+  setStatus: gtd.setStatus, convertType: gtd.convertType, completedDate: gtd.completedDate,
+  advanceDueDate: gtd.advanceDueDate, isOverdue: gtd.isOverdue, displayName: gtd.displayName,
+};
+
+function tiddlerArg(a) {
+  // Fixture tiddler args are partial objects with a bare `tags` array — the
+  // JS functions only read the fields they need, so no defaulting required
+  // (unlike the Python side, which must construct a full Tiddler dataclass).
+  return a;
+}
+
+async function runGtdCases() {
+  for (const c of await loadCases("gtd_cases.json")) {
+    const fn = GTD_DISPATCH[c.fn];
+    const args = c.args.map((a) => (a && typeof a === "object" && !Array.isArray(a) ? tiddlerArg(a) : a));
+    const result = fn(...args);
+
+    if (c.expectMinToday) {
+      check(c.name, result !== null && result >= todayISO(), `got ${JSON.stringify(result)}`);
+      continue;
+    }
+    let expect = c.expect;
+    if (expect === "__TODAY__") expect = todayISO();
+    check(c.name, deepEqual(result, expect), `got ${JSON.stringify(result)}, want ${JSON.stringify(expect)}`);
+  }
+}
+
+// --- doc_cases.json --------------------------------------------------------
+
+async function runDocCases() {
+  for (const c of await loadCases("doc_cases.json")) {
+    const before = { schema: 1, username: "test", config: {}, tiddlers: c.beforeTiddlers };
+    let result;
+    if (c.op === "saveTiddler") {
+      result = doc.saveTiddler(before, c.input).doc.tiddlers;
+    } else if (c.op === "deleteTiddler") {
+      result = doc.deleteTiddler(before, c.input.slug).tiddlers;
+    } else {
+      check(c.name, false, `unknown op ${c.op}`);
+      continue;
+    }
+
+    check(`${c.name} (count)`, result.length === c.expectTiddlerCount,
+      `got ${result.length}, want ${c.expectTiddlerCount}`);
+
+    const bySlug = Object.fromEntries(result.map((td) => [td.slug, td]));
+    for (const expected of c.expectTiddlers) {
+      const actual = bySlug[expected.slug];
+      for (const [key, val] of Object.entries(expected)) {
+        check(`${c.name} (${expected.slug}.${key})`, actual && deepEqual(actual[key], val),
+          `got ${JSON.stringify(actual && actual[key])}, want ${JSON.stringify(val)}`);
+      }
+    }
+  }
+}
+
+// --- wikitext_cases.json ----------------------------------------------------
+
+async function runWikitextCases() {
+  for (const c of await loadCases("wikitext_cases.json")) {
+    const tiddlers = c.tiddlers || [];
+    if (c.fn === "extractLinks") {
+      const result = wikitext.extractLinks(...c.args);
+      const got = [...result].sort();
+      const want = [...c.expectSet].sort();
+      check(c.name, deepEqual(got, want), `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+      continue;
+    }
+
+    const result = wikitext.render(c.args[0], tiddlers);
+    if (c.mustContainToday) {
+      check(c.name, result.includes(todayISO()), `today (${todayISO()}) not found in: ${result}`);
+    }
+    for (const s of c.mustContain || []) {
+      check(`${c.name} (contains ${JSON.stringify(s)})`, result.includes(s), `not found in: ${result}`);
+    }
+    for (const s of c.mustNotContain || []) {
+      check(`${c.name} (excludes ${JSON.stringify(s)})`, !result.includes(s), `unexpectedly found in: ${result}`);
+    }
+  }
+}
+
+await runGtdCases();
+await runDocCases();
+await runWikitextCases();
+
+window.__jsTestResults = { total, failures };
+document.getElementById("out").textContent =
+  `${total - failures.length}/${total} passed\n` + (failures.length ? "FAILURES:\n" + failures.join("\n") : "");
+</script>
+</body>
+</html>

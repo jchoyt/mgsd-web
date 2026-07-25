@@ -1,0 +1,76 @@
+{
+  "_notes": "Shared storage.py <-> doc.js parity fixtures for the rename/delete reference cascades and slug rules. Scenario-based (before/input/expect), not fn/args/expect like gtd_cases.json, since these operate on a whole tiddler array. created/modified are wall-clock and deliberately excluded from expectTiddlers (both runners compare only the listed fields, matched by slug) — comparing them across a Python run and a JS run would be inherently flaky. expectTiddlerCount catches the append-vs-overwrite distinction that a partial-field comparison alone would miss.",
+  "cases": [
+    {
+      "name": "create a brand new tiddler",
+      "op": "saveTiddler",
+      "beforeTiddlers": [],
+      "input": { "title": "Buy milk", "body": "2%", "tags": ["Action", "Next"] },
+      "expectTiddlerCount": 1,
+      "expectTiddlers": [
+        { "slug": "buy-milk", "title": "Buy milk", "body": "2%", "tags": ["Action", "Next"] }
+      ]
+    },
+    {
+      "name": "rename cascades tags/parent/depends_on across other tiddlers, with dedup on collision",
+      "op": "saveTiddler",
+      "beforeTiddlers": [
+        { "slug": "project-a", "title": "Project A", "body": "", "tags": ["Project", "Active"], "parent": "", "depends_on": "" },
+        { "slug": "action-x", "title": "Action X", "body": "", "tags": ["Action", "Next", "Project A"], "parent": "", "depends_on": "" },
+        { "slug": "action-y", "title": "Action Y", "body": "", "tags": ["Action", "Waiting For"], "parent": "", "depends_on": "Project A" },
+        { "slug": "sub-proj", "title": "Sub Project", "body": "", "tags": ["Project"], "parent": "Project A", "depends_on": "" },
+        { "slug": "action-z", "title": "Action Z", "body": "", "tags": ["Action", "Next", "Project A", "Project A Renamed"], "parent": "", "depends_on": "" }
+      ],
+      "input": { "slug": "project-a", "title": "Project A Renamed", "body": "", "tags": ["Project", "Active"] },
+      "expectTiddlerCount": 5,
+      "expectTiddlers": [
+        { "slug": "project-a", "title": "Project A Renamed" },
+        { "slug": "action-x", "tags": ["Action", "Next", "Project A Renamed"], "parent": "", "depends_on": "" },
+        { "slug": "action-y", "tags": ["Action", "Waiting For"], "depends_on": "Project A Renamed" },
+        { "slug": "sub-proj", "parent": "Project A Renamed" },
+        { "slug": "action-z", "tags": ["Action", "Next", "Project A Renamed"] }
+      ]
+    },
+    {
+      "name": "delete clears dangling tags/parent/depends_on on survivors",
+      "op": "deleteTiddler",
+      "beforeTiddlers": [
+        { "slug": "project-b", "title": "Project B", "body": "", "tags": ["Project", "Active"], "parent": "", "depends_on": "" },
+        { "slug": "action-x", "title": "Action X", "body": "", "tags": ["Action", "Project B"], "parent": "", "depends_on": "" },
+        { "slug": "sub-proj", "title": "Sub Project", "body": "", "tags": ["Project"], "parent": "Project B", "depends_on": "" },
+        { "slug": "action-y", "title": "Action Y", "body": "", "tags": ["Action"], "parent": "", "depends_on": "Project B" }
+      ],
+      "input": { "slug": "project-b" },
+      "expectTiddlerCount": 3,
+      "expectTiddlers": [
+        { "slug": "action-x", "tags": ["Action"] },
+        { "slug": "sub-proj", "parent": "" },
+        { "slug": "action-y", "depends_on": "" }
+      ]
+    },
+    {
+      "name": "creating without a slug that slugifies to an existing tiddler's slug silently overwrites it (pre-existing behavior, reproduced faithfully rather than fixed)",
+      "op": "saveTiddler",
+      "beforeTiddlers": [
+        { "slug": "foo", "title": "FOO!", "body": "original", "tags": ["Action", "Next"] }
+      ],
+      "input": { "title": "foo", "body": "new body", "tags": ["Action", "Waiting For"] },
+      "expectTiddlerCount": 1,
+      "expectTiddlers": [
+        { "slug": "foo", "title": "foo", "body": "new body", "tags": ["Action", "Waiting For"] }
+      ]
+    },
+    {
+      "name": "slug stays frozen through a rename — slug_for_title must be used to link, not slugify",
+      "op": "saveTiddler",
+      "beforeTiddlers": [
+        { "slug": "original-title", "title": "Original Title", "body": "", "tags": ["Action", "Next"] }
+      ],
+      "input": { "slug": "original-title", "title": "Completely Different Title", "body": "", "tags": ["Action", "Next"] },
+      "expectTiddlerCount": 1,
+      "expectTiddlers": [
+        { "slug": "original-title", "title": "Completely Different Title" }
+      ]
+    }
+  ]
+}
