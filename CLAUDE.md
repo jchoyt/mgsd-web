@@ -74,7 +74,8 @@ per-user content documents, and a public ephemeral demo.
   Flask-Login, a `User` model + `user_loader`, and a `before_request` that threads
   the current user into storage and enforces a **blanket login gate** (only
   `PUBLIC_ENDPOINTS` — login/register/demo/static — are open; new routes are
-  protected by default). `after_request` auto-flushes demo users.
+  protected by default). `after_request` auto-flushes demo users. `admin_required`
+  layers an admin-only gate on top for `/admin/*` (manage-all-users).
 - `templates/`, `static/style.css`, `static/app.js` — UI.
 
 ## Tiddler model (`storage.Tiddler`)
@@ -183,6 +184,18 @@ changes. See [README-DEV.md](README-DEV.md) for more.
   `account_delete`). **Demo** accounts auto-persist (no Save button) and are
   disposable: created by `/demo` from `demo-seed`, deleted on logout or by
   `sweep_demo`'s idle-TTL on the next `/demo` visit.
+- **Admin page** (`/admin` → `/admin/users`): a single full page, deliberately
+  outside the SPA river (not in app.js's link-interception list) — the user
+  called this out explicitly, it's fine for an infrequent admin screen to just
+  navigate. Gated by `admin_required` (stacks on `login_required`). Lists every
+  registered account with an inline role-change `<select>` (`POST
+  /admin/users/<username>/role`) and a delete button (`POST
+  /admin/users/<username>/delete`, via `accounts.delete_user` +
+  `storage.delete_user_doc`). Guards: can't change your own role or delete your
+  own account from this page (self-service covers that at `/account`), and
+  can't demote the last remaining admin. Structured with a tab bar
+  (`.admin-tabs`) even though "Users" is the only tab today, since more admin
+  tabs are expected later.
 - **Tests & the gate:** `app_client` runs with `LOGIN_DISABLED=True` (exercises the
   app as `DEFAULT_USER`, unchanged pre-auth behavior); `auth_client` enables the real
   gate for the auth flows. Both are in `tests/conftest.py`, which also resets the
@@ -288,9 +301,9 @@ few shadows are hardcoded to the green palette.
 - Autosave currently only on the view widgets; vanilla edit + quick-add keep buttons
   (by user preference).
 - Multi-user auth is **done** (accounts, login/registration, self-service account
-  deletion, ephemeral demo). Still open: **hosting/deployment** (set a real
-  `FLASK_SECRET_KEY`; note each worker keeps its own `_memory`, so multi-worker
-  needs a shared store), an **admin "manage all users"** screen (self-delete exists;
-  admin-delete-others is a cheap add), and transclusion.
+  deletion, ephemeral demo, and an **admin "manage all users" page** at `/admin`).
+  Still open: **hosting/deployment** (set a real `FLASK_SECRET_KEY`; note each
+  worker keeps its own `_memory`, so multi-worker needs a shared store), and
+  transclusion.
 - **Import of account data** — export is done (`GET /account/export`, downloads
   the whole content doc as JSON). Re-upload/import is still open.
