@@ -14,6 +14,7 @@ backlinks (title -> set of titles that link to it).
 """
 
 import re
+import nh3
 from markdown_it import MarkdownIt
 
 import storage
@@ -23,9 +24,19 @@ MACRO_RE = re.compile(r"<<(\w+)([^>]*)>>")
 
 # html:True so the <a> tags we inject for [[wikilinks]] render as real,
 # clickable links (with html:False markdown-it escapes them to text). This also
-# lets raw HTML in a body through — fine for a local single-user tool; revisit
-# (sanitize, or resolve links to markdown syntax instead) before multi-user.
+# lets raw HTML in a body through, which is why every render() passes through
+# nh3.clean() below before reaching the page — multi-user means bodies are
+# untrusted input.
 _md = MarkdownIt("commonmark", {"breaks": True, "html": True})
+
+# Only our own wikilink <a> tags need a class; everything else uses nh3's
+# built-in tag/attribute allowlist (strips script/style/event handlers/
+# javascript: URLs, etc).
+_SANITIZE_ALLOWED_CLASSES = {"a": {"wikilink", "wikilink-missing"}}
+
+
+def _sanitize(html: str) -> str:
+    return nh3.clean(html, allowed_classes=_SANITIZE_ALLOWED_CLASSES)
 
 # --- Macro registry ---------------------------------------------------
 # Add new macros here: name -> function(args: list[str]) -> str (wikitext,
@@ -121,7 +132,7 @@ def render(text: str) -> str:
     existing_titles = {t.title for t in storage.list_tiddlers()}
     expanded = _expand_macros(text)
     with_links = _resolve_links(expanded, existing_titles)
-    return _md.render(with_links)
+    return _sanitize(_md.render(with_links))
 
 
 def build_link_index() -> tuple[dict[str, set[str]], dict[str, set[str]]]:

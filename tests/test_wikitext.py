@@ -42,6 +42,31 @@ def test_markdown_renders_and_injected_anchors_survive(make_tiddler):
     assert "<a " in html  # anchor rendered as real HTML, not escaped
 
 
+# --- sanitization -----------------------------------------------------------
+
+def test_script_tag_is_stripped():
+    html = wikitext.render("<script>alert('xss')</script>hello")
+    assert "<script" not in html
+    assert "alert" not in html
+    assert "hello" in html
+
+
+def test_event_handler_attribute_is_stripped():
+    html = wikitext.render("<img src=x onerror=\"alert('xss')\">")
+    assert "onerror" not in html
+
+
+def test_javascript_href_is_stripped():
+    html = wikitext.render('<a href="javascript:alert(1)">click</a>')
+    assert "javascript:" not in html
+
+
+def test_wikilink_class_survives_sanitization(make_tiddler):
+    make_tiddler("Target Page")
+    html = wikitext.render("See [[Target Page]]")
+    assert 'class="wikilink"' in html
+
+
 # --- macros ----------------------------------------------------------------
 
 def test_macro_today_expands_to_iso_date():

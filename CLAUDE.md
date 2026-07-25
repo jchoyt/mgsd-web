@@ -57,7 +57,12 @@ per-user content documents, and a public ephemeral demo.
   with that item's title**; sub-project parent and action dependency are dedicated
   fields (`parent`, `depends_on`).
 - `wikitext.py` — renders body markdown, resolves `[[wikilinks]]`, expands
-  `<<macros>>`, builds the backlink index.
+  `<<macros>>`, builds the backlink index. Markdown-it runs with `html:True` (so
+  the injected wikilink `<a>` tags render, and users can drop in raw HTML), so
+  every `render()` pipes the result through `nh3.clean()` before it reaches a
+  template — required now that bodies are untrusted, multi-user input. Only
+  addition to nh3's default allowlist is the `wikilink`/`wikilink-missing`
+  classes on `<a>`.
 - `accounts.py` — the **user registry + password hashing** (werkzeug), stored in
   `content/users.json` (`{username: {password_hash, display_name, role, created}}`).
   Kept separate from storage so storage stays web/security-free, and because a login
@@ -273,8 +278,7 @@ to the hash; cancel just drops the card. No-JS falls back to the full `/new` pag
 
 Remaining niceties (not scoped, optional): the full-page (direct-URL) tiddler
 view isn't JS-enhanced (autosaves full-reload, the no-JS path); status colors + a
-few shadows are hardcoded to the green palette; markdown-it `html:True` needs
-sanitization before multi-user.
+few shadows are hardcoded to the green palette.
 
 ## Not built yet / open threads
 
@@ -288,7 +292,5 @@ sanitization before multi-user.
   `FLASK_SECRET_KEY`; note each worker keeps its own `_memory`, so multi-worker
   needs a shared store), an **admin "manage all users"** screen (self-delete exists;
   admin-delete-others is a cheap add), and transclusion.
-- **Export / import of account data** — let a user download their whole content
-  doc (and re-upload it). The intended backstop before account deletion.
-- **markdown-it `html:True` sanitization** — now that untrusted users can register,
-  sanitize rendered body HTML before this is public-facing.
+- **Import of account data** — export is done (`GET /account/export`, downloads
+  the whole content doc as JSON). Re-upload/import is still open.
