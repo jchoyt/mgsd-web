@@ -1,63 +1,57 @@
-// actions.js — mutate-then-persist helpers used by the client-rendered
-// views (static/js/render/*). Each one applies the change to the store
-// immediately (so the re-render the caller triggers afterward is instant,
-// no network round-trip in the UI-visible path), then fires the equivalent
-// legacy POST so the server's in-memory copy stays in sync — still required
-// until the authority flip (a later commit) makes the store the sole
-// writer. Every helper ends with the same store.checkDivergence() dual-write
-// proof introduced when the store was added, so a client-rendered mutation
-// is held to the same correctness bar as a legacy-rendered one.
+// actions.js — persist-then-mirror helpers used by the client-rendered
+// views (static/js/render/*). Each one fires the same legacy POST a
+// server-rendered form would have — keeping the server's in-memory copy in
+// sync, still required until the authority flip makes the store the sole
+// writer — then replays the identical mutation into the client store via
+// dualwrite.js's route table, reusing that logic rather than re-deriving it
+// a third time (the Python route, the dualwrite mirror, and this). This
+// also matches the app's existing UX exactly: every mutation, old or new,
+// waits for the server round-trip before the view re-renders (via
+// store.js's onChange) — the legacy flow was never optimistic either.
 
-import * as gtd from "./gtd.js";
-import * as doc from "./doc.js";
-import * as store from "./store.js";
+import { mirrorMutation } from "./dualwrite.js";
 
-function findTiddler(slug) {
-  return store.getDoc().tiddlers.find((t) => t.slug === slug);
+async function persistAndMirror(url, formData) {
+  try {
+    await fetch(url, { method: "POST", body: formData });
+  } catch (err) {
+    console.error("actions: legacy POST failed", url, err);
+  }
+  await mirrorMutation(url, formData);
 }
 
 export async function setStatus(slug, status) {
-  const t = findTiddler(slug);
-  if (!t) return;
-  const newTags = gtd.setStatus(t, status);
-  if (newTags === null) return;
-  const completed = gtd.completedDate(t.tags, newTags, t.completed);
-  store.mutate((d) => doc.updateTiddler(d, t, { tags: newTags, completed }).doc);
-  try {
-    await fetch(`/gtd/status/${slug}`, { method: "POST", body: new URLSearchParams({ status }) });
-  } catch (err) {
-    console.error("setStatus: legacy POST failed", slug, status, err);
-  }
-  await store.checkDivergence(`/gtd/status/${slug}`);
+  await persistAndMirror(`/gtd/status/${slug}`, new URLSearchParams({ status }));
 }
 
 export async function toggleStar(slug) {
-  const t = findTiddler(slug);
-  if (!t) return;
-  store.mutate((d) => doc.updateTiddler(d, t, { starred: !t.starred }).doc);
-  try {
-    await fetch(`/tiddler/${slug}/star`, { method: "POST" });
-  } catch (err) {
-    console.error("toggleStar: legacy POST failed", slug, err);
-  }
-  await store.checkDivergence(`/tiddler/${slug}/star`);
+  await persistAndMirror(`/tiddler/${slug}/star`, new URLSearchParams());
 }
 
 export async function completeTickler(slug) {
-  const t = findTiddler(slug);
-  if (!t) return;
-  const nextDue = gtd.advanceDueDate(t.due, t.repeat);
-  if (nextDue) {
-    store.mutate((d) => doc.updateTiddler(d, t, { due: nextDue }).doc);
-  } else {
-    const newTags = t.tags.includes("Done") ? t.tags : [...t.tags, "Done"];
-    const completed = gtd.completedDate(t.tags, newTags, t.completed);
-    store.mutate((d) => doc.updateTiddler(d, t, { tags: newTags, completed }).doc);
-  }
-  try {
-    await fetch(`/gtd/tickler/${slug}/complete`, { method: "POST" });
-  } catch (err) {
-    console.error("completeTickler: legacy POST failed", slug, err);
-  }
-  await store.checkDivergence(`/gtd/tickler/${slug}/complete`);
+  await persistAndMirror(`/gtd/tickler/${slug}/complete`, new URLSearchParams());
+}
+
+export async function convertType(slug, newType) {
+  await persistAndMirror(`/tiddler/${slug}/convert`, new URLSearchParams({ type: newType }));
+}
+
+export async function deleteTiddler(slug) {
+  await persistAndMirror(`/tiddler/${slug}/delete`, new URLSearchParams());
+}
+
+// fields: { contexts?: string[], project?: string, dependsOn?: string,
+// due?: string, repeat?: string, parent?: string } — only the keys relevant
+// to the tiddler's type will actually be present (see
+// static/js/render/tiddlerCard.js's readGtdWidgets), matching how the
+// original form only ever rendered the fields relevant to that type.
+export async function updateFields(slug, fields) {
+  const fd = new URLSearchParams();
+  for (const c of fields.contexts || []) fd.append("context", c);
+  if (fields.project !== undefined) fd.set("project", fields.project);
+  if (fields.dependsOn !== undefined) fd.set("depends_on", fields.dependsOn);
+  if (fields.due !== undefined) fd.set("due", fields.due);
+  if (fields.repeat !== undefined) fd.set("repeat", fields.repeat);
+  if (fields.parent !== undefined) fd.set("parent", fields.parent);
+  await persistAndMirror(`/tiddler/${slug}/fields`, fd);
 }

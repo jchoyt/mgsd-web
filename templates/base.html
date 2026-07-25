@@ -97,6 +97,13 @@
       {% block content %}{% endblock %}
     </main>
   </div>
+  <!-- Vendored UMD builds (see static/vendor/VENDOR.md) — plain synchronous
+       scripts so window.markdownit/window.DOMPurify exist before app.js's
+       module (and anything it imports, including static/js/wikitext.js)
+       runs. Regular scripts execute in document order before a module
+       script, which defers by default; ordering here is load-bearing. -->
+  <script src="{{ url_for('static', filename='vendor/markdown-it-14.3.0.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/purify-3.4.12.min.js') }}"></script>
   <script src="{{ url_for('static', filename='app.js') }}" type="module"></script>
 </body>
 </html>

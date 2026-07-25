@@ -16,6 +16,7 @@ import { render } from "./vendor/lit-html/lit-html.js";
 import * as store from "./js/store.js";
 import { mirrorMutation } from "./js/dualwrite.js";
 import { homeView } from "./js/render/home.js";
+import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 
 (function () {
   "use strict";
@@ -362,9 +363,7 @@ import { homeView } from "./js/render/home.js";
       bindViewCard(vc);
       return vc;
     }
-    var card = await fetchCard(tok);
-    if (card) bindCard(card);
-    return card;
+    return buildTiddlerCard(tok);
   }
 
   // Rebuild the river to match the URL hash — on initial load and on back/forward.
@@ -384,47 +383,41 @@ import { homeView } from "./js/render/home.js";
     updateEmpty();
   }
 
-  async function fetchCard(slug) {
-    var res = await fetch("/tiddler/" + slug + "/card");
-    if (!res.ok) return null;
-    var tmp = document.createElement("div");
-    tmp.innerHTML = (await res.text()).trim();
-    return tmp.firstElementChild;
+  // Client-rendered tiddler card (see static/js/render/tiddlerCard.js). Its
+  // mutation controls (@click/@change) persist-then-mirror via
+  // static/js/actions.js directly — no <form>, no bindCard step needed. The
+  // template's root is the <article>, not the .river-card wrapper: that
+  // wrapper is created/kept once here so re-renders (refreshCard) render
+  // INTO the same live element, giving lit-html's diffing something to
+  // diff against (preserving scroll/focus) instead of replacing wholesale.
+  function renderTiddlerCardInto(container, t) {
+    var slug = t.slug;
+    render(tiddlerCardView(t, store.getDoc().tiddlers, {
+      onClose: function () { closeCard(slug); },
+    }), container);
   }
 
-  function bindCard(card) {
-    card.querySelectorAll("form.ajax-form").forEach(function (f) {
-      var isDelete = /\/delete$/.test(f.getAttribute("action") || "");
-      f.addEventListener("submit", async function (e) {
-        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
-        e.preventDefault();
-        var fd = new FormData(f);
-        try { await fetch(f.action, { method: "POST", body: fd }); }
-        catch (err) { f.submit(); return; }
-        markDirty();
-        await mirrorMutation(f.action, fd);
-        // Delete removes the card from the river instead of re-rendering it
-        // (the tiddler is gone; re-fetching would 404). Other cards still get
-        // synced so any list that referenced it drops the row.
-        if (isDelete) { closeCard(card.dataset.slug); syncCards(); return; }
-        flashSaved();
-        await syncCards();
-      });
-    });
-    var close = card.querySelector(".card-close");
-    if (close) close.addEventListener("click", function () { closeCard(card.dataset.slug); });
+  function buildTiddlerCard(slug) {
+    var t = store.getDoc().tiddlers.find(function (td) { return td.slug === slug; });
+    if (!t) return null;
+    var card = document.createElement("div");
+    card.className = "river-card";
+    card.dataset.slug = slug;
+    renderTiddlerCardInto(card, t);
+    return card;
   }
 
   async function refreshCard(slug) {
     var card = riverCard(slug);
     if (!card) return;
-    var fresh = await fetchCard(slug);
-    if (!fresh) return;
-    card.replaceWith(fresh);
-    bindCard(fresh);
+    var t = store.getDoc().tiddlers.find(function (td) { return td.slug === slug; });
+    if (!t) { closeCard(slug); return; }  // deleted elsewhere — drop the card, don't render nothing
+    renderTiddlerCardInto(card, t);
   }
 
   // Inline editing: a card swaps to the vanilla editor in place and back.
+  // Still server-rendered/fetched (the editor is _edit_card.html) — a later
+  // commit client-renders this too.
   async function swapToEdit(slug) {
     var card = riverCard(slug);
     if (!card) return;
@@ -482,10 +475,9 @@ import { homeView } from "./js/render/home.js";
   async function swapToView(slug) {
     var editCard = riverCard(slug);
     if (!editCard) return;
-    var fresh = await fetchCard(slug);
+    var fresh = buildTiddlerCard(slug);
     if (!fresh) return;
     editCard.replaceWith(fresh);
-    bindCard(fresh);
   }
 
   // --- view cards: dashboards / lists opened into the river -------------
@@ -563,13 +555,14 @@ import { homeView } from "./js/render/home.js";
     applyContextFilter();
   }
 
-  // Re-render every open card from the server, so a change made on one card (a
-  // status flip, an inline edit, a delete) shows up on any other card that
-  // displays the same tiddler — the classic case being a tiddler open as its
-  // own card while a dashboard listing it is also open. Cards mid-edit are
-  // skipped so an in-progress edit isn't thrown away. Each card is looked up
-  // live by slug/url inside refreshCard/refreshViewCard, so replacing one
-  // never invalidates the others.
+  // Re-render every open card — tiddler cards from the store, view cards
+  // (dashboards/lists — not yet client-rendered) still from the server — so
+  // a change made on one shows up on any other card displaying the same
+  // tiddler: the classic case being a tiddler open as its own card while a
+  // dashboard listing it is also open. Cards mid-edit are skipped so an
+  // in-progress edit isn't thrown away. Each card is looked up live by
+  // slug/url inside refreshCard/refreshViewCard, so replacing one never
+  // invalidates the others.
   async function syncCards() {
     if (!river) return;
     var cards = Array.prototype.slice.call(river.querySelectorAll(".river-card"));
@@ -614,10 +607,9 @@ import { homeView } from "./js/render/home.js";
     if (!river) { location.href = "/#" + slug; return; }
     var existing = riverCard(slug);
     if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
-    var card = await fetchCard(slug);
+    var card = buildTiddlerCard(slug);
     if (!card) return;
     insertTop(card);
-    bindCard(card);
     commitState(true);
     card.scrollIntoView({ block: "start" });
   }
@@ -706,7 +698,12 @@ import { homeView } from "./js/render/home.js";
     initSearchForm();
     if (river) {
       renderHomeView();  // home view stays pinned below the river
-      store.onChange(renderHomeView);  // re-render on any mutation, own or mirrored-in
+      // syncCards() re-renders every open river card AND ends with
+      // refreshHome() — one subscription covers "keep everything visible
+      // in sync" for any mutation, whether it came from a client-rendered
+      // view's own actions.js call or was mirrored in by dualwrite.js on
+      // behalf of a still-server-rendered view elsewhere.
+      store.onChange(syncCards);
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
     }
