@@ -25,7 +25,7 @@ you can click into.
 
 ## The GTD dashboard
 
-Open it from **Work → dashboard** (`/gtd`). It's your at-a-glance review:
+Open it from **Work → dashboard**. It's your at-a-glance review:
 
 - **Due now** — overdue/ due ticklers (only shown when there are any).
 - **Next actions**, **Waiting for**, and **Active projects** panels.
@@ -36,15 +36,15 @@ Open it from **Work → dashboard** (`/gtd`). It's your at-a-glance review:
 
 ## The type views
 
-- **Actions** (`/gtd/actions`) — all actions for a chosen status, **grouped by
-  context**. Switch status with the filter at the top.
-- **Projects** (`/gtd/projects`) — projects for a chosen status, sub-projects shown
+- **Next actions** — all actions for a chosen status, **grouped by context**.
+  Switch status with the filter at the top.
+- **Projects dashboard** — projects for a chosen status, sub-projects shown
   as `Parent::Child` and sorted under their parents.
-- **Ticklers** (`/gtd/ticklers`) — what's due now and what's coming up.
+- **Ticklers** — what's due now and what's coming up.
 
 ## Cleanup
 
-Open from **Work → cleanup** (`/cleanup`). It lists everything you marked done more
+Open from **Work → cleanup**. It lists everything you marked done more
 than **30 days ago**, grouped into Actions / Projects / Ticklers. Each group has a
 **delete all** button (with a confirmation) so you can clear out old, completed
 items in one go. Anything completed more recently is left alone.
