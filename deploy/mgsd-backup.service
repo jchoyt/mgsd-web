@@ -1,0 +1,8 @@
+[Unit]
+Description=Encrypted backup of mGSD web content/
+
+[Service]
+Type=oneshot
+User=mgsd
+Group=mgsd
+ExecStart=/opt/mgsd-web/deploy/backup.sh

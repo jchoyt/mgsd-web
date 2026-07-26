@@ -4,7 +4,8 @@ Developer-facing orientation. For the end-user guide see [README.md](README.md)
 and [docs/](docs/). For the working context an AI assistant loads each session
 (architecture, conventions, current status, open threads), see
 [CLAUDE.md](CLAUDE.md) — it's the most detailed and is kept current as things
-change.
+change. For running a real instance on a public host, see
+[DEPLOY.md](DEPLOY.md).
 
 ## Run / develop
 

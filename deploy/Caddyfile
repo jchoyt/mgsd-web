@@ -1,0 +1,7 @@
+# Reverse proxy + automatic Let's Encrypt HTTPS.
+# Replace the placeholder with your real domain, then:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+your-domain.example.com {
+	reverse_proxy 127.0.0.1:8000
+}

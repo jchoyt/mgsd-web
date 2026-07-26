@@ -1,0 +1,24 @@
+[Unit]
+Description=mGSD web (Flask GTD app)
+After=network.target
+
+[Service]
+Type=simple
+User=mgsd
+Group=mgsd
+WorkingDirectory=/opt/mgsd-web
+EnvironmentFile=/opt/mgsd-web/.env
+ExecStart=/opt/mgsd-web/venv/bin/gunicorn -w 3 -b 127.0.0.1:8000 app:app
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the service can only write to its own content/ dir, nothing
+# else on disk. Adjust ReadWritePaths if you relocate DATA_DIR.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/mgsd-web/content
+
+[Install]
+WantedBy=multi-user.target

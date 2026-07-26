@@ -1,0 +1,144 @@
+# Deploying mGSD web
+
+A from-scratch walkthrough for putting this app on a public host at $0/month,
+using an Oracle Cloud "Always Free" VM, gunicorn, Caddy (automatic HTTPS), and
+an encrypted off-host backup of `content/`. Any small Linux VM works the same
+way — swap in your provider's console for the "provision a VM" step.
+
+The app itself needs nothing exotic: no database, no background workers,
+three Python dependencies. Everything it persists lives in small JSON files
+under `content/`, so the only things this guide adds beyond "run the app" are
+a process supervisor, TLS, and a backup of that one directory.
+
+## 1. Provision the VM
+
+Oracle Cloud Free Tier → Compute → Create Instance → shape `VM.Standard.A1.Flex`
+(Ampere/ARM, Always Free eligible) → Ubuntu 22.04+ image → smallest free shape
+(1 OCPU / 6GB is already overkill for this app). Note the public IP.
+
+Open inbound ports 80 and 443 in the instance's security list (Oracle) or
+`ufw` (once you're on the box):
+
+```
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+```
+
+## 2. Point a domain at it
+
+Caddy needs a real domain to issue a Let's Encrypt cert (a bare IP won't get
+you valid HTTPS). Add an A record for your domain/subdomain pointing at the
+VM's public IP. Any registrar works; if you want to stay at true $0, a free
+DDNS subdomain (e.g. DuckDNS) is fine too.
+
+## 3. Install the app
+
+```
+sudo apt update && sudo apt install -y python3-venv git
+
+sudo useradd --system --create-home --shell /usr/sbin/nologin mgsd
+sudo git clone <your-repo-url> /opt/mgsd-web
+sudo chown -R mgsd:mgsd /opt/mgsd-web
+
+sudo -u mgsd python3 -m venv /opt/mgsd-web/venv
+sudo -u mgsd /opt/mgsd-web/venv/bin/pip install -r /opt/mgsd-web/requirements-prod.txt
+sudo -u mgsd /opt/mgsd-web/venv/bin/python /opt/mgsd-web/migrate_multiuser.py
+```
+
+`migrate_multiuser.py` creates the owner account, the demo seed, and the
+`claude-test` sandbox — see CLAUDE.md if you want to skip any of those.
+
+## 4. Secret key
+
+```
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Put it in an env file the systemd unit reads:
+
+```
+sudo -u mgsd tee /opt/mgsd-web/.env <<'EOF'
+FLASK_SECRET_KEY=<paste the generated value>
+EOF
+sudo chmod 600 /opt/mgsd-web/.env
+```
+
+## 5. Run it under systemd
+
+```
+sudo cp /opt/mgsd-web/deploy/mgsd-web.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now mgsd-web
+sudo systemctl status mgsd-web   # confirm it's up on 127.0.0.1:8000
+```
+
+`deploy/mgsd-web.service` runs gunicorn with 3 workers, restarts on failure,
+and is sandboxed so it can only write to `content/` — plenty for personal
+traffic; bump `-w` if you add more users later. It's stateless-per-request
+(see CLAUDE.md), so multiple workers are safe as-is.
+
+## 6. TLS via Caddy
+
+```
+sudo apt install -y caddy   # or the official Caddy apt repo if not in your distro's default
+```
+
+Edit `deploy/Caddyfile`'s placeholder domain, then:
+
+```
+sudo cp /opt/mgsd-web/deploy/Caddyfile /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+Caddy fetches and renews the Let's Encrypt cert automatically and proxies to
+gunicorn on `127.0.0.1:8000`. Visit `https://your-domain` — you should hit
+`/login`.
+
+## 7. Back up `content/`
+
+The VM's disk is the only copy of everyone's data. `deploy/backup.sh` tars
+`content/`, encrypts it (gpg, symmetric), and pushes it off-host via
+`rclone` — e.g. to Backblaze B2's free 10GB tier.
+
+One-time setup:
+
+```
+sudo -u mgsd rclone config   # add a remote named "backup-remote"
+
+# a strong passphrase, nothing else, in this file:
+sudo -u mgsd sh -c 'echo "<a long random passphrase>" > /opt/mgsd-web/.backup-passphrase'
+sudo chmod 600 /opt/mgsd-web/.backup-passphrase
+```
+
+Then install the daily timer:
+
+```
+sudo cp /opt/mgsd-web/deploy/mgsd-backup.service /opt/mgsd-web/deploy/mgsd-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now mgsd-backup.timer
+
+# test it once by hand:
+sudo systemctl start mgsd-backup.service
+sudo journalctl -u mgsd-backup.service
+```
+
+To restore: `gpg -d` the archive with the same passphrase, then `tar -xzf -`
+into place.
+
+## 8. Deploying updates later
+
+```
+cd /opt/mgsd-web
+sudo -u mgsd git pull
+sudo -u mgsd venv/bin/pip install -r requirements-prod.txt   # only if deps changed
+sudo systemctl restart mgsd-web
+```
+
+## Files in `deploy/`
+
+- `mgsd-web.service` — systemd unit running the app under gunicorn.
+- `Caddyfile` — reverse proxy + automatic HTTPS config.
+- `backup.sh`, `mgsd-backup.service`, `mgsd-backup.timer` — daily encrypted
+  off-host backup of `content/`.

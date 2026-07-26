@@ -1,0 +1,4 @@
+# Production-only dependencies (WSGI server). Install on top of
+# requirements.txt:  venv/bin/pip install -r requirements-prod.txt
+-r requirements.txt
+gunicorn>=21
