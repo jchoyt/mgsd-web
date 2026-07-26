@@ -14,21 +14,32 @@ venv/bin/pip install -r requirements.txt
 venv/bin/python app.py    # serves http://localhost:5000, debug reload on
 ```
 
-Dependencies: Flask, markdown-it-py, PyYAML (used only by the one-off migration
-script now), python-dateutil.
+Dependencies: Flask, Flask-Login. That's it server-side — GTD logic and
+rendering live entirely in the browser now (see "How it's organized" below),
+so there's no markdown/sanitizer/date-math library on the Python side anymore.
+
+Run `venv/bin/python migrate_multiuser.py` once on a fresh checkout to create
+the owner account, the demo seed, and the `claude-test` sandbox (see CLAUDE.md).
 
 ## Tests
 
-`pytest` unit + integration tests live in `tests/`, layered the same way the
-code is: `test_storage.py` (persistence, the explicit-save model, rename/delete
-cascades), `test_gtd.py` (GTD logic), `test_wikitext.py` (rendering + backlinks),
-and `test_app.py` (Flask routes through the test client).
+`pytest` tests live in `tests/`: `test_storage.py` (persistence: slugify,
+`_load_doc`/`get_doc_for_api`/`put_doc_for_api`, the account/document lifecycle
+helpers), `test_api.py` (the `GET`/`PUT /api/doc` routes and the inlined boot
+doc), `test_app.py` (what's left of the Flask shell — the legacy routes are
+gone, not just locked), `test_auth.py` (login gate, register, account
+deletion, demo, admin), `test_accounts.py`, `test_migrate.py`, and
+`test_js.py` — which drives `tests/js/runner.html` in headless Chromium
+(via Playwright) to check `static/js/gtd.js`/`doc.js`/`wikitext.js` against
+the shared fixtures in `tests/cases/*.json`. That's the *only* remaining
+coverage for the GTD/wikitext logic — it moved entirely to the client, so
+there's no Python equivalent left to test it against.
 
-Install the dev dependencies (pytest, on top of the app's) and run the suite from
-the project root:
+Install the dev dependencies and run the suite from the project root:
 
 ```
 venv/bin/pip install -r requirements-dev.txt
+playwright install chromium   # once — ~150MB, cached in ~/.cache/ms-playwright
 venv/bin/python -m pytest
 ```
 
@@ -38,69 +49,82 @@ alongside behavior changes.
 Useful variations:
 
 ```
-venv/bin/python -m pytest -v                 # verbose, one line per test
-venv/bin/python -m pytest tests/test_gtd.py  # a single file
-venv/bin/python -m pytest -k rename          # tests matching an expression
+venv/bin/python -m pytest -v                   # verbose, one line per test
+venv/bin/python -m pytest tests/test_storage.py  # a single file
+venv/bin/python -m pytest -k demo               # tests matching an expression
 ```
 
 The tests never touch your real data. An `autouse` fixture in
 `tests/conftest.py` redirects `storage.DATA_DIR` to a throwaway pytest tmp dir
-and clears storage's in-memory caches before/after each test, so every test
-starts from an empty document with nothing on disk (`content/user.json` is left
-alone).
+and resets the current-user contextvar before/after each test, so every test
+starts from an empty document with nothing on disk.
 
 ## How it's organized
 
-Layered, each layer with no dependency on the one above it:
+The server is a thin, stateless-per-request shell now; almost everything that
+used to be a Flask route is a client-side render (see CLAUDE.md's "In progress:
+SPA story river" section for the history of that migration):
 
-- **`storage.py`** — persistence. All of a user's content lives in **one JSON
-  document**, `content/<username>.json` (currently `user.json`): every tiddler plus
-  a reserved `config` section. Reads/writes go through a small document backend
-  (`_load_doc`/`_save_doc`) — the only code that knows it's a file — so it can later
-  be swapped for a document store to go multi-user. Writes are atomic (temp file +
-  rename) and lock-serialized; a per-request cache collapses repeated reads. The
-  public API (`list/load/save/update_tiddler`, `delete`, `all_tags`) is stable.
-- **`gtd.py`** — the GTD logic (types, statuses, contexts, projects, sub-projects,
-  dependencies, ticklers, cleanup). No Flask dependency. Type and status are tags;
-  an action links to a project/context by being tagged with its title; `parent`
-  (sub-projects) and `depends_on` (dependencies) are dedicated fields.
-- **`wikitext.py`** — renders a tiddler's body: macros, `[[wikilinks]]`, Markdown →
-  HTML, and the backlink index.
-- **`app.py`** — Flask routes and small view helpers.
-- **`templates/`, `static/style.css`, `static/app.js`** — the UI. `app.js` is
-  progressive enhancement (the story-river SPA, autosave, keyboard); everything has
-  a server-rendered, no-JavaScript fallback.
+- **`storage.py`** — persistence only. All of a user's content lives in **one
+  JSON document**, `content/<username>.json`: every tiddler plus a `config`
+  section. `_load_doc`/`_save_doc` are the only code that knows it's a file.
+  There's no in-memory working copy or dirty tracking anymore — every read
+  loads straight from disk and `put_doc_for_api` (the only write path) saves
+  straight back, atomically, under a lock. That statelessness is what makes
+  the process safe to run with more than one worker. Public surface:
+  `get_doc_for_api`/`put_doc_for_api` (backing `GET`/`PUT /api/doc`),
+  `load_config`, and the account/document lifecycle helpers (`create_empty_doc`,
+  `clone_doc`, `delete_user_doc`, `doc_exists`, `sweep_demo`).
+- **`accounts.py`** — the user registry + password hashing, in
+  `content/users.json`. Kept separate from storage on purpose (auth is a
+  different security surface than content).
+- **`app.py`** — Flask routes: auth (`/login`, `/logout`, `/register`,
+  `/demo`), account (`/account`, `/account/delete`), admin (`/admin/*`), the
+  `GET`/`PUT /api/doc` document API, and the app shell (`/`, which just
+  renders an empty river — everything in it comes from the browser).
+- **`static/js/gtd.js`, `doc.js`, `wikitext.js`** — the GTD logic, document
+  mutations (including the rename/delete reference cascades), and
+  markdown+wikilink rendering. All client-side now; these are faithful ports
+  of what used to be `gtd.py`/`storage.py`/`wikitext.py` (deleted).
+- **`static/js/store.js`** — the client-side document store: loads the boot
+  doc once, holds it as the working copy, and is the sole writer (every
+  mutation goes through `static/js/actions.js` into `store.mutate()`, no
+  server round-trip). `store.save()` (`PUT /api/doc`) is the only thing that
+  touches disk, wired to the sidebar Save button and to logout.
+- **`static/js/render/*.js`** — lit-html render functions, one per view
+  (dashboards, the tiddler card, the vanilla editor, the home working view).
+- **`templates/`** — just the shell (`base.html`, `river.html`) and the pages
+  that are still genuinely server-rendered: auth, account, admin.
 
 ## The tiddler model
 
-`storage.Tiddler` fields: `slug, title, body, tags, created, modified, due,
-repeat, completed, parent, depends_on`. The slug is derived from the title, stable
-after creation, and used as the URL key.
+`storage.Tiddler` (Python) / the tiddler shape in `static/js/doc.js` (JS):
+`slug, title, body, tags, created, modified, due, repeat, completed, parent,
+depends_on, starred`. The slug is derived from the title, stable after
+creation, and used as the URL key (well, hash key now — see below).
 
 ## UI model (important, deliberate)
 
-- The **view** page renders the body and hosts the editable GTD field widgets
-  (which autosave to `/tiddler/<slug>/fields`). The **edit** page is a plain
-  title/tags/body editor identical for all types; GTD-only fields ride along as
-  hidden inputs so a raw edit can't drop them.
-- The home page is a **story river**: `app.js` opens tiddlers and dashboards as
-  cards, keeps the open set in the URL hash, and gives back/forward + reload
-  restore. Card fragments come from `/tiddler/<slug>/card` and
-  `/tiddler/<slug>/edit-card`; dashboards are lifted from their full-page `<main>`.
+The whole app is a **story river SPA**: `/` is the only page, and it fills
+itself in client-side from an inlined boot doc plus the URL hash (e.g.
+`/#some-slug` or `/#~%2Fgtd` for a dashboard). Clicking a tiddler or a
+dashboard link opens it as a card at the top of the river; the open set lives
+in the hash so reload/back/forward all work. There's no no-JS fallback and no
+separate view/edit pages — see CLAUDE.md's SPA section for the full
+architecture and the phase-by-phase history of how it got here.
 
 ## Conventions & gotchas
 
-- Prefer `storage.update_tiddler(t, **changes)` for partial updates.
-- Two save endpoints: `/save` (full form) and `/tiddler/<slug>/fields` (GTD
-  metadata only, so title/body are never round-tripped through the form).
-- Don't nest `<form>`s — the interactive row macros contain their own forms.
-- `markdown-it` runs with `html:True` so injected `[[wikilink]]` anchors render;
-  **sanitize before multi-user.**
-- `migrate_to_json.py` is a one-off (already run) that folded the old per-file
-  markdown tiddlers into `user.json`; safe to delete.
+- The client store is the sole writer — see `static/js/actions.js`. Don't add
+  a new mutation path that bypasses `store.mutate()`.
+- `account.html`/`admin.html` are still real server-rendered pages (opened as
+  river view cards via a fetch-and-lift fallback, or reachable directly) —
+  auth/account/admin are out of scope for the client-side migration.
+- `PUT /api/doc` round-trips every tiddler through `storage.Tiddler` /
+  `_tiddler_from_dict`, so a malformed or hand-edited client payload can't
+  corrupt the stored document.
 
 ## Not built yet / open threads
 
-A real **Projects Dashboard** (currently a placeholder in the Review tab),
-multi-user + auth/hosting (the storage layer is structured for it), and
+A real **Projects Dashboard** (currently a placeholder in the Review tab) and
 transclusion. See CLAUDE.md's "open threads" for the current list.

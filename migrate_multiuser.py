@@ -28,6 +28,8 @@ Like migrate_to_json.py this is a throwaway once the switch is done.
 import os
 import sys
 import getpass
+from dataclasses import asdict
+from datetime import date, datetime, timedelta
 
 import storage
 import accounts
@@ -76,36 +78,42 @@ def migrate_owner():
     return username
 
 
+def _seed_tiddler(title, body="", tags=None, **fields):
+    now = datetime.now().isoformat(timespec="seconds")
+    return asdict(storage.Tiddler(
+        slug=storage.slugify(title), title=title, body=body, tags=list(tags or []),
+        created=now, modified=now, **fields,
+    ))
+
+
 def build_demo_seed():
     """Create content/demo-seed.json with a small sample GTD dataset. Idempotent:
-    only builds when the seed doc doesn't already exist."""
+    only builds when the seed doc doesn't already exist. Builds the document
+    directly (rather than through the app, which no longer has a server-side
+    tiddler-mutation API — see storage.py) since this only ever runs offline."""
     if storage._doc_path(DEMO_SEED_USER).exists():
         print(f"  · {DEMO_SEED_USER}.json already exists — skipping")
         return
 
-    storage.set_current_user(DEMO_SEED_USER)
-    # Contexts
-    for ctx in ("@Home", "@Computer", "@Errands"):
-        storage.save_tiddler(title=ctx, body="", tags=["Context"])
-    # Projects
-    storage.save_tiddler(title="Plan spring garden", tags=["Project", "Active"],
-                         body="Get the raised beds ready and seeds started.")
-    storage.save_tiddler(title="Launch personal site", tags=["Project", "Active"],
-                         body="A small site to share notes and projects.")
-    # Actions (tagged with their project + a context)
-    storage.save_tiddler(title="Order seed catalog", body="", tags=["Action", "Next", "Plan spring garden", "@Home"])
-    storage.save_tiddler(title="Sketch garden layout", body="", tags=["Action", "Next", "Plan spring garden", "@Computer"])
-    storage.save_tiddler(title="Buy compost", body="", tags=["Action", "Next", "Plan spring garden", "@Errands"], starred=True)
-    storage.save_tiddler(title="Pick a domain name", body="", tags=["Action", "Next", "Launch personal site", "@Computer"])
-    storage.save_tiddler(title="Hear back from hosting trial", body="", tags=["Action", "Waiting For", "Launch personal site"])
-    storage.save_tiddler(title="Write the about page", body="", tags=["Action", "Future", "Launch personal site", "@Computer"])
-    # A tickler due soon so the home working view isn't empty
-    from datetime import date, timedelta
     soon = (date.today() + timedelta(days=2)).isoformat()
-    storage.save_tiddler(title="Water the seedlings", body="", tags=["Tickler"], due=soon, repeat="Weekly")
-
-    storage.flush(DEMO_SEED_USER)
-    storage.set_current_user(storage.DEFAULT_USER)
+    tiddlers = [
+        *(_seed_tiddler(ctx, tags=["Context"]) for ctx in ("@Home", "@Computer", "@Errands")),
+        _seed_tiddler("Plan spring garden", tags=["Project", "Active"],
+                      body="Get the raised beds ready and seeds started."),
+        _seed_tiddler("Launch personal site", tags=["Project", "Active"],
+                      body="A small site to share notes and projects."),
+        _seed_tiddler("Order seed catalog", tags=["Action", "Next", "Plan spring garden", "@Home"]),
+        _seed_tiddler("Sketch garden layout", tags=["Action", "Next", "Plan spring garden", "@Computer"]),
+        _seed_tiddler("Buy compost", tags=["Action", "Next", "Plan spring garden", "@Errands"], starred=True),
+        _seed_tiddler("Pick a domain name", tags=["Action", "Next", "Launch personal site", "@Computer"]),
+        _seed_tiddler("Hear back from hosting trial", tags=["Action", "Waiting For", "Launch personal site"]),
+        _seed_tiddler("Write the about page", tags=["Action", "Future", "Launch personal site", "@Computer"]),
+        # A tickler due soon so the home working view isn't empty
+        _seed_tiddler("Water the seedlings", tags=["Tickler"], due=soon, repeat="Weekly"),
+    ]
+    doc = storage._empty_doc(DEMO_SEED_USER)
+    doc["tiddlers"] = tiddlers
+    storage._save_doc(DEMO_SEED_USER, doc)
     print(f"  · built {DEMO_SEED_USER}.json (demo template)")
 
 

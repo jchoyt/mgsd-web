@@ -48,6 +48,13 @@ body {
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* A <button> that should read as an inline link (e.g. a client-side download
+   trigger with no real href to navigate to). */
+.link-button {
+  background: none; border: none; padding: 0; font: inherit; cursor: pointer;
+  color: var(--accent);
+}
+.link-button:hover { text-decoration: underline; }
 a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -571,9 +578,8 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 
 .sidebar-bottom { margin-top: auto; padding-top: 12px; }
 
-.sidebar-save-form { margin: 0 0 6px; }
 .sidebar-save {
-  display: block; width: 100%; text-align: left; padding: 0; cursor: pointer;
+  display: block; width: 100%; text-align: left; padding: 0; margin: 0 0 6px; cursor: pointer;
   background: none; border: none;
   color: rgba(255,255,255,0.7); font-family: var(--font-mono); font-size: 12px;
 }

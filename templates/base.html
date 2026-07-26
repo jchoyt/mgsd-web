@@ -8,7 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body data-dirty="{{ 'true' if is_dirty else 'false' }}">
+<body>
   {% if boot_doc_json %}
   <script type="application/json" id="boot-doc">{{ boot_doc_json | safe }}</script>
   {% endif %}
@@ -25,22 +25,22 @@
       </nav>
 
       <div class="sidebar-panel active" data-panel="work">
-        <form class="search" action="{{ url_for('search') }}" method="get">
-          <input type="text" name="q" placeholder="search tiddlers…" value="{{ search_query or '' }}">
+        <form class="search" action="/search" method="get">
+          <input type="text" name="q" placeholder="search tiddlers…">
         </form>
-        <a class="new-btn" href="{{ url_for('new_tiddler') }}">+ new tiddler</a>
+        <a class="new-btn" href="/new">+ new tiddler</a>
         <ul class="nav-list">
           <li><a href="{{ url_for('index') }}">home</a></li>
-          <li><a href="{{ url_for('gtd_dashboard') }}">dashboard</a></li>
-          <li><a href="{{ url_for('gtd_actions') }}">next actions</a></li>
-          <li><a href="{{ url_for('gtd_projects') }}">projects dashboard</a></li>
-          <li><a href="{{ url_for('gtd_ticklers') }}">ticklers</a></li>
-          <li><a href="{{ url_for('cleanup') }}">cleanup</a></li>
+          <li><a href="/gtd">dashboard</a></li>
+          <li><a href="/gtd/actions">next actions</a></li>
+          <li><a href="/gtd/projects">projects dashboard</a></li>
+          <li><a href="/gtd/ticklers">ticklers</a></li>
+          <li><a href="/cleanup">cleanup</a></li>
         </ul>
         <div class="quick-create">
-          <a href="{{ url_for('new_tiddler', type='Action') }}">+ action</a>
-          <a href="{{ url_for('new_tiddler', type='Project') }}">+ project</a>
-          <a href="{{ url_for('new_tiddler', type='Tickler') }}">+ tickler</a>
+          <a href="/new?type=Action">+ action</a>
+          <a href="/new?type=Project">+ project</a>
+          <a href="/new?type=Tickler">+ tickler</a>
         </div>
       </div>
 
@@ -51,26 +51,20 @@
       </div>
 
       <div class="sidebar-panel" data-panel="tags">
-        <ul class="tag-list">
-          {% for tag, count in tags.items() %}
-          <li>
-            <a href="{{ url_for('by_tag', tag=tag) }}" class="{{ 'active' if active_tag == tag else '' }}">
-              {{ tag }} <span class="count">{{ count }}</span>
-            </a>
-          </li>
-          {% else %}
-          <li class="muted">no tags yet</li>
-          {% endfor %}
-        </ul>
+        <!-- Populated client-side from the store (renderSidebarTags in
+             app.js) — the tag cloud is document-derived, so there's nothing
+             for the server to render here anymore. Left empty (not even a
+             placeholder <li>): lit-html's render() doesn't clear
+             pre-existing markup on its first call, so anything here would
+             end up duplicated alongside the client-rendered list. -->
+        <ul class="tag-list" id="sidebar-tags"></ul>
       </div>
 
       <div class="sidebar-bottom">
         {% if not (current_user.is_authenticated and current_user.is_demo) %}
-        <form class="sidebar-save-form" action="{{ url_for('save_all') }}" method="post">
-          <button type="submit" class="sidebar-save{{ ' has-changes' if is_dirty else '' }}">save</button>
-        </form>
+        <button type="button" class="sidebar-save">save</button>
         {% endif %}
-        <a class="sidebar-settings" href="{{ url_for('settings') }}">settings</a>
+        <a class="sidebar-settings" href="/settings">settings</a>
         {% if current_user.is_authenticated and current_user.is_admin %}
         <a class="sidebar-settings" href="{{ url_for('admin_users') }}">admin</a>
         {% endif %}

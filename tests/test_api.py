@@ -19,11 +19,10 @@ def _login(client, username="alice", password="s3cret"):
 
 
 def _put_tiddler(client, slug, title, body="", tags=None):
-    """Add a tiddler to the logged-in client's own document via PUT /api/doc
-    — the only write path left once the legacy mutation routes are locked
-    (see write_disabled in app.py). Needed (instead of the make_tiddler
-    fixture) whenever a test wants the tiddler to land in the *session's*
-    document: make_tiddler calls storage.save_tiddler directly from test
+    """Add a tiddler to the logged-in client's own document via PUT
+    /api/doc — the only write path there is now. Needed (instead of the
+    make_tiddler fixture) whenever a test wants the tiddler to land in the
+    *session's* document: make_tiddler writes straight to disk from test
     code, outside any request context, so it wouldn't see the contextvar
     the /login request set."""
     got = client.get("/api/doc").get_json()

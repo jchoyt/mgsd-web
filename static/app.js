@@ -1,18 +1,17 @@
 /*
- * The story river SPA (see CLAUDE.md). The client store (static/js/store.js)
- * is the sole writer: every client-rendered view's mutation goes through
- * static/js/actions.js straight into store.mutate() — no server round-trip
- * for the mutation itself. Disk is only touched in bulk, via store.save()
- * (PUT /api/doc), wired to the sidebar Save button and to logout.
- *
- * A handful of legacy server-rendered forms (ajax-form, from the templates
- * this migration hasn't deleted yet) are still reachable by a *direct* URL
- * outside the river — their POST routes are now locked to 409 server-side
- * (app.py), so ajaxSubmit below just reports the failure rather than
- * pretending it worked. Gone once the dead server surface is deleted.
+ * The story river SPA (see CLAUDE.md). "/" is the whole app now — a shell
+ * that renders entirely client-side from the inlined boot doc and the URL
+ * hash (see static/js/store.js). The client store is the sole writer:
+ * every mutation goes through static/js/actions.js straight into
+ * store.mutate() — no server round-trip for the mutation itself. Disk is
+ * only touched in bulk, via store.save() (PUT /api/doc), wired to the
+ * sidebar Save button and to logout. account.html/admin.html are the only
+ * pages still server-rendered (account's own mutations, and admin, are out
+ * of scope for this migration — see CLAUDE.md).
  */
-import { render } from "./vendor/lit-html/lit-html.js";
+import { render, html } from "./vendor/lit-html/lit-html.js";
 import * as store from "./js/store.js";
+import * as doc from "./js/doc.js";
 import { homeView } from "./js/render/home.js";
 import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 import { editCardView } from "./js/render/editCard.js";
@@ -49,10 +48,9 @@ import * as gtd from "./js/gtd.js";
   function clearDirty() { dirty = false; updateSaveButton(); }
 
   function initSaveButton() {
-    var form = document.querySelector(".sidebar-save-form");
-    if (!form) return;
-    form.addEventListener("submit", async function (e) {
-      e.preventDefault();
+    var btn = saveButton();
+    if (!btn) return;
+    btn.addEventListener("click", async function () {
       try {
         await store.save();
       } catch (err) {
@@ -70,31 +68,6 @@ import * as gtd from "./js/gtd.js";
     });
   }
 
-  // --- in-place submit + refresh ---------------------------------------
-  // The only remaining users of this are legacy server-rendered forms
-  // (ajax-form) on pages this migration hasn't deleted yet, reachable only
-  // by a direct URL outside the river — see the file header comment.
-
-  async function ajaxSubmit(form) {
-    var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
-    var flash = form.classList.contains("gtd-widgets");  // field widgets: confirm the autosave
-    var fd = new FormData(form);
-    var res;
-    try {
-      res = await fetch(form.action, { method: "POST", body: fd });
-    } catch (err) {
-      form.submit();  // network hiccup: fall back to a normal submit
-      return;
-    }
-    if (!res.ok) {
-      alert("This page can no longer save changes directly — go to the home page to use the current app.");
-      return;
-    }
-    markDirty();
-    if (flash) flashSaved();
-    await refreshMain(refocusPanel);
-  }
-
   // Brief "saved" confirmation, appended to <body> so it survives the main swap.
   function flashSaved() {
     var el = document.createElement("div");
@@ -106,33 +79,6 @@ import * as gtd from "./js/gtd.js";
       el.classList.remove("show");
       setTimeout(function () { el.remove(); }, 300);
     }, 1200);
-  }
-
-  // Re-fetch the current page and swap in its <main>, so the DOM reflects the
-  // change without a navigation (window scroll position is preserved).
-  async function refreshMain(refocusPanel) {
-    var res = await fetch(window.location.href, { headers: { "X-Requested-With": "fetch" } });
-    var doc = new DOMParser().parseFromString(await res.text(), "text/html");
-    var fresh = doc.querySelector("main.content");
-    if (!fresh) { window.location.reload(); return; }
-    main().replaceWith(fresh);
-    // On "/", <main> holds #river; replacing it detaches the old node, so
-    // re-point `river` at the fresh one (the home view's forms live in #river-empty
-    // and route through here). No cards are open when the home view is showing, so
-    // nothing is lost. Elsewhere there's no #river and this is just null.
-    river = document.getElementById("river");
-    if (river) updateEmpty();
-    bindMain();
-    applyContextFilter();
-    if (refocusPanel) {
-      var input = main().querySelector('.quick-add-form[data-panel="' + refocusPanel + '"] .quick-add-input');
-      if (input) input.focus();
-    }
-    var rows = visibleRows();
-    if (cursorIndex >= 0 && rows.length) {
-      cursorIndex = Math.min(cursorIndex, rows.length - 1);
-      highlightCursor(rows);
-    }
   }
 
   // --- context filter (client-side) ------------------------------------
@@ -262,30 +208,6 @@ import * as gtd from "./js/gtd.js";
     }
   }
 
-  // --- wiring -----------------------------------------------------------
-
-  function bindMain() {
-    var m = main();
-    if (!m) return;
-    // On the river page the home working view lives in #river-empty and is
-    // client-rendered (see renderHomeView) — its own re-render handles
-    // whatever bindMain would otherwise wire up here. Skip it.
-    var onRiver = !!document.getElementById("river");
-    m.querySelectorAll("form.ajax-form").forEach(function (f) {
-      if (f.closest(".river-card")) return;  // river cards handle their own submits
-      if (onRiver && f.closest("#river-empty")) return;  // home view: client-rendered
-      f.addEventListener("submit", function (e) {
-        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
-        e.preventDefault();
-        ajaxSubmit(f);
-      });
-    });
-    m.querySelectorAll(".ctx-chip").forEach(function (chip) {
-      if (onRiver && chip.closest("#river-empty")) return;  // home view: client-rendered
-      chip.addEventListener("click", function () { setContext(chip.dataset.context); });
-    });
-  }
-
   // --- home working view (river's pinned bottom panel) -----------------
   // #river-empty stays visible below the river. It's rendered client-side
   // from the store (see static/js/render/home.js) — renderHomeView() re-runs
@@ -293,18 +215,9 @@ import * as gtd from "./js/gtd.js";
   // initRiver), from any actions.js mutation anywhere in the app. No fetch
   // involved.
 
-  // river.html still server-renders _home.html today (that leftover markup
-  // is removed once the server routes it replaces are deleted, later in the
-  // migration). lit-html's render() doesn't clear pre-existing static markup
-  // on its first call into a container — it just appends its own tracked
-  // nodes alongside it — so that server-rendered copy must be wiped once, up
-  // front, or the home view would visibly double up.
-  var homeViewCleared = false;
-
   function renderHomeView() {
     var empty = document.getElementById("river-empty");
     if (!empty) return;
-    if (!homeViewCleared) { empty.innerHTML = ""; homeViewCleared = true; }
     render(homeView(store.getDoc(), { onClose: function () { homeClosed = true; updateEmpty(); } }), empty);
     applyContextFilter();  // reapply any active context filter to the fresh rows
   }
@@ -312,6 +225,24 @@ import * as gtd from "./js/gtd.js";
   function refreshHome() {
     if (!river) return;
     renderHomeView();
+  }
+
+  // --- sidebar tag cloud --------------------------------------------------
+  // Document-derived, so there's nothing for the server to render (see
+  // base.html) — appears on every authenticated page (river or a full-page
+  // account/admin load), not just "/", so this runs unconditionally at boot
+  // rather than only inside initRiver().
+  function renderSidebarTags() {
+    var list = document.getElementById("sidebar-tags");
+    var d = store.getDoc();
+    if (!list || !d) return;
+    var counts = doc.allTags(d.tiddlers);
+    var tags = Object.keys(counts).sort();
+    render(html`
+      ${tags.length ? tags.map(function (tag) { return html`
+        <li><a href="/tag/${tag}">${tag} <span class="count">${counts[tag]}</span></a></li>
+      `; }) : html`<li class="muted">no tags yet</li>`}
+    `, list);
   }
 
   // --- story river (SPA) ------------------------------------------------
@@ -588,40 +519,12 @@ import * as gtd from "./js/gtd.js";
     return actions.outerHTML + content.innerHTML;
   }
 
+  // The only remaining consumer of the fetch-and-lift fallback is /account
+  // (see clientViewTemplate above) — it has no forms of its own that need
+  // ajax wiring, just the close button viewCardBody synthesized onto it.
   function bindViewCard(card) {
-    var url = card.dataset.url;
-    card.querySelectorAll("form.ajax-form").forEach(function (f) {
-      f.addEventListener("submit", async function (e) {
-        if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
-        e.preventDefault();
-        var fd = new FormData(f);
-        var res;
-        try { res = await fetch(f.action, { method: "POST", body: fd }); } catch (err) { return; }
-        if (!res.ok) { alert("This page can no longer save changes directly — go to the home page to use the current app."); return; }
-        markDirty();
-        await syncCards();
-      });
-    });
-    card.querySelectorAll(".ctx-chip").forEach(function (chip) {
-      chip.addEventListener("click", function () { setContext(chip.dataset.context); });
-    });
-    bindPaletteRadios(card);
     var close = card.querySelector(".card-close");
     if (close) close.addEventListener("click", function () { removeWithAnim(card, function () { commitState(true); }); });
-  }
-
-  // Settings: picking a palette applies it live (on <html>). Only reachable
-  // today via a direct full-page load of /settings (the river's own
-  // settingsView in dashboards.js handles this with actions.setPalette
-  // instead) — /settings's POST is a locked legacy route now, so this can
-  // no longer actually persist the choice; it stays for the live-preview
-  // feel until the dead server surface goes away.
-  function bindPaletteRadios(root) {
-    root.querySelectorAll('input[name="palette"]').forEach(function (radio) {
-      radio.addEventListener("change", function () {
-        document.documentElement.setAttribute("data-theme", radio.value);
-      });
-    });
   }
 
   async function refreshViewCard(url) {
@@ -785,12 +688,10 @@ import * as gtd from "./js/gtd.js";
       renderHomeView();  // home view stays pinned below the river
       // syncCards() re-renders every open river card AND ends with
       // refreshHome() — one subscription covers "keep everything visible in
-      // sync" for any mutation, from any actions.js call anywhere in the
-      // app. markDirty() here too, since that's every mutation there is now
-      // (actions.js is the only writer) — the legacy ajaxSubmit/bindViewCard
-      // call sites mark dirty themselves only because they're a separate,
-      // now largely inert, code path (see the file header comment).
-      store.onChange(function () { markDirty(); syncCards(); });
+      // sync" for any mutation, from any actions.js call anywhere in the app
+      // (the store's only writer now). markDirty()/renderSidebarTags() here
+      // too, since there's no other write path left to hang them off of.
+      store.onChange(function () { markDirty(); syncCards(); renderSidebarTags(); });
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
     }
@@ -847,14 +748,38 @@ import * as gtd from "./js/gtd.js";
     });
   }
 
+  // The account page's data export: a client-side Blob download of the
+  // whole document (replaces the old server /account/export route — the
+  // server no longer holds a separate in-memory copy for it to serve, and
+  // this can include not-yet-saved edits the same way that route promised
+  // to). Delegated so it works whether the button arrived via a direct
+  // full-page load of /account or was fetched into a river view card.
+  function initAccountExport() {
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest(".account-export-btn")) return;
+      var d = store.getDoc();
+      var user = store.getUser();
+      if (!d) return;
+      var blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = (user ? user.username : d.username || "export") + "-mgsd.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+  }
+
   store.init();  // load the boot doc, if this page rendered one (see base.html)
   document.addEventListener("keydown", onKey);
-  bindMain();
   applyContextFilter();
+  renderSidebarTags();
   initSidebarTabs();
   initRiver();
   initSaveButton();
   initLogout();
+  initAccountExport();
   updateSaveButton();  // reflect dirty state on load (false unless store.init() left something odd)
-  bindPaletteRadios(document);  // full-page settings (river cards bind their own)
 })();

@@ -1,7 +1,9 @@
 """Runs tests/js/runner.html in headless Chromium (via Playwright) and asserts
-zero failures. This is the JS side of the shared-fixture parity check — see
-tests/test_shared_cases.py for the Python side and tests/cases/*.json for the
-fixtures both consume.
+zero failures against the fixtures in tests/cases/*.json — regression coverage
+for static/js/gtd.js, doc.js, and wikitext.js (the GTD/document logic; the
+Python originals these fixtures once also validated, gtd.py/wikitext.py/
+storage.py's mutation API, are gone now that the client is the sole writer —
+see CLAUDE.md).
 
 Deliberately not the Chrome MCP tools: this needs to be part of the ordinary
 `pytest` run (reproducible, one command for the whole suite), not an

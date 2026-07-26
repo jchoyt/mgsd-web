@@ -1,43 +1,33 @@
 """
 Shared test fixtures.
 
-The whole app is layered over `storage`, which keeps each user's document in a
-module-level in-memory cache (`_memory`) and persists to `content/<user>.json`
-under a module-level `DATA_DIR`. Left alone, tests would read and clobber the
-developer's real data. Every test therefore runs against a *fresh, isolated*
-storage:
-
-  - `DATA_DIR` (and the derived doc path) is redirected into a pytest tmp dir,
-  - the in-memory cache and dirty set are cleared before and after each test.
+The whole app is layered over `storage`, which persists to
+`content/<user>.json` under a module-level `DATA_DIR`. Left alone, tests would
+read and clobber the developer's real data. Every test therefore runs against
+a *fresh, isolated* storage: `DATA_DIR` (and the derived doc path) is
+redirected into a pytest tmp dir, and the current-user contextvar is reset so
+a test can't leak a login into the next one.
 
 The `isolate_storage` fixture is `autouse`, so this happens for every test with
 no per-test boilerplate.
 """
-
-import importlib
 
 import pytest
 
 
 @pytest.fixture(autouse=True)
 def isolate_storage(tmp_path, monkeypatch):
-    """Point storage at a throwaway data dir and reset its module globals so
-    each test starts from an empty document with nothing on disk."""
+    """Point storage at a throwaway data dir and reset the current-user
+    contextvar so each test starts from an empty document with nothing on
+    disk and no leaked login."""
     import storage
 
     data_dir = tmp_path / "content"
     data_dir.mkdir()
     monkeypatch.setattr(storage, "DATA_DIR", data_dir)
 
-    # Wipe the process-wide caches both before and after so nothing leaks
-    # between tests (or in from a real run), and reset the request-scoped
-    # current-user contextvar to the default so a test can't leak a login.
-    storage._memory.clear()
-    storage._dirty.clear()
     storage.set_current_user(storage.DEFAULT_USER)
     yield
-    storage._memory.clear()
-    storage._dirty.clear()
     storage.set_current_user(storage.DEFAULT_USER)
 
 
@@ -67,11 +57,27 @@ def auth_client(isolate_storage):
 
 @pytest.fixture
 def make_tiddler():
-    """Factory that saves a tiddler through the real storage API and returns it,
-    so relationship/reference behavior is exercised the same way the app does."""
+    """Factory that appends a tiddler straight to the current user's on-disk
+    document and returns it as a storage.Tiddler. There's no server-side
+    tiddler-mutation API left to save it through (GTD logic — including the
+    rename/delete reference cascades — moved entirely to the client; see
+    static/js/doc.js and its shared-fixture tests) — this fixture mirrors
+    what a client's PUT /api/doc would produce, for tests that just need a
+    tiddler to already exist."""
     import storage
+    from dataclasses import asdict
+    from datetime import datetime
 
     def _make(title, body="", tags=None, **fields):
-        return storage.save_tiddler(title=title, body=body, tags=list(tags or []), **fields)
+        username = storage.current_user()
+        doc = storage._load_doc(username)
+        now = datetime.now().isoformat(timespec="seconds")
+        t = storage.Tiddler(
+            slug=storage.slugify(title), title=title, body=body, tags=list(tags or []),
+            created=now, modified=now, **fields,
+        )
+        doc["tiddlers"].append(asdict(t))
+        storage._save_doc(username, doc)
+        return t
 
     return _make

@@ -6,6 +6,8 @@ route tests which run with the gate disabled as the default user.
 
 import os
 import time
+from dataclasses import asdict
+from datetime import datetime
 
 import accounts
 import storage
@@ -17,17 +19,33 @@ def _make_member(username="alice", password="s3cret"):
 
 
 def _build_demo_seed():
-    """A minimal demo-seed doc so /demo has something to clone."""
-    storage.set_current_user("demo-seed")
-    storage.save_tiddler(title="Sample action", body="", tags=["Action", "Next"])
-    storage.flush("demo-seed")
-    storage.set_current_user(storage.DEFAULT_USER)
+    """A minimal demo-seed doc so /demo has something to clone. Built
+    directly (there's no server-side tiddler-mutation API left — see
+    storage.py), same approach as migrate_multiuser.py's real seed builder."""
+    now = datetime.now().isoformat(timespec="seconds")
+    tiddler = asdict(storage.Tiddler(
+        slug="sample-action", title="Sample action", body="", tags=["Action", "Next"],
+        created=now, modified=now,
+    ))
+    doc = storage._empty_doc("demo-seed")
+    doc["tiddlers"] = [tiddler]
+    storage._save_doc("demo-seed", doc)
+
+
+def _put_tiddler(client, slug, title, body="", tags=None):
+    """Add a tiddler to the logged-in client's own document via PUT
+    /api/doc — the only write path there is now."""
+    got = client.get("/api/doc").get_json()
+    doc = got["doc"]
+    doc["tiddlers"].append({"slug": slug, "title": title, "body": body, "tags": tags or []})
+    resp = client.put("/api/doc", json={"rev": got["rev"], "doc": doc})
+    assert resp.status_code == 200
 
 
 # --- the gate --------------------------------------------------------------
 
 def test_unauthenticated_request_redirects_to_login(auth_client):
-    resp = auth_client.get("/gtd")
+    resp = auth_client.get("/")
     assert resp.status_code == 302
     assert "/login" in resp.headers["Location"]
 
@@ -44,7 +62,7 @@ def test_login_success_grants_access(auth_client):
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/")
     # now a gated page is reachable
-    assert auth_client.get("/gtd").status_code == 200
+    assert auth_client.get("/").status_code == 200
 
 
 def test_login_bad_password_rejected(auth_client):
@@ -53,28 +71,28 @@ def test_login_bad_password_rejected(auth_client):
     assert resp.status_code == 200
     assert b"Invalid username or password" in resp.data
     # still gated
-    assert auth_client.get("/gtd").status_code == 302
+    assert auth_client.get("/").status_code == 302
 
 
-def test_login_selects_the_users_document(auth_client, monkeypatch):
+def test_login_selects_the_users_document(auth_client):
     _make_member("alice")
     _make_member("bob")
     # alice creates a tiddler
     auth_client.post("/login", data={"username": "alice", "password": "s3cret"})
-    auth_client.post("/gtd/quickadd", data={"title": "Alice item", "tags": "Action,Next"})
+    _put_tiddler(auth_client, "alice-item", "Alice item", tags=["Action", "Next"])
     auth_client.post("/logout")
     # bob logs in and should not see it
     auth_client.post("/login", data={"username": "bob", "password": "s3cret"})
-    resp = auth_client.get("/all")
-    assert b"Alice item" not in resp.data
+    resp = auth_client.get("/api/doc")
+    assert not any(t["title"] == "Alice item" for t in resp.get_json()["doc"]["tiddlers"])
 
 
 def test_logout_ends_session(auth_client):
     _make_member()
     auth_client.post("/login", data={"username": "alice", "password": "s3cret"})
-    assert auth_client.get("/gtd").status_code == 200
+    assert auth_client.get("/").status_code == 200
     auth_client.post("/logout")
-    assert auth_client.get("/gtd").status_code == 302  # gated again
+    assert auth_client.get("/").status_code == 302  # gated again
 
 
 def test_safe_next_redirect_only_relative(auth_client):
@@ -97,7 +115,7 @@ def test_register_creates_account_and_logs_in(auth_client):
     assert accounts.get_user("carol") is not None
     assert storage.doc_exists("carol")
     # logged straight in
-    assert auth_client.get("/gtd").status_code == 200
+    assert auth_client.get("/").status_code == 200
 
 
 def test_register_rejects_short_password(auth_client):
@@ -125,7 +143,7 @@ def test_account_delete_removes_user_and_data(auth_client):
     accounts.create_user("erin", "s3cret1x", role="member")
     storage.create_empty_doc("erin")
     auth_client.post("/login", data={"username": "erin", "password": "s3cret1x"})
-    auth_client.post("/gtd/quickadd", data={"title": "Erin item", "tags": "Action,Next"})
+    _put_tiddler(auth_client, "erin-item", "Erin item", tags=["Action", "Next"])
 
     resp = auth_client.post("/account/delete", data={"password": "s3cret1x"})
     assert resp.status_code == 200
@@ -133,7 +151,7 @@ def test_account_delete_removes_user_and_data(auth_client):
     assert accounts.get_user("erin") is None
     assert not storage.doc_exists("erin")
     # session ended
-    assert auth_client.get("/gtd").status_code == 302
+    assert auth_client.get("/").status_code == 302
 
 
 def test_account_delete_requires_correct_password(auth_client):
@@ -164,17 +182,17 @@ def test_demo_is_public_and_clones_the_seed(auth_client):
     demos = [p for p in demos if p.stem != "demo-seed"]
     assert len(demos) == 1
     # the demo session can reach the app and sees the seeded content
-    assert b"Sample action" in auth_client.get("/all").data
+    doc = auth_client.get("/api/doc").get_json()["doc"]
+    assert any(t["title"] == "Sample action" for t in doc["tiddlers"])
 
 
 def test_demo_sessions_are_isolated(auth_client):
     _build_demo_seed()
     auth_client.get("/demo")
     # a demo edits its copy; the seed must be untouched
-    auth_client.post("/gtd/quickadd", data={"title": "Demo-only note", "tags": "Action,Next"})
-    storage.set_current_user("demo-seed")
-    seed_titles = {t.title for t in storage.list_tiddlers()}
-    assert "Demo-only note" not in seed_titles
+    _put_tiddler(auth_client, "demo-only-note", "Demo-only note", tags=["Action", "Next"])
+    seed = storage.get_doc_for_api("demo-seed")
+    assert not any(t["title"] == "Demo-only note" for t in seed["tiddlers"])
 
 
 def test_demo_has_no_save_button(auth_client):
@@ -187,16 +205,11 @@ def test_demo_put_persists_immediately(auth_client):
     """Demo users have no visible Save button — autosaving them without one
     is a debounced-PUT feature reserved for a later commit (see CLAUDE.md's
     SPA section). What already holds true today: PUT /api/doc writes
-    straight to disk for any user, demo included, unlike the legacy
-    mutation routes (POST /gtd/quickadd among them), which are now locked
-    (see write_disabled in app.py) and don't reach storage at all."""
+    straight to disk for any user, demo included — there's no in-memory
+    working copy left to lose it from."""
     _build_demo_seed()
     auth_client.get("/demo")
-    got = auth_client.get("/api/doc").get_json()
-    doc = got["doc"]
-    doc["tiddlers"].append({"slug": "auto-note", "title": "Auto note", "body": "", "tags": ["Action", "Next"]})
-    resp = auth_client.put("/api/doc", json={"rev": got["rev"], "doc": doc})
-    assert resp.status_code == 200
+    _put_tiddler(auth_client, "auto-note", "Auto note", tags=["Action", "Next"])
 
     demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
     import json
