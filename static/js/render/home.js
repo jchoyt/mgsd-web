@@ -1,8 +1,10 @@
-// home.js — client-side render of the pinned home working view, replacing
-// the server round-trip that templates/_home.html + app.py's index() used
-// to do. Mirrors index()'s data shape exactly (ticklersDue/next/waiting/
-// future grouped by project) so the view is unchanged from the user's
-// perspective — only where the HTML comes from has changed.
+// home.js — client-side render of the home working view, replacing the
+// server round-trip that templates/_home.html + app.py's index() used to
+// do. Mirrors index()'s data shape exactly (ticklersDue/next/waiting/future
+// grouped by project) so the view is unchanged from the user's perspective
+// — only where the HTML comes from has changed. Opened as an ordinary view
+// card (url "/", see clientViewTemplate in app.js) — no special pinned
+// position; it can be moved and closed like any other card.
 
 import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
@@ -12,9 +14,7 @@ function sum(grouped) {
   return Object.values(grouped).reduce((total, items) => total + items.length, 0);
 }
 
-// onClose: called when the home card's own × is clicked (app.js owns the
-// homeClosed/updateEmpty state that controls the pinned-view visibility).
-export function homeView(doc, { onClose } = {}) {
+export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
   const tiddlers = doc.tiddlers;
   // Sets, not sorted arrays: actionRow only ever does membership tests
   // (gtd.projectTags/contextTags use .has()) — nothing here iterates these
@@ -35,6 +35,8 @@ export function homeView(doc, { onClose } = {}) {
         <div class="page-title-row">
           <h1>home</h1>
           <div class="tiddler-actions">
+            <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
+            <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
             <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
           </div>
         </div>

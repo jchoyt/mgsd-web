@@ -2,12 +2,10 @@
 {% block title %}mGSD web{% endblock %}
 
 {% block content %}
+  {# #river holds the whole story river, including the home working view —
+     it's an ordinary card (url "/") like any dashboard, not a pinned
+     fixture, and defaults to open when the URL hash is empty (see
+     reconcile() in app.js). Rendered entirely client-side from the store —
+     there's nothing for the server to render here anymore. #}
   <div id="river" class="river"></div>
-
-  {# The home working view is pinned at the bottom of the river and is always
-     visible — never hidden. Opening a tiddler/dashboard stacks a card on top and
-     pushes it down; closing every card lets the river flow back up to just this.
-     Rendered entirely client-side from the store (see renderHomeView in
-     app.js) — there's nothing for the server to render here anymore. #}
-  <div class="river-empty" id="river-empty"></div>
 {% endblock %}

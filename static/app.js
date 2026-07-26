@@ -27,11 +27,12 @@ import * as gtd from "./js/gtd.js";
   var activeContext = "";   // current context filter ("" = show all), kept across refreshes
   // Keyboard row cursor, tracked by the tiddler slug under it rather than a raw
   // index into visibleRows(). Rows come from every visible .gtd-row on the page
-  // (the pinned home view plus any open cards), a list whose length and order
-  // changes whenever a card opens/closes or a status change removes a row from
-  // one of the panels — a plain index goes stale across any of those and ends
-  // up highlighting (or acting on) the wrong row. null = no cursor yet, or the
-  // previously-cursored row no longer exists.
+  // (home included, whenever it's one of the open cards), a list whose
+  // length and order changes whenever a card opens/closes or a status
+  // change removes a row from one of the panels — a plain index goes stale
+  // across any of those and ends up highlighting (or acting on) the wrong
+  // row. null = no cursor yet, or the previously-cursored row no longer
+  // exists.
   var cursorSlug = null;
 
   function main() { return document.querySelector("main.content"); }
@@ -271,25 +272,6 @@ import * as gtd from "./js/gtd.js";
     }
   }
 
-  // --- home working view (river's pinned bottom panel) -----------------
-  // #river-empty stays visible below the river. It's rendered client-side
-  // from the store (see static/js/render/home.js) — renderHomeView() re-runs
-  // on load and whenever the store changes (store.onChange, wired in
-  // initRiver), from any actions.js mutation anywhere in the app. No fetch
-  // involved.
-
-  function renderHomeView() {
-    var empty = document.getElementById("river-empty");
-    if (!empty) return;
-    render(homeView(store.getDoc(), { onClose: function () { homeClosed = true; updateEmpty(); } }), empty);
-    applyContextFilter();  // reapply any active context filter to the fresh rows
-  }
-
-  function refreshHome() {
-    if (!river) return;
-    renderHomeView();
-  }
-
   // --- sidebar tag cloud --------------------------------------------------
   // Document-derived, so there's nothing for the server to render (see
   // base.html) — appears on every authenticated page (river or a full-page
@@ -309,31 +291,25 @@ import * as gtd from "./js/gtd.js";
   }
 
   // --- story river (SPA) ------------------------------------------------
-  // The home page holds #river, a stack of open tiddler cards. Clicking a
-  // tiddler link opens it as a card on top; the open set lives in the URL hash
-  // so reload restores it. A card's own forms (autosave widgets, status
-  // buttons) re-render just that card instead of the whole page.
+  // The home page holds #river, a stack of open cards — home (url "/") is
+  // just one of them, defaulting to open when the hash is empty (see
+  // reconcile()) but otherwise an ordinary card: movable, closable, no
+  // pinned position. Clicking a tiddler link opens it as a card at the
+  // bottom; the open set lives in the URL hash so reload restores it. A
+  // card's own forms (autosave widgets, status buttons) re-render just
+  // that card instead of the whole page.
 
   var river = null;
-  var homeClosed = false;  // only set by the home card's own × (never auto-hidden)
+  var HOME_TOKEN = "~" + encodeURIComponent("/");
 
   function riverCard(slug) {
     return river && river.querySelector('.river-card[data-slug="' + slug + '"]');
   }
 
-  function updateEmpty() {
-    // The home working view stays pinned below the river: opening/closing other
-    // cards never hides it (cards just stack on top). It's only hidden when the
-    // user explicitly closes it via its own × (homeClosed); the "home" link
-    // re-opens it.
-    var empty = document.getElementById("river-empty");
-    if (empty) empty.style.display = homeClosed ? "none" : "";
-  }
-
-  // Insert a new card at the bottom (newest-last, just above the pinned home
-  // view) with a one-shot enter animation. The class is cleared on a timer
-  // (not animationend/rAF) so the card is never left hidden if animations
-  // don't run (background tab, reduced-motion, headless).
+  // Insert a new card at the bottom (newest-last) with a one-shot enter
+  // animation. The class is cleared on a timer (not animationend/rAF) so
+  // the card is never left hidden if animations don't run (background tab,
+  // reduced-motion, headless).
   function insertCard(card) {
     river.appendChild(card);
     card.classList.add("card-enter");
@@ -380,7 +356,6 @@ import * as gtd from "./js/gtd.js";
     var url = location.pathname + location.search + (tokens.length ? "#" + tokens.join(";") : "");
     if (push) history.pushState(null, "", url);
     else history.replaceState(null, "", url);
-    updateEmpty();
   }
 
   async function cardForToken(tok) {
@@ -400,9 +375,12 @@ import * as gtd from "./js/gtd.js";
     return buildTiddlerCard(tok);
   }
 
-  // Rebuild the river to match the URL hash — on initial load and on back/forward.
+  // Rebuild the river to match the URL hash — on initial load and on
+  // back/forward. An empty hash defaults to just the home card, so a bare
+  // "/" (or a session where everything's been closed) isn't blank.
   async function reconcile() {
     var tokens = location.hash.replace(/^#/, "").split(/[;:]/).filter(Boolean);
+    if (!tokens.length) tokens = [HOME_TOKEN];
     var have = {};
     Array.prototype.forEach.call(river.querySelectorAll(".river-card"), function (c) { have[cardToken(c)] = c; });
     Object.keys(have).forEach(function (tok) { if (tokens.indexOf(tok) === -1) have[tok].remove(); });
@@ -414,7 +392,6 @@ import * as gtd from "./js/gtd.js";
       else { if (river.firstElementChild !== card) river.insertBefore(card, river.firstElementChild); }
       prev = card;
     }
-    updateEmpty();
     resetCursor();
   }
 
@@ -542,6 +519,7 @@ import * as gtd from "./js/gtd.js";
     var onMoveUp = function () { moveCard(container, -1); };
     var onMoveDown = function () { moveCard(container, 1); };
 
+    if (path === "/") return homeView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     if (path === "/gtd") return dashboardView(d, { onClose: onClose, onContextFilter: setContext, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     if (path === "/gtd/actions") return actionsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     if (path === "/gtd/projects") return projectsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
@@ -652,7 +630,6 @@ import * as gtd from "./js/gtd.js";
       if (c.dataset.slug) await refreshCard(c.dataset.slug);
       else if (c.dataset.url) await refreshViewCard(c.dataset.url);
     }
-    await refreshHome();  // keep the pinned home working list in sync too
   }
 
   async function openViewCard(url) {
@@ -734,17 +711,12 @@ import * as gtd from "./js/gtd.js";
       // would otherwise fetch them as a view card and swallow the download.
       if (a.hasAttribute("download") || a.target) return;
       var href = a.getAttribute("href");
-      // home link → the home working view is pinned at the bottom of the river,
-      // so just scroll to it instead of a full navigation (which would reload the
-      // page, drop the river, and trip the unsaved-changes warning). When there's
-      // no river on the page (a full-page fallback), fall through and navigate.
-      if (href === "/" && river) {
-        e.preventDefault();
-        if (homeClosed) { homeClosed = false; updateEmpty(); }  // re-open if the user closed it
-        var empty = document.getElementById("river-empty");
-        if (empty) empty.scrollIntoView({ block: "start", behavior: "smooth" });
-        return;
-      }
+      // home link → open (or refocus) home as an ordinary river card, same as
+      // any dashboard link below, instead of a full navigation (which would
+      // reload the page, drop the river, and trip the unsaved-changes
+      // warning). When there's no river on the page (a full-page fallback),
+      // fall through and navigate.
+      if (href === "/" && river) { e.preventDefault(); openViewCard("/"); return; }
       // "edit" on a river card → edit inline instead of navigating to the editor page
       var em = href.match(/^\/tiddler\/([^\/#?]+)\/edit$/);
       if (em && river && a.closest(".river-card")) { e.preventDefault(); swapToEdit(em[1]); return; }
@@ -801,14 +773,14 @@ import * as gtd from "./js/gtd.js";
     initLinkInterception();  // links work from any page (dashboards → /#slug)
     initSearchForm();
     if (river) {
-      renderHomeView();  // home view stays pinned below the river
-      // syncCards() re-renders every open river card AND ends with
-      // refreshHome() — one subscription covers "keep everything visible in
-      // sync" for any mutation, from any actions.js call anywhere in the app
-      // (the store's only writer now). markDirty()/renderSidebarTags() here
-      // too, since there's no other write path left to hang them off of.
+      // syncCards() re-renders every open river card (home included, once
+      // reconcile() has built it in) — one subscription covers "keep
+      // everything visible in sync" for any mutation, from any actions.js
+      // call anywhere in the app (the store's only writer now).
+      // markDirty()/renderSidebarTags() here too, since there's no other
+      // write path left to hang them off of.
       store.onChange(function () { markDirty(); syncCards(); renderSidebarTags(); scheduleDemoAutosave(); });
-      reconcile();  // build the river from the URL
+      reconcile();  // build the river from the URL (defaults to home when empty)
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
     }
   }

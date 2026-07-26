@@ -84,8 +84,9 @@ of a completed migration away from an earlier server-rendered design — see
   mutation path must go through here** — nothing else should touch
   `store.mutate()`.
 - **`static/js/render/*.js`** — lit-html render functions: `macros.js`
-  (the reusable row/panel building blocks), `home.js` (the pinned home
-  working view), `tiddlerCard.js` (a tiddler's rich view), `editCard.js`
+  (the reusable row/panel building blocks), `home.js` (the home working
+  view, opened as an ordinary river card at url `/`), `tiddlerCard.js` (a
+  tiddler's rich view), `editCard.js`
   (the vanilla title/tags/body editor), `dashboards.js` (GTD
   dashboard/actions/projects/ticklers/cleanup, the `/all|/tag|/search`
   tiddler-grid family, and settings).
