@@ -62,6 +62,26 @@ export function starToggle(t) {
     </button>`;
 }
 
+// A dashboard panel's inline capture box: title + Enter to save, with a
+// fixed tag set (the panel's status). Lit reuses the same input node across
+// re-renders (no key/value binding on it), so a mutation triggered by this
+// same submit — which re-renders the panel via store.onChange — doesn't
+// disturb whatever the user is mid-typing in a sibling instance.
+export function quickAdd(tags, panelName) {
+  async function onSubmit(e) {
+    e.preventDefault();
+    const input = e.target.querySelector(".quick-add-input");
+    const title = input.value.trim();
+    if (!title) return;
+    input.value = "";
+    await actions.quickAdd(title, tags);
+  }
+  return html`
+    <form class="quick-add-form" data-panel=${panelName} @submit=${onSubmit}>
+      <input type="text" name="title" class="quick-add-input" placeholder="+ quick add — type a title, Enter to save" autocomplete="off">
+    </form>`;
+}
+
 const STATUS_BUTTONS = [
   ["Next", "n", "btn-next"],
   ["Waiting For", "w", "btn-waiting"],
@@ -98,6 +118,39 @@ export function actionRow(t, tiddlers, knownProjects, knownContexts, hideProject
           <a class="row-indicator" href="/tiddler/${doc.slugForTitle(tiddlers, proj)}" title=${proj}>[P]</a>
         `) : ""}
       </span>
+      <span class="gtd-row-tags">
+        ${otherTags.map((tag) => html`<a class="tag" href="/tag/${tag}">${tag}</a>`)}
+      </span>
+    </li>`;
+}
+
+const PROJECT_STATUS_BUTTONS = [
+  ["Active", "A", "btn-active"],
+  ["Someday/Maybe", "S", "btn-someday"],
+];
+const PROJECT_OWN_TAGS = new Set(["Project", "Active", "Someday/Maybe", "Complete"]);
+
+// One <li class="gtd-row"> for a Project: done checkbox, Active/Someday
+// status-switch buttons, star, title (shown as "parent::child" for a
+// sub-project via gtd.displayName), remaining tags.
+export function projectRow(t) {
+  const status = gtd.projectStatus(t);
+  const otherTags = t.tags.filter((tag) => !PROJECT_OWN_TAGS.has(tag));
+
+  return html`
+    <li class="gtd-row">
+      <label class="done-checkbox" title=${status === "Complete" ? "Mark not complete" : "Mark complete"}>
+        <input type="checkbox" .checked=${status === "Complete"}
+               @change=${() => actions.setStatus(t.slug, status === "Complete" ? "Active" : "Complete")}>
+      </label>
+      <span class="status-switch">
+        ${PROJECT_STATUS_BUTTONS.map(([code, letter, cls]) => html`
+          <button type="submit" class="status-btn ${cls}${status === code ? " active" : ""}"
+                  title="Mark ${code}" @click=${() => actions.setStatus(t.slug, code)}>${letter}</button>
+        `)}
+      </span>
+      ${starToggle(t)}
+      <a class="gtd-title${status === "Complete" ? " is-done" : ""}" href="/tiddler/${t.slug}">${gtd.displayName(t)}</a>
       <span class="gtd-row-tags">
         ${otherTags.map((tag) => html`<a class="tag" href="/tag/${tag}">${tag}</a>`)}
       </span>

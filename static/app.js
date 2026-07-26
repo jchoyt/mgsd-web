@@ -18,6 +18,9 @@ import { mirrorMutation } from "./js/dualwrite.js";
 import { homeView } from "./js/render/home.js";
 import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 import { editCardView } from "./js/render/editCard.js";
+import {
+  dashboardView, actionsView, projectsView, ticklersView, cleanupView, tiddlerListView, settingsView,
+} from "./js/render/dashboards.js";
 import * as actions from "./js/actions.js";
 import * as gtd from "./js/gtd.js";
 
@@ -357,9 +360,11 @@ import * as gtd from "./js/gtd.js";
   async function cardForToken(tok) {
     if (tok.charAt(0) === "~") {
       var vurl = decodeURIComponent(tok.slice(1));
+      var vc = buildViewCard(vurl);
+      if (vc) return vc;
       var body = await viewCardBody(vurl);
       if (body == null) return null;
-      var vc = document.createElement("div");
+      vc = document.createElement("div");
       vc.className = "river-card view-card";
       vc.dataset.url = vurl;
       vc.innerHTML = body;
@@ -492,8 +497,60 @@ import * as gtd from "./js/gtd.js";
   }
 
   // --- view cards: dashboards / lists opened into the river -------------
-  // Any app page (dashboard, tag list, search, cleanup) opens as a card by
-  // lifting the <main> out of its full-page render — no server changes needed.
+  // The GTD dashboards/lists/cleanup/settings render client-side (see
+  // static/js/render/dashboards.js), routed by URL below — the same division
+  // of routes as the Python side, minus the ones this migration hasn't
+  // reached yet (account's export/delete are server-only for now), which
+  // still fall back to fetching the full page and lifting its <main> out
+  // (viewCardBody, below).
+
+  function clientViewTemplate(url, container) {
+    var u = new URL(url, location.origin);
+    var path = u.pathname;
+    var params = u.searchParams;
+    var d = store.getDoc();
+    var onClose = function () { removeWithAnim(container, function () { commitState(true); }); };
+
+    if (path === "/gtd") return dashboardView(d, { onClose: onClose, onContextFilter: setContext });
+    if (path === "/gtd/actions") return actionsView(d, { onClose: onClose });
+    if (path === "/gtd/projects") return projectsView(d, { onClose: onClose });
+    if (path === "/gtd/ticklers") return ticklersView(d, { onClose: onClose });
+    if (path === "/cleanup") return cleanupView(d, { onClose: onClose });
+    if (path === "/all") return tiddlerListView(d.tiddlers, { onClose: onClose });
+    if (path === "/settings") return settingsView(d, { onClose: onClose });
+
+    var tagMatch = path.match(/^\/tag\/([^\/]+)$/);
+    if (tagMatch) {
+      var tag = decodeURIComponent(tagMatch[1]);
+      var tagged = d.tiddlers.filter(function (t) { return t.tags.indexOf(tag) !== -1; });
+      return tiddlerListView(tagged, { activeTag: tag, onClose: onClose });
+    }
+    if (path === "/search") {
+      var q = (params.get("q") || "").trim().toLowerCase();
+      var results = q ? d.tiddlers.filter(function (t) {
+        return t.title.toLowerCase().indexOf(q) !== -1 || t.body.toLowerCase().indexOf(q) !== -1;
+      }) : [];
+      return tiddlerListView(results, { searchQuery: q, onClose: onClose });
+    }
+    return null;
+  }
+
+  // Renders url's client view into container if it's a known route; returns
+  // false (leaving container untouched) for anything not yet ported, so the
+  // caller can fall back to the legacy fetch-and-lift path.
+  function renderClientViewCard(container, url) {
+    var tpl = clientViewTemplate(url, container);
+    if (tpl == null) return false;
+    render(tpl, container);
+    return true;
+  }
+
+  function buildViewCard(url) {
+    var container = document.createElement("div");
+    container.className = "river-card view-card";
+    container.dataset.url = url;
+    return renderClientViewCard(container, url) ? container : null;
+  }
 
   function viewCard(url) {
     return river.querySelector('.river-card.view-card[data-url="' + url + '"]');
@@ -559,6 +616,7 @@ import * as gtd from "./js/gtd.js";
   async function refreshViewCard(url) {
     var card = viewCard(url);
     if (!card) return;
+    if (renderClientViewCard(card, url)) { applyContextFilter(); return; }
     var body = await viewCardBody(url);
     if (body == null) return;
     card.innerHTML = body;
@@ -602,9 +660,16 @@ import * as gtd from "./js/gtd.js";
     }
     var existing = viewCard(url);
     if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
+    var card = buildViewCard(url);
+    if (card) {
+      insertTop(card);
+      commitState(true);
+      card.scrollIntoView({ block: "start" });
+      return;
+    }
     var body = await viewCardBody(url);
     if (body == null) { location.href = url; return; }
-    var card = document.createElement("div");
+    card = document.createElement("div");
     card.className = "river-card view-card";
     card.dataset.url = url;
     card.innerHTML = body;
@@ -711,8 +776,12 @@ import * as gtd from "./js/gtd.js";
       // refreshHome() — one subscription covers "keep everything visible
       // in sync" for any mutation, whether it came from a client-rendered
       // view's own actions.js call or was mirrored in by dualwrite.js on
-      // behalf of a still-server-rendered view elsewhere.
-      store.onChange(syncCards);
+      // behalf of a still-server-rendered view elsewhere. markDirty() here
+      // too: a client-rendered view's own actions.js calls never go through
+      // ajaxSubmit/handleSave/bindViewCard's fetch handlers (the other
+      // markDirty call sites), so without this the save button silently
+      // stopped reflecting them once rendering moved off the server.
+      store.onChange(function () { markDirty(); syncCards(); });
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
     }

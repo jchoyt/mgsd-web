@@ -70,3 +70,19 @@ export async function updateFields(slug, fields) {
   if (fields.parent !== undefined) fd.set("parent", fields.parent);
   await persistAndMirror(`/tiddler/${slug}/fields`, fd);
 }
+
+// POST /gtd/quickadd — the dashboard panels' inline capture box: a title
+// plus a fixed tag set (the panel's status).
+export async function quickAdd(title, tags) {
+  await persistAndMirror("/gtd/quickadd", new URLSearchParams({ title, tags }));
+}
+
+// POST /cleanup/delete/<type_name> — the cleanup page's "delete all" button.
+export async function cleanupDelete(typeName) {
+  await persistAndMirror(`/cleanup/delete/${typeName}`, new URLSearchParams());
+}
+
+// POST /settings — palette choice. Config, not a tiddler mutation.
+export async function setPalette(palette) {
+  await persistAndMirror("/settings", new URLSearchParams({ palette }));
+}
