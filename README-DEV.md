@@ -71,8 +71,10 @@ SPA story river" section for the history of that migration):
   section. `_load_doc`/`_save_doc` are the only code that knows it's a file.
   There's no in-memory working copy or dirty tracking anymore — every read
   loads straight from disk and `put_doc_for_api` (the only write path) saves
-  straight back, atomically, under a lock. That statelessness is what makes
-  the process safe to run with more than one worker. Public surface:
+  straight back, atomically, under a lock. Nothing is cached in a worker's
+  memory — but that lock is a `threading.Lock`, so the `rev` compare-and-swap
+  is only atomic *within* a process; the deployment pins gunicorn to one
+  worker (see DEPLOY.md). Public surface:
   `get_doc_for_api`/`put_doc_for_api` (backing `GET`/`PUT /api/doc`),
   `load_config`, and the account/document lifecycle helpers (`create_empty_doc`,
   `clone_doc`, `delete_user_doc`, `doc_exists`, `sweep_demo`).

@@ -24,6 +24,8 @@ Recommendation: Oracle Cloud "Always Free" ARM VM
 
   - requirements-prod.txt — adds gunicorn on top of requirements.txt
   - deploy/mgsd-web.service — systemd unit, runs gunicorn (3 workers) sandboxed to only write content/, restarts on failure
+    [Correction, 2026-07-26: this now runs gunicorn -w 1, not 3 — the rev compare-and-swap in storage.py is guarded by a
+    process-local threading.Lock, so >1 worker could silently lose a concurrent save. See DEPLOY.md.]
   - deploy/Caddyfile — reverse proxy with automatic Let's Encrypt HTTPS (just fill in your domain)
   - deploy/backup.sh + mgsd-backup.service/.timer — daily encrypted backup of content/ pushed off-host via rclone
   - DEPLOY.md — full walkthrough tying it together: provision the Oracle free VM, point a domain at it, install, generate FLASK_SECRET_KEY, enable the systemd units, set up Caddy, set up backups, and how to deploy updates later

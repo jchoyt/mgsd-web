@@ -96,7 +96,9 @@ def test_put_doc_for_api_normalizes_tiddlers_through_the_schema():
 
 def test_put_doc_for_api_is_the_only_write_path_no_caching():
     # Two independent reads must reflect the same on-disk state — nothing is
-    # cached in memory between calls (a prerequisite for running >1 worker).
+    # cached in memory between calls. (Necessary for >1 worker, but not
+    # sufficient: the rev CAS is guarded by a process-local threading.Lock,
+    # so the deployment pins -w 1. See DEPLOY.md.)
     storage.put_doc_for_api(0, [{"slug": "a", "title": "A", "body": "", "tags": []}], {})
     first = storage.get_doc_for_api()
     on_disk = json.loads(storage._doc_path(storage.DEFAULT_USER).read_text())

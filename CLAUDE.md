@@ -29,7 +29,9 @@ of a completed migration away from an earlier server-rendered design — see
 - For automated/preview testing, sign in as `claude-test` (a member sandbox) so you
   never touch real or demo data; or use `/demo` (no login needed).
 - The server is stateless per request now (no in-memory working copy — see
-  storage.py below), so it's safe to run with more than one worker.
+  storage.py below), but production still runs **one gunicorn worker** on
+  purpose: the `rev` compare-and-swap is guarded by a process-local
+  `threading.Lock`, so >1 worker can silently lose a save. See DEPLOY.md.
 
 ## Architecture
 
@@ -251,10 +253,12 @@ with behavior changes. See [README-DEV.md](README-DEV.md) for more.
 - Multi-user auth is **done** (accounts, login/registration, self-service
   account deletion, ephemeral demo, an **admin "manage all users" page** at
   `/admin`). Hosting/deployment still needs a real `FLASK_SECRET_KEY` in any
-  real deployment; the server itself is stateless-per-request now, so
-  multi-worker is no longer blocked on that (each worker just reads/writes
-  the same `content/*.json` files under the same lock-serialized backend —
-  fine on one host, would need a real document store to scale across hosts).
+  real deployment. The server is stateless-per-request, but **gunicorn is
+  pinned to `-w 1`**: `put_doc_for_api`'s rev compare-and-swap is only atomic
+  within one process, so concurrent same-user saves across workers can lose
+  one silently. Raising `-w` needs an `fcntl.flock` on a sidecar lockfile
+  around load-compare-save first; scaling across *hosts* would need a real
+  document store with conditional writes.
 - **Import of account data** — export is a client-side Blob download of the
   live store (`account.html`'s "Download my data" button, wired in app.js's
   `initAccountExport`/`downloadDocBlob`). Re-upload/import is still open.

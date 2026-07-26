@@ -74,10 +74,25 @@ sudo systemctl enable --now mgsd-web
 sudo systemctl status mgsd-web   # confirm it's up on 127.0.0.1:8000
 ```
 
-`deploy/mgsd-web.service` runs gunicorn with 3 workers, restarts on failure,
-and is sandboxed so it can only write to `content/` — plenty for personal
-traffic; bump `-w` if you add more users later. It's stateless-per-request
-(see CLAUDE.md), so multiple workers are safe as-is.
+`deploy/mgsd-web.service` runs gunicorn with **one worker**, restarts on
+failure, and is sandboxed so it can only write to `content/`. One worker is
+plenty for personal traffic — requests are short and infrequent, and all the
+GTD work happens in the browser.
+
+**Don't raise `-w` without reading this.** The app is stateless per request,
+so nothing is cached in a worker's memory — but `storage.put_doc_for_api`'s
+`rev` compare-and-swap is guarded by a `threading.Lock`, which only excludes
+threads *inside one process*. With multiple workers, two saves for the same
+user (two tabs, laptop + phone) can both load the same `rev`, both pass the
+check, and both write. The file never corrupts — `_save_doc`'s atomic rename
+sees to that — but one save is silently lost, and both clients get a 200
+instead of the 409 that would have triggered the conflict prompt.
+
+To run more than one worker safely, first put an `fcntl.flock` around
+load-compare-save in `put_doc_for_api`. It must lock a **sidecar** file
+(`content/<user>.json.lock`), not the document itself: `_save_doc` replaces
+the doc via `tmp.replace(path)`, which swaps the inode, so a lock held on the
+old inode wouldn't exclude a process holding the new one.
 
 ## 6. TLS via Caddy
 

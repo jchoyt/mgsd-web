@@ -8,7 +8,14 @@ User=mgsd
 Group=mgsd
 WorkingDirectory=/opt/mgsd-web
 EnvironmentFile=/opt/mgsd-web/.env
-ExecStart=/opt/mgsd-web/venv/bin/gunicorn -w 3 -b 127.0.0.1:8000 app:app
+# Deliberately ONE worker. The app is stateless per request, but
+# storage.put_doc_for_api's rev compare-and-swap is guarded by a
+# threading.Lock, which only excludes threads within a single process. With
+# >1 worker, two saves for the same user can both read the same rev, both
+# pass the check, and both write — silently losing one (no corruption; the
+# atomic rename holds). Raising -w requires an fcntl.flock on a sidecar
+# lockfile around load-compare-save first. See DEPLOY.md.
+ExecStart=/opt/mgsd-web/venv/bin/gunicorn -w 1 -b 127.0.0.1:8000 app:app
 Restart=on-failure
 RestartSec=5
 

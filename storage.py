@@ -30,8 +30,14 @@ gtd.js) — this module only validates and persists whatever whole document the
 client PUTs. There is deliberately no in-memory working copy or dirty
 tracking here anymore: every read loads straight from disk and every write
 (put_doc_for_api) saves straight to disk, atomically, under `_write_lock`.
-That statelessness is what makes the process safe to run with more than one
-worker.
+
+Nothing is cached in a worker's memory, but that does *not* mean the app can
+be run with more than one worker as-is: `_write_lock` is a threading.Lock, so
+put_doc_for_api's rev compare-and-swap is only atomic within a single
+process. Across processes two saves for the same user can both read the same
+rev, both pass the check, and both write, silently losing one. The deployment
+therefore pins gunicorn to `-w 1` (see deploy/mgsd-web.service); lifting that
+needs an fcntl.flock on a sidecar lockfile around load-compare-save.
 """
 
 import copy
