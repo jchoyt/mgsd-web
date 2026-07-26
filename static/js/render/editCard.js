@@ -14,7 +14,7 @@ const REPEAT_OPTIONS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Ye
 // t: existing Tiddler, or null for a brand-new one. prefillTags: the tag
 // list a new tiddler starts with (ignored when t is set — see
 // gtd.prefillTagsForNew for how it's derived from ?type=/?tags=).
-export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClose } = {}) {
+export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClose, onMoveUp, onMoveDown } = {}) {
   const tagList = t ? t.tags : prefillTags;
   const knownContexts = [...gtd.contextNames(tiddlers)].sort();
   const knownProjects = [...gtd.projectNames(tiddlers)].sort();
@@ -40,6 +40,8 @@ export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClo
   return html`
     <div class="river-card editing" data-slug=${t ? t.slug : ""}>
       <div class="tiddler-actions edit-card-actions">
+        <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
+        <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
         <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
       </div>
       <form class="editor" @submit=${submit}>

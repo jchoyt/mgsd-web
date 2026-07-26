@@ -548,6 +548,13 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 }
 .river-card.editing .editor { max-width: none; }
 
+/* Move-up/move-down controls, next to each card's close button. Hidden at
+   whichever end of the river a card can't move further — purely structural
+   (first-/last-child of #river itself, not of a card's own nested wrapper —
+   see the editing-card note in app.js's cardForToken/renderEditCard). */
+#river > .river-card:first-child .card-move-up { display: none; }
+#river > .river-card:last-child .card-move-down { display: none; }
+
 /* view cards: a dashboard/list opened into the river. No box of its own — the
    page's own .content-box (or, for a grid of tiddler-cards, nothing) supplies
    the visual box, so it isn't nested inside a second one. Its close button is

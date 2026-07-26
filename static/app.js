@@ -225,8 +225,10 @@ import * as gtd from "./js/gtd.js";
     window.location.href = href + (mode === "edit" ? "/edit" : "");
   }
 
-  function closeTopCard() {
-    var card = river && river.firstElementChild;
+  // Closes the most recently opened card — now the last one in the river,
+  // since new cards land at the bottom (see insertCard).
+  function closeLatestCard() {
+    var card = river && river.lastElementChild;
     if (!card) return;
     if (card.dataset.slug) closeCard(card.dataset.slug);
     else removeWithAnim(card, function () { commitState(true); });
@@ -243,7 +245,7 @@ import * as gtd from "./js/gtd.js";
 
     if (e.key === "Escape") {
       if (typing) { t.blur(); return; }
-      if (river && river.firstElementChild) { e.preventDefault(); closeTopCard(); return; }
+      if (river && river.lastElementChild) { e.preventDefault(); closeLatestCard(); return; }
       return;
     }
     if (e.key === "/" && !typing) {
@@ -328,14 +330,31 @@ import * as gtd from "./js/gtd.js";
     if (empty) empty.style.display = homeClosed ? "none" : "";
   }
 
-  // Insert a new card at the top with a one-shot enter animation. The class is
-  // cleared on a timer (not animationend/rAF) so the card is never left hidden
-  // if animations don't run (background tab, reduced-motion, headless).
-  function insertTop(card) {
-    river.insertBefore(card, river.firstChild);
+  // Insert a new card at the bottom (newest-last, just above the pinned home
+  // view) with a one-shot enter animation. The class is cleared on a timer
+  // (not animationend/rAF) so the card is never left hidden if animations
+  // don't run (background tab, reduced-motion, headless).
+  function insertCard(card) {
+    river.appendChild(card);
     card.classList.add("card-enter");
     setTimeout(function () { card.classList.remove("card-enter"); }, 260);
     resetCursor();
+  }
+
+  // Swap card with its previous/next sibling among the river's direct
+  // children (delta -1/+1). No-ops silently at either end — the up/down
+  // buttons are hidden there anyway (see #river > .river-card:first-child /
+  // :last-child in style.css), so this is just a safety backstop.
+  function moveCard(card, delta) {
+    var siblings = Array.prototype.slice.call(river.querySelectorAll(":scope > .river-card"));
+    var idx = siblings.indexOf(card);
+    if (idx < 0) return;
+    var targetIdx = idx + delta;
+    if (targetIdx < 0 || targetIdx >= siblings.length) return;
+    if (delta < 0) river.insertBefore(card, siblings[targetIdx]);
+    else river.insertBefore(card, siblings[targetIdx].nextElementSibling);
+    commitState(false);
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   // Fade a card out, then remove it and run `done`.
@@ -410,6 +429,8 @@ import * as gtd from "./js/gtd.js";
     var slug = t.slug;
     render(tiddlerCardView(t, store.getDoc().tiddlers, {
       onClose: function () { closeCard(slug); },
+      onMoveUp: function () { moveCard(container, -1); },
+      onMoveDown: function () { moveCard(container, 1); },
     }), container);
   }
 
@@ -462,6 +483,8 @@ import * as gtd from "./js/gtd.js";
       onSave: handleSave,
       onCancel: closeEdit,
       onClose: closeEdit,
+      onMoveUp: function () { moveCard(container, -1); },
+      onMoveDown: function () { moveCard(container, 1); },
     }), container);
   }
 
@@ -516,28 +539,30 @@ import * as gtd from "./js/gtd.js";
     var params = u.searchParams;
     var d = store.getDoc();
     var onClose = function () { removeWithAnim(container, function () { commitState(true); }); };
+    var onMoveUp = function () { moveCard(container, -1); };
+    var onMoveDown = function () { moveCard(container, 1); };
 
-    if (path === "/gtd") return dashboardView(d, { onClose: onClose, onContextFilter: setContext });
-    if (path === "/gtd/actions") return actionsView(d, { onClose: onClose });
-    if (path === "/gtd/projects") return projectsView(d, { onClose: onClose });
-    if (path === "/gtd/ticklers") return ticklersView(d, { onClose: onClose });
-    if (path === "/cleanup") return cleanupView(d, { onClose: onClose });
-    if (path === "/all") return tiddlerListView(d.tiddlers, { onClose: onClose });
-    if (path === "/settings") return settingsView(d, { onClose: onClose });
-    if (path === "/about") return aboutView({ onClose: onClose });
+    if (path === "/gtd") return dashboardView(d, { onClose: onClose, onContextFilter: setContext, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    if (path === "/gtd/actions") return actionsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    if (path === "/gtd/projects") return projectsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    if (path === "/gtd/ticklers") return ticklersView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    if (path === "/cleanup") return cleanupView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    if (path === "/all") return tiddlerListView(d.tiddlers, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    if (path === "/settings") return settingsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    if (path === "/about") return aboutView({ onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
 
     var tagMatch = path.match(/^\/tag\/([^\/]+)$/);
     if (tagMatch) {
       var tag = decodeURIComponent(tagMatch[1]);
       var tagged = d.tiddlers.filter(function (t) { return t.tags.indexOf(tag) !== -1; });
-      return tiddlerListView(tagged, { activeTag: tag, onClose: onClose });
+      return tiddlerListView(tagged, { activeTag: tag, onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     }
     if (path === "/search") {
       var q = (params.get("q") || "").trim().toLowerCase();
       var results = q ? d.tiddlers.filter(function (t) {
         return t.title.toLowerCase().indexOf(q) !== -1 || t.body.toLowerCase().indexOf(q) !== -1;
       }) : [];
-      return tiddlerListView(results, { searchQuery: q, onClose: onClose });
+      return tiddlerListView(results, { searchQuery: q, onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     }
     return null;
   }
@@ -575,7 +600,10 @@ import * as gtd from "./js/gtd.js";
     // the card closeable if a future one doesn't.
     var actions = doc.createElement("div");
     actions.className = "tiddler-actions";
-    actions.innerHTML = '<button type="button" class="card-close" title="close" aria-label="close">×</button>';
+    actions.innerHTML =
+      '<button type="button" class="card-move-up" title="move up" aria-label="move up">↑</button>' +
+      '<button type="button" class="card-move-down" title="move down" aria-label="move down">↓</button>' +
+      '<button type="button" class="card-close" title="close" aria-label="close">×</button>';
     var titleRow = content.querySelector(".page-title-row");
     if (titleRow) {
       titleRow.appendChild(actions);
@@ -590,6 +618,10 @@ import * as gtd from "./js/gtd.js";
   function bindViewCard(card) {
     var close = card.querySelector(".card-close");
     if (close) close.addEventListener("click", function () { removeWithAnim(card, function () { commitState(true); }); });
+    var up = card.querySelector(".card-move-up");
+    if (up) up.addEventListener("click", function () { moveCard(card, -1); });
+    var down = card.querySelector(".card-move-down");
+    if (down) down.addEventListener("click", function () { moveCard(card, 1); });
   }
 
   async function refreshViewCard(url) {
@@ -626,24 +658,25 @@ import * as gtd from "./js/gtd.js";
   async function openViewCard(url) {
     if (!river) {
       // No river on this page (a dashboard/list loaded as a full page, e.g. by
-      // direct URL). Reopen on "/" with this card on top; if the current page
-      // is itself a dashboard/list, carry it along as a card underneath so it
-      // flows down instead of just vanishing.
+      // direct URL). Reopen on "/" with this card focused at the bottom; if
+      // the current page is itself a dashboard/list, carry it along as a
+      // card above it so it flows up instead of just vanishing.
       var current = location.pathname + location.search;
-      var tokens = ["~" + encodeURIComponent(url)];
+      var tokens = [];
       if (current !== url && /^\/(gtd|cleanup|tag|search|all|settings|account)(\/|\?|$)/.test(current)) {
         tokens.push("~" + encodeURIComponent(current));
       }
+      tokens.push("~" + encodeURIComponent(url));
       location.href = "/#" + tokens.join(";");
       return;
     }
     var existing = viewCard(url);
-    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
+    if (existing) { river.appendChild(existing); existing.scrollIntoView({ block: "start", behavior: "smooth" }); commitState(false); return; }
     var card = buildViewCard(url);
     if (card) {
-      insertTop(card);
+      insertCard(card);
       commitState(true);
-      card.scrollIntoView({ block: "start" });
+      card.scrollIntoView({ block: "start", behavior: "smooth" });
       return;
     }
     var body = await viewCardBody(url);
@@ -652,21 +685,21 @@ import * as gtd from "./js/gtd.js";
     card.className = "river-card view-card";
     card.dataset.url = url;
     card.innerHTML = body;
-    insertTop(card);
+    insertCard(card);
     bindViewCard(card);
     commitState(true);
-    card.scrollIntoView({ block: "start" });
+    card.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   async function openTiddler(slug) {
     if (!river) { location.href = "/#" + slug; return; }
     var existing = riverCard(slug);
-    if (existing) { river.insertBefore(existing, river.firstChild); existing.scrollIntoView({ block: "start" }); commitState(false); return; }
+    if (existing) { river.appendChild(existing); existing.scrollIntoView({ block: "start", behavior: "smooth" }); commitState(false); return; }
     var card = buildTiddlerCard(slug);
     if (!card) return;
-    insertTop(card);
+    insertCard(card);
     commitState(true);
-    card.scrollIntoView({ block: "start" });
+    card.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   function closeCard(slug) {
@@ -674,16 +707,17 @@ import * as gtd from "./js/gtd.js";
     if (card) removeWithAnim(card, function () { commitState(true); });
   }
 
-  // Open the new-tiddler editor as a card on top of the river. The unsaved card
-  // has an empty data-slug, so it contributes no hash token (ephemeral until
-  // saved); on save, renderEditCard's handleSave swaps it for the new
-  // tiddler's view card.
+  // Open the new-tiddler editor as a card at the bottom of the river. The
+  // unsaved card has an empty data-slug, so it contributes no hash token
+  // (ephemeral until saved); on save, renderEditCard's handleSave swaps it
+  // for the new tiddler's view card.
   function openNewCard(url) {
     if (!river) { location.href = url; return; }
     var params = new URL(url, location.origin).searchParams;
     var prefillTags = gtd.prefillTagsForNew(params.get("type") || "", params.get("tags") || "");
     var editCard = buildNewEditCard(prefillTags);
-    insertTop(editCard);
+    insertCard(editCard);
+    editCard.scrollIntoView({ block: "start", behavior: "smooth" });
     var title = editCard.querySelector(".title-input");
     if (title) title.focus();
   }

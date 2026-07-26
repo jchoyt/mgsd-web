@@ -11,11 +11,15 @@ import * as gtd from "../gtd.js";
 import * as actions from "../actions.js";
 import { panel, quickAdd, actionRow, projectRow, tickerRow, closeCheckbox, starToggle, keyedRows } from "./macros.js";
 
-function closeButton(onClose) {
-  return html`<div class="tiddler-actions"><button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button></div>`;
+function closeButton(onClose, onMoveUp, onMoveDown) {
+  return html`<div class="tiddler-actions">
+    <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
+    <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
+    <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
+  </div>`;
 }
 
-export function dashboardView(docObj, { onClose, onContextFilter } = {}) {
+export function dashboardView(docObj, { onClose, onContextFilter, onMoveUp, onMoveDown } = {}) {
   const tiddlers = docObj.tiddlers;
   const knownProjects = gtd.projectNames(tiddlers);
   const knownContexts = gtd.contextNames(tiddlers);
@@ -32,7 +36,7 @@ export function dashboardView(docObj, { onClose, onContextFilter } = {}) {
   return html`
     <div class="content-box">
       <header class="page-header">
-        <div class="page-title-row"><h1>GTD dashboard</h1>${closeButton(onClose)}</div>
+        <div class="page-title-row"><h1>GTD dashboard</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
         <p class="subtle">letter buttons or checkbox to update · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>n</kbd>/<kbd>w</kbd>/<kbd>f</kbd> actions · <kbd>a</kbd>/<kbd>s</kbd> projects · <kbd>d</kbd> done · <kbd>c</kbd> capture</p>
       </header>
 
@@ -72,7 +76,7 @@ export function dashboardView(docObj, { onClose, onContextFilter } = {}) {
     </div>`;
 }
 
-export function actionsView(docObj, { onClose } = {}) {
+export function actionsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
   const tiddlers = docObj.tiddlers;
   const knownProjects = gtd.projectNames(tiddlers);
   const knownContexts = gtd.contextNames(tiddlers);
@@ -83,7 +87,7 @@ export function actionsView(docObj, { onClose } = {}) {
   return html`
     <div class="content-box">
       <header class="page-header">
-        <div class="page-title-row"><h1>next actions</h1>${closeButton(onClose)}</div>
+        <div class="page-title-row"><h1>next actions</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
         <p class="subtle">${items.length} total · grouped by context</p>
       </header>
 
@@ -103,7 +107,7 @@ export function actionsView(docObj, { onClose } = {}) {
     </div>`;
 }
 
-export function projectsView(docObj, { onClose } = {}) {
+export function projectsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
   const tiddlers = docObj.tiddlers;
   const active = gtd.projects(tiddlers, "Active");
   const someday = gtd.projects(tiddlers, "Someday/Maybe");
@@ -113,7 +117,7 @@ export function projectsView(docObj, { onClose } = {}) {
   return html`
     <div class="content-box">
       <header class="page-header">
-        <div class="page-title-row"><h1>projects dashboard</h1>${closeButton(onClose)}</div>
+        <div class="page-title-row"><h1>projects dashboard</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
         <p class="subtle">${active.length} active · ${someday.length} someday/maybe · ${complete.length} complete</p>
       </header>
 
@@ -144,7 +148,7 @@ export function projectsView(docObj, { onClose } = {}) {
     </div>`;
 }
 
-export function ticklersView(docObj, { onClose } = {}) {
+export function ticklersView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
   const tiddlers = docObj.tiddlers;
   const due = gtd.ticklersDue(tiddlers);
   const upcoming = gtd.ticklersUpcoming(tiddlers);
@@ -153,7 +157,7 @@ export function ticklersView(docObj, { onClose } = {}) {
   return html`
     <div class="content-box">
       <header class="page-header">
-        <div class="page-title-row"><h1>Ticklers</h1>${closeButton(onClose)}</div>
+        <div class="page-title-row"><h1>Ticklers</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
         <p class="subtle">date-deferred items — repeating ones reschedule themselves when completed</p>
       </header>
 
@@ -168,7 +172,7 @@ export function ticklersView(docObj, { onClose } = {}) {
     </div>`;
 }
 
-export function cleanupView(docObj, { onClose } = {}) {
+export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
   const tiddlers = docObj.tiddlers;
   const grouped = gtd.groupOldCompleted(gtd.oldCompleted(tiddlers));
   const entries = Object.entries(grouped);
@@ -184,7 +188,7 @@ export function cleanupView(docObj, { onClose } = {}) {
   return html`
     <div class="content-box">
       <header class="page-header">
-        <div class="page-title-row"><h1>Cleanup</h1>${closeButton(onClose)}</div>
+        <div class="page-title-row"><h1>Cleanup</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
         <p class="subtle">Actions, Projects, and Ticklers marked done more than ${gtd.CLEANUP_DAYS} days ago</p>
       </header>
 
@@ -212,7 +216,7 @@ export function cleanupView(docObj, { onClose } = {}) {
 // Shared by /all, /tag/<tag>, and /search — tiddlers is the already-filtered
 // list (the filtering itself lives in static/app.js's route dispatch, same
 // division of labor as the Python routes it replaces).
-export function tiddlerListView(tiddlers, { activeTag, searchQuery, onClose } = {}) {
+export function tiddlerListView(tiddlers, { activeTag, searchQuery, onClose, onMoveUp, onMoveDown } = {}) {
   let title, subtitle;
   if (activeTag) {
     title = `#${activeTag}`;
@@ -227,7 +231,7 @@ export function tiddlerListView(tiddlers, { activeTag, searchQuery, onClose } = 
 
   return html`
     <header class="page-header">
-      <div class="page-title-row"><h1>${title}</h1>${closeButton(onClose)}</div>
+      <div class="page-title-row"><h1>${title}</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
       <p class="subtle">${subtitle}</p>
     </header>
 
@@ -260,7 +264,7 @@ const PALETTES = [
   ["purple", "Purple"],
 ];
 
-export function settingsView(docObj, { onClose } = {}) {
+export function settingsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
   const current = (docObj.config && docObj.config.palette) || "green";
 
   function onChange(slug) {
@@ -273,7 +277,7 @@ export function settingsView(docObj, { onClose } = {}) {
   return html`
     <div class="content-box">
       <header class="page-header">
-        <div class="page-title-row"><h1>Settings</h1>${closeButton(onClose)}</div>
+        <div class="page-title-row"><h1>Settings</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
         <p class="subtle">preferences</p>
       </header>
 
@@ -292,11 +296,11 @@ export function settingsView(docObj, { onClose } = {}) {
     </div>`;
 }
 
-export function aboutView({ onClose } = {}) {
+export function aboutView({ onClose, onMoveUp, onMoveDown } = {}) {
   return html`
     <div class="content-box">
       <header class="page-header">
-        <div class="page-title-row"><h1>About mGSD web</h1>${closeButton(onClose)}</div>
+        <div class="page-title-row"><h1>About mGSD web</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
         <p class="subtle">what this is, and why</p>
       </header>
 

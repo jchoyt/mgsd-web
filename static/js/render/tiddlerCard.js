@@ -37,7 +37,7 @@ function onWidgetChange(slug, e) {
 
 const STATUS_RADIOS = ["Next", "Waiting For", "Future"];
 
-export function tiddlerCardView(t, tiddlers, { onClose } = {}) {
+export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } = {}) {
   const isAction = gtd.isAction(t);
   const isProject = gtd.isProject(t);
   const isTickler = gtd.isTickler(t);
@@ -102,6 +102,8 @@ export function tiddlerCardView(t, tiddlers, { onClose } = {}) {
               <button type="button" @click=${() => onConvert(target)}>→ ${target}</button>
             `)}
             <button type="button" @click=${onDelete}>delete</button>
+            <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
+            <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
             <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
           </div>
         </header>
