@@ -16,7 +16,7 @@ import { homeView } from "./js/render/home.js";
 import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 import { editCardView } from "./js/render/editCard.js";
 import {
-  dashboardView, actionsView, projectsView, ticklersView, cleanupView, tiddlerListView, settingsView,
+  dashboardView, actionsView, projectsView, ticklersView, cleanupView, tiddlerListView, settingsView, aboutView,
 } from "./js/render/dashboards.js";
 import * as actions from "./js/actions.js";
 import * as gtd from "./js/gtd.js";
@@ -490,6 +490,7 @@ import * as gtd from "./js/gtd.js";
     if (path === "/cleanup") return cleanupView(d, { onClose: onClose });
     if (path === "/all") return tiddlerListView(d.tiddlers, { onClose: onClose });
     if (path === "/settings") return settingsView(d, { onClose: onClose });
+    if (path === "/about") return aboutView({ onClose: onClose });
 
     var tagMatch = path.match(/^\/tag\/([^\/]+)$/);
     if (tagMatch) {
@@ -687,7 +688,7 @@ import * as gtd from "./js/gtd.js";
       // dashboards / lists / settings → open as a view card in the river
       // (openViewCard falls back to opening the river on "/" when there's no
       // river on the current page, same as openTiddler above)
-      if (!a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings|account)(\/|\?|$)/.test(href)) {
+      if (!a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings|account|about)(\/|\?|$)/.test(href)) {
         e.preventDefault();
         openViewCard(href);
       }

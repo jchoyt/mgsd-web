@@ -291,3 +291,60 @@ export function settingsView(docObj, { onClose } = {}) {
       </form>
     </div>`;
 }
+
+export function aboutView({ onClose } = {}) {
+  return html`
+    <div class="content-box">
+      <header class="page-header">
+        <div class="page-title-row"><h1>About mGSD web</h1>${closeButton(onClose)}</div>
+        <p class="subtle">what this is, and why</p>
+      </header>
+
+      <p>mGSD web is a personal notebook and task manager built around a single
+      idea: every note, task, project, and reference is a <strong>tiddler</strong>
+      — a small titled document with tags and a body. A full GTD (Getting Things
+      Done) workflow rides on top of that plain notebook, so the same tiddlers
+      double as your actions, projects, contexts, and reminders — nothing
+      separate to learn or maintain.</p>
+
+      <p>The screen works like a <strong>story river</strong>: clicking any link
+      opens that item as a card stacked on top of what's already open, instead of
+      navigating to a new page. Your open cards live in the URL, so reloading,
+      the back/forward buttons, and bookmarking a set of open cards all just
+      work.</p>
+
+      <hr class="section-divider">
+
+      <h2>What it gives you</h2>
+      <ul>
+        <li><strong>One system for notes and tasks.</strong> Actions, Projects,
+        Contexts, and Ticklers are just tagged tiddlers, so nothing you write is
+        siloed from anything else you write.</li>
+        <li><strong>Fast status changes.</strong> One-click buttons and
+        checkboxes on dashboards and cards move an item between
+        Next/Waiting For/Future/Done or Active/Someday/Complete — no forms.</li>
+        <li><strong>Sub-projects and dependencies</strong> for anything more
+        complicated than a flat list of tasks.</li>
+        <li><strong>Dated reminders (Ticklers)</strong>, including repeating
+        ones, that surface automatically when due.</li>
+        <li><strong>Dashboards built for review</strong> — actions grouped by
+        context, a projects dashboard, ticklers due, and a Cleanup page that
+        clears out old completed items in one click.</li>
+        <li><strong>Markdown, wikilinks, and backlinks</strong> so your notes
+        connect to each other the way a wiki does.</li>
+        <li><strong>Keyboard-driven</strong> — fully usable without reaching for
+        the mouse.</li>
+      </ul>
+
+      <hr class="section-divider">
+
+      <h2>Credits</h2>
+      <p class="subtle">An adaptation of the TiddlyWiki powered GTD® system
+      formerly known as MonkeyGTD by Simon Baird.</p>
+      <p class="subtle">Getting Things Done (GTD) is a personal productivity
+      system developed by David Allen and published in a book of the same name.
+      Getting Things Done is a registered trademark of the David Allen Company -
+      refer to their official publications for information on how to fully use
+      their system.</p>
+    </div>`;
+}
