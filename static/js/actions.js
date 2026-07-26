@@ -24,6 +24,21 @@ export async function setStatus(slug, status) {
   await persistAndMirror(`/gtd/status/${slug}`, new URLSearchParams({ status }));
 }
 
+// POST /save — the vanilla editor's create-or-update. Unlike the other
+// helpers here, the caller needs the response (a brand-new tiddler has no
+// slug until the server mints one and redirects to its view; fetch follows
+// that redirect transparently, so res.url carries the new slug).
+export async function saveTiddler(formData) {
+  let res;
+  try {
+    res = await fetch("/save", { method: "POST", body: formData });
+  } catch (err) {
+    console.error("actions: legacy POST failed", "/save", err);
+  }
+  await mirrorMutation("/save", formData);
+  return res;
+}
+
 export async function toggleStar(slug) {
   await persistAndMirror(`/tiddler/${slug}/star`, new URLSearchParams());
 }

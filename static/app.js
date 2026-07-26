@@ -17,6 +17,9 @@ import * as store from "./js/store.js";
 import { mirrorMutation } from "./js/dualwrite.js";
 import { homeView } from "./js/render/home.js";
 import { tiddlerCardView } from "./js/render/tiddlerCard.js";
+import { editCardView } from "./js/render/editCard.js";
+import * as actions from "./js/actions.js";
+import * as gtd from "./js/gtd.js";
 
 (function () {
   "use strict";
@@ -415,61 +418,69 @@ import { tiddlerCardView } from "./js/render/tiddlerCard.js";
     renderTiddlerCardInto(card, t);
   }
 
-  // Inline editing: a card swaps to the vanilla editor in place and back.
-  // Still server-rendered/fetched (the editor is _edit_card.html) — a later
-  // commit client-renders this too.
-  async function swapToEdit(slug) {
-    var card = riverCard(slug);
-    if (!card) return;
-    var res = await fetch("/tiddler/" + slug + "/edit-card");
-    if (!res.ok) return;
-    var tmp = document.createElement("div");
-    tmp.innerHTML = (await res.text()).trim();
-    var editCard = tmp.firstElementChild;
-    card.replaceWith(editCard);
-    bindEditCard(editCard);
-    var title = editCard.querySelector(".title-input");
-    if (title) title.focus();
-  }
-
-  function bindEditCard(editCard) {
-    var slug = editCard.dataset.slug;
-    var isNew = !slug;  // a brand-new-tiddler editor has no slug yet
-    var form = editCard.querySelector("form.ajax-edit");
-    if (form) form.addEventListener("submit", async function (e) {
-      if (e.defaultPrevented) return;
-      e.preventDefault();
-      var fd = new FormData(form);
-      var res;
-      try { res = await fetch(form.action, { method: "POST", body: fd }); }
-      catch (err) { form.submit(); return; }
+  // Inline editing: a card swaps to the vanilla editor in place and back
+  // (see static/js/render/editCard.js). isNew (no slug yet) is captured in
+  // the closure so save/cancel/close know whether to drop the card or
+  // return to a view card.
+  function renderEditCard(container, t, prefillTags) {
+    var isNew = !t;
+    function closeEdit() {
+      if (isNew) removeWithAnim(container, function () { commitState(true); });
+      else swapToView(t.slug);
+    }
+    async function handleSave(fd) {
+      var res = await actions.saveTiddler(fd);
       markDirty();
-      await mirrorMutation(form.action, fd);
       flashSaved();
       if (isNew) {
+        if (!res) return;  // saveTiddler already logged the network failure
         // /save redirects to the new tiddler's view; fetch follows it, so
         // res.url carries the freshly-minted slug. Swap the editor for that
         // tiddler's view card and record it in the hash.
         var m = res.url.match(/\/tiddler\/([^\/#?]+)$/);
         if (!m) { location.href = res.url; return; }
-        editCard.dataset.slug = m[1];
+        container.dataset.slug = m[1];
         await swapToView(m[1]);
         commitState(true);
       } else {
-        await swapToView(slug);
+        await swapToView(t.slug);
       }
       await syncCards();
-    });
-    // Cancelling (or closing via the ×) a new-tiddler editor just drops the card
-    // (nothing was saved); on an existing tiddler it returns to its view card.
-    function closeEdit() {
-      if (isNew) removeWithAnim(editCard, function () { commitState(true); });
-      else swapToView(slug);
     }
-    var cancel = editCard.querySelector(".edit-cancel");
-    if (cancel) cancel.addEventListener("click", function (e) { e.preventDefault(); closeEdit(); });
-    var close = editCard.querySelector(".card-close");
-    if (close) close.addEventListener("click", closeEdit);
+    render(editCardView(t, store.getDoc().tiddlers, prefillTags || [], {
+      onSave: handleSave,
+      onCancel: closeEdit,
+      onClose: closeEdit,
+    }), container);
+  }
+
+  function buildEditCard(slug) {
+    var t = store.getDoc().tiddlers.find(function (td) { return td.slug === slug; });
+    if (!t) return null;
+    var card = document.createElement("div");
+    card.className = "river-card editing";
+    card.dataset.slug = slug;
+    renderEditCard(card, t, []);
+    return card;
+  }
+
+  // The unsaved card has an empty data-slug, so it contributes no hash token
+  // (ephemeral until saved) — see commitState's cardToken.
+  function buildNewEditCard(prefillTags) {
+    var card = document.createElement("div");
+    card.className = "river-card editing";
+    renderEditCard(card, null, prefillTags);
+    return card;
+  }
+
+  function swapToEdit(slug) {
+    var card = riverCard(slug);
+    if (!card) return;
+    var editCard = buildEditCard(slug);
+    if (!editCard) return;
+    card.replaceWith(editCard);
+    var title = editCard.querySelector(".title-input");
+    if (title) title.focus();
   }
 
   async function swapToView(slug) {
@@ -621,16 +632,14 @@ import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 
   // Open the new-tiddler editor as a card on top of the river. The unsaved card
   // has an empty data-slug, so it contributes no hash token (ephemeral until
-  // saved); on save, bindEditCard swaps it for the new tiddler's view card.
-  async function openNewCard(url) {
+  // saved); on save, renderEditCard's handleSave swaps it for the new
+  // tiddler's view card.
+  function openNewCard(url) {
     if (!river) { location.href = url; return; }
-    var res = await fetch(url.replace(/^\/new/, "/new/card"));
-    if (!res.ok) { location.href = url; return; }
-    var tmp = document.createElement("div");
-    tmp.innerHTML = (await res.text()).trim();
-    var editCard = tmp.firstElementChild;
+    var params = new URL(url, location.origin).searchParams;
+    var prefillTags = gtd.prefillTagsForNew(params.get("type") || "", params.get("tags") || "");
+    var editCard = buildNewEditCard(prefillTags);
     insertTop(editCard);
-    bindEditCard(editCard);
     var title = editCard.querySelector(".title-input");
     if (title) title.focus();
   }

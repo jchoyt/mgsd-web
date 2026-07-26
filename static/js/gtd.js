@@ -28,6 +28,22 @@ export const CLEANUP_DAYS = 30;
 export const REPEAT_INTERVALS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Yearly"];
 export const TYPE_TAGS = ["Action", "Project", "Tickler"];
 
+// The starting tag set for a quick-create link (?type=Action) that didn't
+// pass an explicit ?tags= list — mirrors app.py's _new_tiddler_context().
+const NEW_TIDDLER_PREFILL = {
+  Action: ["Action", "Next"],
+  Project: ["Project", "Active"],
+  Tickler: ["Tickler"],
+};
+
+// prefillType/tagsParam are the raw ?type=/?tags= query params (tagsParam
+// wins if present, comma-split and trimmed; otherwise fall back to the
+// type's fixed starter set, or [] for a plain new tiddler).
+export function prefillTagsForNew(prefillType, tagsParam) {
+  if (tagsParam) return tagsParam.split(",").map((s) => s.trim()).filter(Boolean);
+  return NEW_TIDDLER_PREFILL[prefillType] || [];
+}
+
 // --- date helpers (calendar-aware month/year math, matching
 // dateutil.relativedelta's day-clamping behavior: Jan 31 + 1 month = Feb 28,
 // not the naive JS Date rollover to Mar 3) -----------------------------
