@@ -33,14 +33,21 @@ export function keyedRows(items, rowFn) {
 
 // The "close" control shared by the detail view, listing cards, and tickler
 // rows: one checkbox that marks a GTD item done/complete. Renders nothing for
-// a plain, non-GTD tiddler.
-export function closeCheckbox(t) {
+// a plain, non-GTD tiddler. `onComplete`, if given, fires only when this
+// click is the one that actually closes the item out (not when reopening an
+// already-done one, and not when completing a repeating tickler just
+// reschedules it rather than finishing it) — the tiddler detail view uses
+// this to close its own card once there's nothing left to look at.
+export function closeCheckbox(t, onComplete) {
   if (gtd.isAction(t)) {
     const closed = gtd.actionStatus(t) === "Done";
     return html`
       <label class="done-checkbox" title=${closed ? "Reopen (mark Next)" : "Close (mark Done)"}>
         <input type="checkbox" .checked=${closed}
-               @change=${() => actions.setStatus(t.slug, closed ? "Next" : "Done")}>
+               @change=${() => {
+                 actions.setStatus(t.slug, closed ? "Next" : "Done");
+                 if (!closed && onComplete) onComplete();
+               }}>
       </label>`;
   }
   if (gtd.isProject(t)) {
@@ -48,16 +55,23 @@ export function closeCheckbox(t) {
     return html`
       <label class="done-checkbox" title=${closed ? "Reopen (mark Active)" : "Close (mark Complete)"}>
         <input type="checkbox" .checked=${closed}
-               @change=${() => actions.setStatus(t.slug, closed ? "Active" : "Complete")}>
+               @change=${() => {
+                 actions.setStatus(t.slug, closed ? "Active" : "Complete");
+                 if (!closed && onComplete) onComplete();
+               }}>
       </label>`;
   }
   if (gtd.isTickler(t)) {
     const closed = t.tags.includes("Done");
-    const title = closed ? "Completed"
-      : (!t.repeat || t.repeat === "Once") ? "Close (mark done)" : "Complete and reschedule";
+    const willFinish = !t.repeat || t.repeat === "Once";
+    const title = closed ? "Completed" : willFinish ? "Close (mark done)" : "Complete and reschedule";
     return html`
       <label class="done-checkbox" title=${title}>
-        <input type="checkbox" .checked=${closed} @change=${() => actions.completeTickler(t.slug)}>
+        <input type="checkbox" .checked=${closed}
+               @change=${() => {
+                 actions.completeTickler(t.slug);
+                 if (!closed && willFinish && onComplete) onComplete();
+               }}>
       </label>`;
   }
   return html``;

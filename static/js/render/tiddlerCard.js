@@ -92,7 +92,7 @@ export function tiddlerCardView(t, tiddlers, { onClose } = {}) {
       <article class="tiddler">
         <header class="tiddler-header">
           <div class="tiddler-title-row">
-            ${closeCheckbox(t)}
+            ${closeCheckbox(t, onClose)}
             <h1 class=${closed ? "is-done" : ""}>${t.title}</h1>
             ${starToggle(t)}
           </div>
