@@ -1,58 +1,98 @@
-// actions.js — persist-then-mirror helpers used by the client-rendered
-// views (static/js/render/*). Each one fires the same legacy POST a
-// server-rendered form would have — keeping the server's in-memory copy in
-// sync, still required until the authority flip makes the store the sole
-// writer — then replays the identical mutation into the client store via
-// dualwrite.js's route table, reusing that logic rather than re-deriving it
-// a third time (the Python route, the dualwrite mirror, and this). This
-// also matches the app's existing UX exactly: every mutation, old or new,
-// waits for the server round-trip before the view re-renders (via
-// store.js's onChange) — the legacy flow was never optimistic either.
+// actions.js — mutation helpers used by the client-rendered views
+// (static/js/render/*). Each one mutates the client store directly via
+// gtd.js/doc.js — no network round-trip for the mutation itself. The store
+// is now the sole writer (see the migration plan's "authority flip"); the
+// legacy per-mutation POST routes these used to also hit are locked to 409
+// server-side (app.py) and are deleted outright in a later commit. Saving
+// to disk happens separately, in bulk, via store.save() (PUT /api/doc) —
+// wired to the sidebar Save button and to logout in static/app.js.
 
-import { mirrorMutation } from "./dualwrite.js";
+import * as store from "./store.js";
+import * as doc from "./doc.js";
+import * as gtd from "./gtd.js";
 
-async function persistAndMirror(url, formData) {
-  try {
-    await fetch(url, { method: "POST", body: formData });
-  } catch (err) {
-    console.error("actions: legacy POST failed", url, err);
-  }
-  await mirrorMutation(url, formData);
+function trimmed(fd, name) {
+  return (fd.get(name) || "").trim();
 }
 
-export async function setStatus(slug, status) {
-  await persistAndMirror(`/gtd/status/${slug}`, new URLSearchParams({ status }));
+export function setStatus(slug, status) {
+  store.mutate((d) => {
+    const t = d.tiddlers.find((td) => td.slug === slug);
+    if (!t) return d;
+    const newTags = gtd.setStatus(t, status);
+    if (newTags === null) return d;
+    const completed = gtd.completedDate(t.tags, newTags, t.completed);
+    return doc.updateTiddler(d, t, { tags: newTags, completed }).doc;
+  });
 }
 
-// POST /save — the vanilla editor's create-or-update. Unlike the other
-// helpers here, the caller needs the response (a brand-new tiddler has no
-// slug until the server mints one and redirects to its view; fetch follows
-// that redirect transparently, so res.url carries the new slug).
-export async function saveTiddler(formData) {
-  let res;
-  try {
-    res = await fetch("/save", { method: "POST", body: formData });
-  } catch (err) {
-    console.error("actions: legacy POST failed", "/save", err);
-  }
-  await mirrorMutation("/save", formData);
-  return res;
+export function toggleStar(slug) {
+  store.mutate((d) => {
+    const t = d.tiddlers.find((td) => td.slug === slug);
+    if (!t) return d;
+    return doc.updateTiddler(d, t, { starred: !t.starred }).doc;
+  });
 }
 
-export async function toggleStar(slug) {
-  await persistAndMirror(`/tiddler/${slug}/star`, new URLSearchParams());
+export function completeTickler(slug) {
+  store.mutate((d) => {
+    const t = d.tiddlers.find((td) => td.slug === slug);
+    if (!t) return d;
+    const nextDue = gtd.advanceDueDate(t.due, t.repeat);
+    if (nextDue) return doc.updateTiddler(d, t, { due: nextDue }).doc;
+    const newTags = t.tags.includes("Done") ? t.tags : [...t.tags, "Done"];
+    const completed = gtd.completedDate(t.tags, newTags, t.completed);
+    return doc.updateTiddler(d, t, { tags: newTags, completed }).doc;
+  });
 }
 
-export async function completeTickler(slug) {
-  await persistAndMirror(`/gtd/tickler/${slug}/complete`, new URLSearchParams());
+export function convertType(slug, newType) {
+  store.mutate((d) => {
+    const t = d.tiddlers.find((td) => td.slug === slug);
+    if (!t) return d;
+    const changes = gtd.convertType(t, newType);
+    if (!changes) return d;
+    return doc.updateTiddler(d, t, changes).doc;
+  });
 }
 
-export async function convertType(slug, newType) {
-  await persistAndMirror(`/tiddler/${slug}/convert`, new URLSearchParams({ type: newType }));
+export function deleteTiddler(slug) {
+  store.mutate((d) => doc.deleteTiddler(d, slug));
 }
 
-export async function deleteTiddler(slug) {
-  await persistAndMirror(`/tiddler/${slug}/delete`, new URLSearchParams());
+// The vanilla editor's create-or-update (see static/js/render/editCard.js).
+// Returns the saved tiddler's slug (minted client-side for a new tiddler,
+// via doc.saveTiddler — the same slugify+collision behavior storage.py's
+// save_tiddler has), or null for an empty title (mirrors the server's old
+// abort(400) — nothing to mutate).
+export function saveTiddler(formData) {
+  const slug = formData.get("slug") || null;
+  const title = trimmed(formData, "title");
+  if (!title) return null;
+  const body = formData.get("body") || "";
+  const tags = (formData.get("tags") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  for (const ctx of formData.getAll("context")) if (!tags.includes(ctx)) tags.push(ctx);
+  const project = trimmed(formData, "project");
+  if (project && !tags.includes(project)) tags.push(project);
+  const parent = trimmed(formData, "parent");
+  const dependsOn = trimmed(formData, "depends_on");
+  const due = trimmed(formData, "due");
+  const repeat = trimmed(formData, "repeat");
+  const starred = !!formData.get("starred");
+
+  let newSlug = null;
+  store.mutate((d) => {
+    const existing = slug ? d.tiddlers.find((t) => t.slug === slug) : null;
+    const finalTags = doc.bumpToFutureOnNewDependency(tags, dependsOn, existing ? existing.depends_on : "");
+    const completed = gtd.completedDate(existing ? existing.tags : [], finalTags, existing ? existing.completed : "");
+    const result = doc.saveTiddler(d, {
+      title, body, tags: finalTags, slug, due, repeat, completed,
+      parent, depends_on: dependsOn, starred,
+    });
+    newSlug = result.tiddler.slug;
+    return result.doc;
+  });
+  return newSlug;
 }
 
 // fields: { contexts?: string[], project?: string, dependsOn?: string,
@@ -60,29 +100,59 @@ export async function deleteTiddler(slug) {
 // to the tiddler's type will actually be present (see
 // static/js/render/tiddlerCard.js's readGtdWidgets), matching how the
 // original form only ever rendered the fields relevant to that type.
-export async function updateFields(slug, fields) {
-  const fd = new URLSearchParams();
-  for (const c of fields.contexts || []) fd.append("context", c);
-  if (fields.project !== undefined) fd.set("project", fields.project);
-  if (fields.dependsOn !== undefined) fd.set("depends_on", fields.dependsOn);
-  if (fields.due !== undefined) fd.set("due", fields.due);
-  if (fields.repeat !== undefined) fd.set("repeat", fields.repeat);
-  if (fields.parent !== undefined) fd.set("parent", fields.parent);
-  await persistAndMirror(`/tiddler/${slug}/fields`, fd);
+export function updateFields(slug, fields) {
+  store.mutate((d) => {
+    const t = d.tiddlers.find((td) => td.slug === slug);
+    if (!t) return d;
+    const changes = {};
+    if (gtd.isAction(t) || gtd.isTickler(t)) {
+      const knownContexts = gtd.contextNames(d.tiddlers);
+      const knownProjects = gtd.projectNames(d.tiddlers);
+      let tags = t.tags.filter((tag) => !knownContexts.has(tag) && !knownProjects.has(tag));
+      for (const c of fields.contexts || []) if (!tags.includes(c)) tags.push(c);
+      const project = (fields.project || "").trim();
+      if (project && !tags.includes(project)) tags.push(project);
+      if (gtd.isAction(t)) {
+        const dependsOn = (fields.dependsOn || "").trim();
+        if (dependsOn && dependsOn !== t.depends_on) {
+          tags = [...tags.filter((x) => !gtd.ACTION_STATUSES.includes(x)), "Future"];
+        }
+        changes.depends_on = dependsOn;
+      }
+      if (gtd.isTickler(t)) {
+        changes.due = (fields.due || "").trim();
+        changes.repeat = (fields.repeat || "").trim();
+      }
+      changes.tags = tags;
+      changes.completed = gtd.completedDate(t.tags, tags, t.completed);
+    }
+    if (gtd.isProject(t)) changes.parent = (fields.parent || "").trim();
+    return doc.updateTiddler(d, t, changes).doc;
+  });
 }
 
-// POST /gtd/quickadd — the dashboard panels' inline capture box: a title
-// plus a fixed tag set (the panel's status).
-export async function quickAdd(title, tags) {
-  await persistAndMirror("/gtd/quickadd", new URLSearchParams({ title, tags }));
+// The dashboard panels' inline capture box: a title plus a fixed tag set
+// (the panel's status).
+export function quickAdd(title, tagsStr) {
+  const t = (title || "").trim();
+  if (!t) return;
+  const tags = (tagsStr || "").split(",").map((s) => s.trim()).filter(Boolean);
+  store.mutate((d) => doc.saveTiddler(d, { title: t, body: "", tags }).doc);
 }
 
-// POST /cleanup/delete/<type_name> — the cleanup page's "delete all" button.
-export async function cleanupDelete(typeName) {
-  await persistAndMirror(`/cleanup/delete/${typeName}`, new URLSearchParams());
+// The cleanup page's "delete all" button, for one item type at a time.
+export function cleanupDelete(typeName) {
+  store.mutate((d) => {
+    const matches = gtd.TYPE_MATCHERS[typeName];
+    if (!matches) return d;
+    const old = gtd.oldCompleted(d.tiddlers).filter(matches);
+    let next = d;
+    for (const t of old) next = doc.deleteTiddler(next, t.slug);
+    return next;
+  });
 }
 
-// POST /settings — palette choice. Config, not a tiddler mutation.
-export async function setPalette(palette) {
-  await persistAndMirror("/settings", new URLSearchParams({ palette }));
+// Settings' palette choice. Config, not a tiddler mutation.
+export function setPalette(palette) {
+  store.mutate((d) => ({ ...d, config: { ...d.config, palette } }));
 }

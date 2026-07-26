@@ -111,6 +111,21 @@ def admin_required(view):
     return wrapped
 
 
+def write_disabled(view):
+    """Locks a legacy mutation route now that the client store is the sole
+    writer (see CLAUDE.md's SPA section) — static/js/actions.js mutates the
+    store directly and never calls these anymore; a route wearing this
+    decorator is only still reachable by a direct POST to its URL (e.g. a
+    legacy server-rendered form on a page loaded outside the river). Returns
+    a clear signal rather than silently accepting a write nothing will ever
+    read back (GET /api/doc, the client's boot source, doesn't consult it).
+    Deleted along with the routes themselves in the next commit."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        return jsonify(error="read_only", message="This endpoint no longer accepts writes — the app saves through PUT /api/doc now."), 409
+    return wrapped
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
@@ -511,6 +526,7 @@ def new_tiddler_card():
 
 
 @app.route("/save", methods=["POST"])
+@write_disabled
 def save():
     slug = request.form.get("slug") or None
     title = request.form.get("title", "").strip()
@@ -549,6 +565,7 @@ def save():
 
 
 @app.route("/tiddler/<slug>/fields", methods=["POST"])
+@write_disabled
 def save_gtd_fields(slug):
     """Persist the GTD metadata edited on a tiddler's view page (contexts,
     project, parent, dependency, due/repeat). Uses update_tiddler so title and
@@ -592,6 +609,7 @@ def save_gtd_fields(slug):
 
 
 @app.route("/tiddler/<slug>/star", methods=["POST"])
+@write_disabled
 def toggle_star(slug):
     """Flip the Starred flag on an Action/Project/Tickler (metadata-only)."""
     t = storage.load_tiddler(slug)
@@ -602,6 +620,7 @@ def toggle_star(slug):
 
 
 @app.route("/tiddler/<slug>/convert", methods=["POST"])
+@write_disabled
 def convert_tiddler_type(slug):
     """Switch an Action/Project/Tickler to one of the other two types."""
     t = storage.load_tiddler(slug)
@@ -615,6 +634,7 @@ def convert_tiddler_type(slug):
 
 
 @app.route("/tiddler/<slug>/delete", methods=["POST"])
+@write_disabled
 def delete(slug):
     storage.delete_tiddler(slug)
     return redirect(url_for("index"))
@@ -681,6 +701,7 @@ def gtd_ticklers():
 
 
 @app.route("/gtd/status/<slug>", methods=["POST"])
+@write_disabled
 def gtd_set_status(slug):
     """Direct status-set for the N/W/F/A/S buttons and Done checkbox on
     action and project rows."""
@@ -696,6 +717,7 @@ def gtd_set_status(slug):
 
 
 @app.route("/gtd/tickler/<slug>/complete", methods=["POST"])
+@write_disabled
 def gtd_tickler_complete(slug):
     """Repeating ticklers roll forward to their next due date; one-off
     ('Once') ticklers get tagged Done like any other completed item."""
@@ -715,6 +737,7 @@ def gtd_tickler_complete(slug):
 
 
 @app.route("/gtd/quickadd", methods=["POST"])
+@write_disabled
 def gtd_quickadd():
     """Create an item from just a title plus a fixed set of tags (the panel's
     status), for the inline capture box at the top of each dashboard list."""
@@ -733,6 +756,7 @@ def cleanup():
 
 
 @app.route("/cleanup/delete/<type_name>", methods=["POST"])
+@write_disabled
 def cleanup_delete(type_name):
     if gtd.delete_old_completed(type_name) < 0:
         abort(404)
@@ -740,10 +764,14 @@ def cleanup_delete(type_name):
 
 
 @app.route("/save-all", methods=["POST"])
+@write_disabled
 def save_all():
-    """Flush the in-memory working copy to disk — the sidebar "Save" button.
-    Every other write endpoint only mutates memory; this is where changes are
-    actually persisted."""
+    """Formerly flushed the in-memory working copy to disk for the sidebar
+    Save button. Locked like the other legacy mutation routes (write_disabled
+    short-circuits before this body ever runs) — leaving it reachable would
+    be a real data-loss hazard, not just a dead end: nothing updates
+    in-memory storage anymore, so its flush() would overwrite whatever the
+    client's last PUT /api/doc correctly saved with permanently stale data."""
     storage.flush()
     if request.headers.get("X-Requested-With") == "fetch":
         return ("", 204)  # ajax path: app.js clears the dirty flag itself
@@ -752,14 +780,11 @@ def save_all():
 
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
-    valid = {slug for slug, _ in PALETTES}
     if request.method == "POST":
-        palette = request.form.get("palette", "green")
-        if palette in valid:
-            config = storage.load_config()
-            config["palette"] = palette
-            storage.save_config(config)
-        return redirect(url_for("settings"))
+        # Locked like the other legacy mutation routes (see write_disabled) —
+        # can't share that decorator since this view also serves GET, which
+        # stays open (the full-page settings fallback still needs to render).
+        return jsonify(error="read_only", message="This endpoint no longer accepts writes — the app saves through PUT /api/doc now."), 409
     current = storage.load_config().get("palette", "green")
     return render_template("settings.html", palettes=PALETTES, current=current)
 

@@ -1,7 +1,6 @@
 """Tests for the client-side document API (GET/PUT /api/doc) and the
-boot-doc inlined into the shell — the server-side half of Commit 2 of the
-browser-rendering migration. See static/js/store.js and dualwrite.js for the
-client side."""
+boot-doc inlined into the shell — the server-side half of the
+browser-rendering migration. See static/js/store.js for the client side."""
 
 import json
 
@@ -17,6 +16,22 @@ def _make_member(username="alice", password="s3cret"):
 def _login(client, username="alice", password="s3cret"):
     resp = client.post("/login", data={"username": username, "password": password})
     assert resp.status_code == 302
+
+
+def _put_tiddler(client, slug, title, body="", tags=None):
+    """Add a tiddler to the logged-in client's own document via PUT /api/doc
+    — the only write path left once the legacy mutation routes are locked
+    (see write_disabled in app.py). Needed (instead of the make_tiddler
+    fixture) whenever a test wants the tiddler to land in the *session's*
+    document: make_tiddler calls storage.save_tiddler directly from test
+    code, outside any request context, so it wouldn't see the contextvar
+    the /login request set."""
+    got = client.get("/api/doc").get_json()
+    doc = got["doc"]
+    doc["tiddlers"].append({"slug": slug, "title": title, "body": body, "tags": tags or []})
+    resp = client.put("/api/doc", json={"rev": got["rev"], "doc": doc})
+    assert resp.status_code == 200
+    return resp
 
 
 # --- auth: 401, never a redirect ------------------------------------------
@@ -39,16 +54,12 @@ def test_api_put_unauthenticated_returns_401_json(auth_client):
 def test_api_get_doc_returns_doc_rev_and_user(auth_client):
     _make_member()
     _login(auth_client)
-    # Created via HTTP (not the make_tiddler fixture), so it lands in the doc
-    # the *session* owns — make_tiddler calls storage.save_tiddler directly
-    # from test code, outside any request context, so it wouldn't see the
-    # contextvar the /login request set.
-    auth_client.post("/save", data={"title": "Sample", "body": "", "tags": "Action,Next"})
+    _put_tiddler(auth_client, "sample", "Sample", tags=["Action", "Next"])
     resp = auth_client.get("/api/doc")
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["rev"] == 0
-    assert body["doc"]["rev"] == 0
+    assert body["rev"] == 1
+    assert body["doc"]["rev"] == 1
     assert any(t["title"] == "Sample" for t in body["doc"]["tiddlers"])
     assert body["user"]["username"] == "alice"
     assert body["user"]["role"] == "member"
@@ -171,7 +182,7 @@ def test_api_put_doc_rejects_oversized_payload(auth_client):
 def test_boot_doc_is_inlined_for_authenticated_users(auth_client):
     _make_member()
     _login(auth_client)
-    auth_client.post("/save", data={"title": "Boot Test", "body": "", "tags": "Action,Next"})
+    _put_tiddler(auth_client, "boot-test", "Boot Test", tags=["Action", "Next"])
     html = auth_client.get("/").get_data(as_text=True)
     assert '<script type="application/json" id="boot-doc">' in html
     assert '"Boot Test"' in html
@@ -182,9 +193,7 @@ def test_boot_doc_escapes_embedded_script_close_tag(auth_client):
     # of the inlined <script> tag and truncate the page.
     _make_member()
     _login(auth_client)
-    auth_client.post("/save", data={
-        "title": "Dangerous", "body": "</script><script>window.__pwned = true</script>", "tags": "",
-    })
+    _put_tiddler(auth_client, "dangerous", "Dangerous", body="</script><script>window.__pwned = true</script>")
     html = auth_client.get("/").get_data(as_text=True)
     assert "</script><script>window.__pwned" not in html
     # Only "<" needs escaping to break up the "</script" sequence the HTML

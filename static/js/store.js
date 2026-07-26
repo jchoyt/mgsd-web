@@ -3,14 +3,13 @@
 // base.html), holds it as the working copy, and PUTs it back to
 // /api/doc on save.
 //
-// Migration note (see CLAUDE.md / the migration plan): the store is
-// currently a MIRROR, not the authority — every mutation still goes through
-// a legacy server route first (either directly, for a client-rendered view's
-// own actions.js calls, or replayed by static/js/dualwrite.js for a still-
-// server-rendered view's form submit), and checkDivergence() below proves
-// the replay agrees with what the server actually did. The authority flip
-// (making this the sole writer, with Save/logout PUTing it back) is a later
-// commit.
+// The store is the sole writer: every mutation (static/js/actions.js) goes
+// straight through mutate() below, with no legacy server round-trip. Disk
+// only gets touched in bulk, via save() — wired to the sidebar Save button
+// and to logout in static/app.js. (Earlier in the migration this was a
+// mirror behind a dual-write divergence check, proving gtd.js/doc.js agreed
+// with gtd.py/storage.py while the Python side was still authoritative —
+// deleted along with static/js/dualwrite.js once this flip landed.)
 
 const state = {
   doc: null, // {schema, rev, username, config, tiddlers}
@@ -18,10 +17,8 @@ const state = {
   dirty: false,
 };
 
-// Client-rendered views subscribe here to re-render after any mutation —
-// whether it came from their own actions.js call or was mirrored in by
-// dualwrite.js on behalf of a still-server-rendered view elsewhere. Returns
-// an unsubscribe function.
+// Client-rendered views subscribe here to re-render after any mutation, from
+// any actions.js call anywhere in the app. Returns an unsubscribe function.
 const listeners = new Set();
 export function onChange(fn) {
   listeners.add(fn);
@@ -90,68 +87,4 @@ export async function save() {
   state.doc.rev = body.rev;
   state.dirty = false;
   return body;
-}
-
-// --- dual-write divergence check (temporary migration aid) ---------------
-// Re-fetches the server's live in-memory doc (not disk — GET /api/doc
-// reflects unflushed legacy mutations too) and compares it against what the
-// client-side replay produced. Any diff means gtd.js/doc.js disagrees with
-// gtd.py/storage.py and needs fixing before the rendering flip leans on it.
-// Deleted along with dualwrite.js once the authority flip lands.
-
-function sortedTiddlers(tiddlers) {
-  return [...tiddlers].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
-}
-
-function stripVolatile(t) {
-  // created/modified are wall-clock timestamps stamped independently by the
-  // server (Python, on the legacy write) and the client (JS, on the mirrored
-  // write) — they will almost never match to the second, and that's not a
-  // real divergence. Compare everything else.
-  const { created, modified, ...rest } = t;
-  return rest;
-}
-
-// Order-independent structural equality. Deliberately NOT a JSON.stringify
-// comparison: Flask's jsonify() sorts object keys alphabetically, while a JS
-// object literal keeps insertion order — two semantically identical
-// tiddlers would stringify to different text and falsely report a
-// divergence that was really just a key-order artifact of the comparison
-// itself, not gtd.js/doc.js disagreeing with gtd.py/storage.py.
-function deepEqual(a, b) {
-  if (a === b) return true;
-  if (typeof a !== typeof b || a === null || b === null) return false;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-    return a.every((v, i) => deepEqual(v, b[i]));
-  }
-  if (typeof a === "object") {
-    const ak = Object.keys(a).sort();
-    const bk = Object.keys(b).sort();
-    if (ak.length !== bk.length || !ak.every((k, i) => k === bk[i])) return false;
-    return ak.every((k) => deepEqual(a[k], b[k]));
-  }
-  return a === b;
-}
-
-export async function checkDivergence(label) {
-  if (!window.__MGSD_DUALWRITE_CHECK) return;
-  try {
-    const res = await fetch("/api/doc");
-    if (!res.ok) return;
-    const serverDoc = (await res.json()).doc;
-    const serverTiddlers = sortedTiddlers(serverDoc.tiddlers).map(stripVolatile);
-    const clientTiddlers = sortedTiddlers(state.doc.tiddlers).map(stripVolatile);
-    const tiddlersMatch = deepEqual(serverTiddlers, clientTiddlers);
-    const configMatch = deepEqual(serverDoc.config, state.doc.config);
-    if (!tiddlersMatch || !configMatch) {
-      console.error("[dual-write divergence]", label, {
-        tiddlersMatch, configMatch,
-        server: { tiddlers: sortedTiddlers(serverDoc.tiddlers), config: serverDoc.config },
-        client: { tiddlers: sortedTiddlers(state.doc.tiddlers), config: state.doc.config },
-      });
-    }
-  } catch (err) {
-    console.error("[dual-write divergence check failed]", label, err);
-  }
 }

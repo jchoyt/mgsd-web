@@ -183,15 +183,25 @@ def test_demo_has_no_save_button(auth_client):
     assert b"sidebar-save" not in auth_client.get("/").data  # explicit-save hidden for demo
 
 
-def test_demo_autopersists_without_save(auth_client):
+def test_demo_put_persists_immediately(auth_client):
+    """Demo users have no visible Save button — autosaving them without one
+    is a debounced-PUT feature reserved for a later commit (see CLAUDE.md's
+    SPA section). What already holds true today: PUT /api/doc writes
+    straight to disk for any user, demo included, unlike the legacy
+    mutation routes (POST /gtd/quickadd among them), which are now locked
+    (see write_disabled in app.py) and don't reach storage at all."""
     _build_demo_seed()
     auth_client.get("/demo")
-    auth_client.post("/gtd/quickadd", data={"title": "Auto note", "tags": "Action,Next"})
-    # find the demo doc on disk and confirm the change is already persisted
+    got = auth_client.get("/api/doc").get_json()
+    doc = got["doc"]
+    doc["tiddlers"].append({"slug": "auto-note", "title": "Auto note", "body": "", "tags": ["Action", "Next"]})
+    resp = auth_client.put("/api/doc", json={"rev": got["rev"], "doc": doc})
+    assert resp.status_code == 200
+
     demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
     import json
-    doc = json.loads(demo_path.read_text())
-    assert any(td["title"] == "Auto note" for td in doc["tiddlers"])
+    saved = json.loads(demo_path.read_text())
+    assert any(td["title"] == "Auto note" for td in saved["tiddlers"])
 
 
 def test_demo_logout_deletes_its_doc(auth_client):

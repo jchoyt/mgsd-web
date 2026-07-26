@@ -1,20 +1,18 @@
 /*
- * Progressive-enhancement layer for the GTD pages. Everything here is optional:
- * with JS disabled, the same forms submit normally and every link works. With
- * JS on, status changes and quick-adds happen in place (no full-page reload,
- * scroll position kept), contexts filter client-side, and the keyboard drives
- * the whole list. Nothing here is required for correctness — it's all speed.
+ * The story river SPA (see CLAUDE.md). The client store (static/js/store.js)
+ * is the sole writer: every client-rendered view's mutation goes through
+ * static/js/actions.js straight into store.mutate() — no server round-trip
+ * for the mutation itself. Disk is only touched in bulk, via store.save()
+ * (PUT /api/doc), wired to the sidebar Save button and to logout.
  *
- * Migration note: this is now a module (see base.html's <script type=module>),
- * which is what lets it import store.js/dualwrite.js below. Every mutation
- * still goes through the legacy server routes exactly as before; the
- * mirrorMutation() calls sprinkled through the submit handlers replay the
- * same mutation against the client-side store as a temporary correctness
- * check (see static/js/dualwrite.js) — nothing renders from the store yet.
+ * A handful of legacy server-rendered forms (ajax-form, from the templates
+ * this migration hasn't deleted yet) are still reachable by a *direct* URL
+ * outside the river — their POST routes are now locked to 409 server-side
+ * (app.py), so ajaxSubmit below just reports the failure rather than
+ * pretending it worked. Gone once the dead server surface is deleted.
  */
 import { render } from "./vendor/lit-html/lit-html.js";
 import * as store from "./js/store.js";
-import { mirrorMutation } from "./js/dualwrite.js";
 import { homeView } from "./js/render/home.js";
 import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 import { editCardView } from "./js/render/editCard.js";
@@ -33,12 +31,12 @@ import * as gtd from "./js/gtd.js";
   function main() { return document.querySelector("main.content"); }
 
   // --- dirty tracking / explicit save ----------------------------------
-  // Every mutation now only updates the server's in-memory copy; disk isn't
-  // touched until the sidebar "Save" button POSTs /save-all. `dirty` mirrors
-  // the server's unsaved state so the Save button can flag it and beforeunload
-  // can warn. Seeded from the server on load (data-dirty) so a reload with
-  // still-unsaved changes shows up correctly.
-  var dirty = document.body.dataset.dirty === "true";
+  // `dirty` mirrors store.isDirty(): false on boot (a fresh load always
+  // boots from the doc PUT/save last left on disk, so there's nothing
+  // unsaved yet — see store.js's init()), set by the store.onChange
+  // subscription below whenever any mutation lands, cleared on a
+  // successful Save.
+  var dirty = false;
 
   function saveButton() { return document.querySelector(".sidebar-save"); }
 
@@ -56,27 +54,43 @@ import * as gtd from "./js/gtd.js";
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
       try {
-        await fetch(form.action, { method: "POST", headers: { "X-Requested-With": "fetch" } });
-      } catch (err) { form.submit(); return; }  // fall back to a normal POST
+        await store.save();
+      } catch (err) {
+        if (err.code === "unauthenticated") {
+          alert("Your session has expired — log in again to save. Your changes are kept in this tab until then.");
+        } else if (err.code === "conflict") {
+          alert("Couldn't save: this document changed elsewhere since you loaded it (maybe another tab). Reload to get the latest version before trying again — this save was rejected rather than risk overwriting it.");
+        } else {
+          alert("Save failed: " + err.message);
+        }
+        return;
+      }
       clearDirty();
       flashSaved();
     });
   }
 
   // --- in-place submit + refresh ---------------------------------------
+  // The only remaining users of this are legacy server-rendered forms
+  // (ajax-form) on pages this migration hasn't deleted yet, reachable only
+  // by a direct URL outside the river — see the file header comment.
 
   async function ajaxSubmit(form) {
     var refocusPanel = form.classList.contains("quick-add-form") ? form.dataset.panel : null;
     var flash = form.classList.contains("gtd-widgets");  // field widgets: confirm the autosave
     var fd = new FormData(form);
+    var res;
     try {
-      await fetch(form.action, { method: "POST", body: fd });
+      res = await fetch(form.action, { method: "POST", body: fd });
     } catch (err) {
       form.submit();  // network hiccup: fall back to a normal submit
       return;
     }
-    markDirty();  // change is in the server's memory, not yet on disk
-    await mirrorMutation(form.action, fd);
+    if (!res.ok) {
+      alert("This page can no longer save changes directly — go to the home page to use the current app.");
+      return;
+    }
+    markDirty();
     if (flash) flashSaved();
     await refreshMain(refocusPanel);
   }
@@ -276,9 +290,8 @@ import * as gtd from "./js/gtd.js";
   // #river-empty stays visible below the river. It's rendered client-side
   // from the store (see static/js/render/home.js) — renderHomeView() re-runs
   // on load and whenever the store changes (store.onChange, wired in
-  // initRiver), whether the mutation came from the home view's own controls
-  // (static/js/actions.js) or was mirrored in from a still-server-rendered
-  // view elsewhere (static/js/dualwrite.js). No fetch involved.
+  // initRiver), from any actions.js mutation anywhere in the app. No fetch
+  // involved.
 
   // river.html still server-renders _home.html today (that leftover markup
   // is removed once the server routes it replaces are deleted, later in the
@@ -434,18 +447,16 @@ import * as gtd from "./js/gtd.js";
       else swapToView(t.slug);
     }
     async function handleSave(fd) {
-      var res = await actions.saveTiddler(fd);
-      markDirty();
+      // actions.saveTiddler mutates the store synchronously and mints the
+      // new tiddler's slug itself (no server round-trip, so no redirect to
+      // follow for it anymore) — returns null only for an empty title
+      // (mirrors the old server-side abort(400): nothing to do).
+      var newSlug = actions.saveTiddler(fd);
+      if (!newSlug) return;
       flashSaved();
       if (isNew) {
-        if (!res) return;  // saveTiddler already logged the network failure
-        // /save redirects to the new tiddler's view; fetch follows it, so
-        // res.url carries the freshly-minted slug. Swap the editor for that
-        // tiddler's view card and record it in the hash.
-        var m = res.url.match(/\/tiddler\/([^\/#?]+)$/);
-        if (!m) { location.href = res.url; return; }
-        container.dataset.slug = m[1];
-        await swapToView(m[1]);
+        container.dataset.slug = newSlug;
+        await swapToView(newSlug);
         commitState(true);
       } else {
         await swapToView(t.slug);
@@ -584,9 +595,10 @@ import * as gtd from "./js/gtd.js";
         if (e.defaultPrevented) return;  // an onsubmit confirm() said Cancel
         e.preventDefault();
         var fd = new FormData(f);
-        try { await fetch(f.action, { method: "POST", body: fd }); } catch (err) { return; }
+        var res;
+        try { res = await fetch(f.action, { method: "POST", body: fd }); } catch (err) { return; }
+        if (!res.ok) { alert("This page can no longer save changes directly — go to the home page to use the current app."); return; }
         markDirty();
-        await mirrorMutation(f.action, fd);
         await syncCards();
       });
     });
@@ -598,17 +610,16 @@ import * as gtd from "./js/gtd.js";
     if (close) close.addEventListener("click", function () { removeWithAnim(card, function () { commitState(true); }); });
   }
 
-  // Settings: picking a palette applies it live (on <html>) and saves it.
+  // Settings: picking a palette applies it live (on <html>). Only reachable
+  // today via a direct full-page load of /settings (the river's own
+  // settingsView in dashboards.js handles this with actions.setPalette
+  // instead) — /settings's POST is a locked legacy route now, so this can
+  // no longer actually persist the choice; it stays for the live-preview
+  // feel until the dead server surface goes away.
   function bindPaletteRadios(root) {
     root.querySelectorAll('input[name="palette"]').forEach(function (radio) {
       radio.addEventListener("change", function () {
         document.documentElement.setAttribute("data-theme", radio.value);
-        var form = radio.closest("form");
-        if (form) {
-          var fd = new FormData(form);
-          fetch(form.action, { method: "POST", body: fd }).then(function () { mirrorMutation(form.action, fd); });
-          markDirty();
-        }
       });
     });
   }
@@ -773,14 +784,12 @@ import * as gtd from "./js/gtd.js";
     if (river) {
       renderHomeView();  // home view stays pinned below the river
       // syncCards() re-renders every open river card AND ends with
-      // refreshHome() — one subscription covers "keep everything visible
-      // in sync" for any mutation, whether it came from a client-rendered
-      // view's own actions.js call or was mirrored in by dualwrite.js on
-      // behalf of a still-server-rendered view elsewhere. markDirty() here
-      // too: a client-rendered view's own actions.js calls never go through
-      // ajaxSubmit/handleSave/bindViewCard's fetch handlers (the other
-      // markDirty call sites), so without this the save button silently
-      // stopped reflecting them once rendering moved off the server.
+      // refreshHome() — one subscription covers "keep everything visible in
+      // sync" for any mutation, from any actions.js call anywhere in the
+      // app. markDirty() here too, since that's every mutation there is now
+      // (actions.js is the only writer) — the legacy ajaxSubmit/bindViewCard
+      // call sites mark dirty themselves only because they're a separate,
+      // now largely inert, code path (see the file header comment).
       store.onChange(function () { markDirty(); syncCards(); });
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
@@ -808,10 +817,35 @@ import * as gtd from "./js/gtd.js";
     if (saved) activate(saved);
   }
 
-  // Warn before leaving with changes that live only in the server's memory.
+  // Warn before leaving with changes that live only in this browser tab.
   window.addEventListener("beforeunload", function (e) {
     if (dirty) { e.preventDefault(); e.returnValue = ""; }
   });
+
+  // Save before signing out so a dirty tab doesn't silently lose work —
+  // best-effort: a failed save still lets the user log out (rather than
+  // trap them on the page) but warns them first. A demo account's doc is
+  // deleted on logout regardless, so there's nothing worth saving for it.
+  function initLogout() {
+    document.querySelectorAll(".logout-form").forEach(function (form) {
+      form.addEventListener("submit", async function (e) {
+        var user = store.getUser();
+        if (!user || user.is_demo || !store.isDirty()) return;
+        e.preventDefault();
+        try {
+          await store.save();
+        } catch (err) {
+          alert("Couldn't save your changes before signing out (" + err.code + "). Signing out anyway — they'll be lost.");
+        }
+        // Either way we're proceeding with the navigation now (a failed save
+        // was already reported above) — clear dirty first, or the
+        // beforeunload guard's native "Leave site?" dialog blocks form.submit()
+        // right back (it reads this local flag, not store.isDirty()).
+        clearDirty();
+        form.submit();
+      });
+    });
+  }
 
   store.init();  // load the boot doc, if this page rendered one (see base.html)
   document.addEventListener("keydown", onKey);
@@ -820,6 +854,7 @@ import * as gtd from "./js/gtd.js";
   initSidebarTabs();
   initRiver();
   initSaveButton();
-  updateSaveButton();  // reflect server-seeded dirty state on load
+  initLogout();
+  updateSaveButton();  // reflect dirty state on load (false unless store.init() left something odd)
   bindPaletteRadios(document);  // full-page settings (river cards bind their own)
 })();
