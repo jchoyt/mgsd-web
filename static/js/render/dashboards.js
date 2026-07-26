@@ -9,7 +9,7 @@
 import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
 import * as actions from "../actions.js";
-import { panel, quickAdd, actionRow, projectRow, tickerRow, closeCheckbox, starToggle } from "./macros.js";
+import { panel, quickAdd, actionRow, projectRow, tickerRow, closeCheckbox, starToggle, keyedRows } from "./macros.js";
 
 function closeButton(onClose) {
   return html`<div class="tiddler-actions"><button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button></div>`;
@@ -27,7 +27,7 @@ export function dashboardView(docObj, { onClose, onContextFilter } = {}) {
   const activeProjects = gtd.projects(tiddlers, "Active", "Complete");
 
   const rowsOrEmpty = (items, emptyMsg, rowFn) =>
-    items.length ? items.map(rowFn) : html`<li class="muted-inline">${emptyMsg}</li>`;
+    items.length ? keyedRows(items, rowFn) : html`<li class="muted-inline">${emptyMsg}</li>`;
 
   return html`
     <div class="content-box">
@@ -46,7 +46,7 @@ export function dashboardView(docObj, { onClose, onContextFilter } = {}) {
       ` : ""}
 
       ${ticklersDue.length ? html`
-        ${panel("due now", ticklersDue.length, html`<ul class="gtd-list">${ticklersDue.map(tickerRow)}</ul>`,
+        ${panel("due now", ticklersDue.length, html`<ul class="gtd-list">${keyedRows(ticklersDue, tickerRow)}</ul>`,
           { addTags: "Tickler", addTitle: "new tickler", alert: true })}
         <hr class="section-divider">
       ` : ""}
@@ -91,7 +91,7 @@ export function actionsView(docObj, { onClose } = {}) {
         <hr class="section-divider">
         ${panel(context, group.length, html`
             ${quickAdd(context !== "No context" ? `Action,Next,${context}` : "Action,Next", context)}
-            <ul class="gtd-list">${group.map((t) => actionRow(t, tiddlers, knownProjects, knownContexts))}</ul>
+            <ul class="gtd-list">${keyedRows(group, (t) => actionRow(t, tiddlers, knownProjects, knownContexts))}</ul>
           `)}
       `) : html`
         <hr class="section-divider">
@@ -108,7 +108,7 @@ export function projectsView(docObj, { onClose } = {}) {
   const active = gtd.projects(tiddlers, "Active");
   const someday = gtd.projects(tiddlers, "Someday/Maybe");
   const complete = gtd.projects(tiddlers, "Complete");
-  const rowsOrEmpty = (items, emptyMsg) => items.length ? items.map(projectRow) : html`<li class="muted-inline">${emptyMsg}</li>`;
+  const rowsOrEmpty = (items, emptyMsg) => items.length ? keyedRows(items, projectRow) : html`<li class="muted-inline">${emptyMsg}</li>`;
 
   return html`
     <div class="content-box">
@@ -148,7 +148,7 @@ export function ticklersView(docObj, { onClose } = {}) {
   const tiddlers = docObj.tiddlers;
   const due = gtd.ticklersDue(tiddlers);
   const upcoming = gtd.ticklersUpcoming(tiddlers);
-  const rowsOrEmpty = (items, emptyMsg) => items.length ? items.map(tickerRow) : html`<li class="muted-inline">${emptyMsg}</li>`;
+  const rowsOrEmpty = (items, emptyMsg) => items.length ? keyedRows(items, tickerRow) : html`<li class="muted-inline">${emptyMsg}</li>`;
 
   return html`
     <div class="content-box">
@@ -196,7 +196,7 @@ export function cleanupView(docObj, { onClose } = {}) {
           </h2>
           <ul class="gtd-list">
             ${items.map((t) => html`
-              <li class="gtd-row">
+              <li class="gtd-row" data-slug=${t.slug}>
                 <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
                 <span class="tickler-due">done ${t.completed}</span>
               </li>`)}

@@ -6,7 +6,7 @@
 
 import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
-import { panel, projectGroup, tickerRow } from "./macros.js";
+import { panel, projectGroup, tickerRow, keyedRows } from "./macros.js";
 
 function sum(grouped) {
   return Object.values(grouped).reduce((total, items) => total + items.length, 0);
@@ -44,7 +44,7 @@ export function homeView(doc, { onClose } = {}) {
       <div class="home-columns">
         <div class="home-col">
           ${ticklersDue.length ? html`
-            ${panel("ticklers", null, html`<ul class="gtd-list">${ticklersDue.map(tickerRow)}</ul>`,
+            ${panel("ticklers", null, html`<ul class="gtd-list">${keyedRows(ticklersDue, tickerRow)}</ul>`,
               { addTags: "Tickler", addTitle: "new tickler" })}
             <hr class="section-divider">
           ` : ""}

@@ -25,7 +25,14 @@ import * as gtd from "./js/gtd.js";
   "use strict";
 
   var activeContext = "";   // current context filter ("" = show all), kept across refreshes
-  var cursorIndex = -1;     // keyboard row cursor into the visible rows
+  // Keyboard row cursor, tracked by the tiddler slug under it rather than a raw
+  // index into visibleRows(). Rows come from every visible .gtd-row on the page
+  // (the pinned home view plus any open cards), a list whose length and order
+  // changes whenever a card opens/closes or a status change removes a row from
+  // one of the panels — a plain index goes stale across any of those and ends
+  // up highlighting (or acting on) the wrong row. null = no cursor yet, or the
+  // previously-cursored row no longer exists.
+  var cursorSlug = null;
 
   function main() { return document.querySelector("main.content"); }
 
@@ -141,24 +148,48 @@ import * as gtd from "./js/gtd.js";
     });
   }
 
-  function highlightCursor(rows) {
+  // Where cursorSlug currently sits in `rows`, or -1 if it's unset or that
+  // row isn't in the list anymore (closed card, filtered out, or removed by
+  // a status change).
+  function cursorIndexIn(rows) {
+    if (cursorSlug == null) return -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].dataset.slug === cursorSlug) return i;
+    }
+    return -1;
+  }
+
+  function highlightCursor(rows, index) {
     document.querySelectorAll(".gtd-row.row-cursor").forEach(function (r) {
       r.classList.remove("row-cursor");
     });
-    var row = rows[cursorIndex];
-    if (row) { row.classList.add("row-cursor"); row.scrollIntoView({ block: "nearest" }); }
+    var row = rows[index];
+    if (row) { row.classList.add("row-cursor"); cursorSlug = row.dataset.slug || null; row.scrollIntoView({ block: "nearest" }); }
+    else { cursorSlug = null; }
   }
 
   function moveCursor(delta, rows) {
     if (!rows.length) return;
-    cursorIndex = Math.max(0, Math.min(rows.length - 1, (cursorIndex < 0 ? 0 : cursorIndex + delta)));
-    highlightCursor(rows);
+    var current = cursorIndexIn(rows);
+    var next = current < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, current + delta));
+    highlightCursor(rows, next);
   }
 
   function cursorRow(rows) {
     if (!rows.length) return null;
-    if (cursorIndex < 0) { cursorIndex = 0; highlightCursor(rows); }
-    return rows[cursorIndex];
+    var index = cursorIndexIn(rows);
+    if (index < 0) { index = 0; highlightCursor(rows, index); }
+    return rows[index];
+  }
+
+  // Opening or closing a card changes which rows exist well beyond whatever
+  // the cursor was last on — start the next j/k fresh rather than resuming
+  // at a position that may now point at an unrelated row.
+  function resetCursor() {
+    cursorSlug = null;
+    document.querySelectorAll(".gtd-row.row-cursor").forEach(function (r) {
+      r.classList.remove("row-cursor");
+    });
   }
 
   function clickIn(rows, selector) {
@@ -304,6 +335,7 @@ import * as gtd from "./js/gtd.js";
     river.insertBefore(card, river.firstChild);
     card.classList.add("card-enter");
     setTimeout(function () { card.classList.remove("card-enter"); }, 260);
+    resetCursor();
   }
 
   // Fade a card out, then remove it and run `done`.
@@ -313,6 +345,7 @@ import * as gtd from "./js/gtd.js";
     card.classList.add("card-leave");
     card.addEventListener("transitionend", finish, { once: true });
     setTimeout(finish, 300);
+    resetCursor();
   }
 
   // Each open card serializes to a token: a slug for a tiddler, or "~" + encoded
@@ -363,6 +396,7 @@ import * as gtd from "./js/gtd.js";
       prev = card;
     }
     updateEmpty();
+    resetCursor();
   }
 
   // Client-rendered tiddler card (see static/js/render/tiddlerCard.js). Its

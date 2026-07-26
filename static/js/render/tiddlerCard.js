@@ -12,7 +12,7 @@ import * as gtd from "../gtd.js";
 import * as doc from "../doc.js";
 import * as wikitext from "../wikitext.js";
 import * as actions from "../actions.js";
-import { closeCheckbox, starToggle, actionRow } from "./macros.js";
+import { closeCheckbox, starToggle, actionRow, keyedRows } from "./macros.js";
 
 // Reads the CURRENT state of every gtd-widgets control from the DOM — same
 // idea as FormData(form) in the original, since these controls no longer
@@ -197,7 +197,7 @@ export function tiddlerCardView(t, tiddlers, { onClose } = {}) {
               return html`
                 <div class="project-actions-group">
                   <h3>${status} <span class="panel-count">${items.length}</span></h3>
-                  <ul class="gtd-list">${items.map((a) => actionRow(a, tiddlers, knownProjects, knownContexts, true))}</ul>
+                  <ul class="gtd-list">${keyedRows(items, (a) => actionRow(a, tiddlers, knownProjects, knownContexts, true))}</ul>
                 </div>`;
             })}
             ${projectActionTotal === 0 ? html`<p class="muted-inline">No actions assigned to this project yet.</p>` : ""}

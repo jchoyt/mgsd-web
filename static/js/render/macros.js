@@ -14,9 +14,22 @@
 // complete) get their own handler, via actions.js.
 
 import { html } from "../../vendor/lit-html/lit-html.js";
+import { repeat } from "../../vendor/lit-html/directives/repeat.js";
 import * as gtd from "../gtd.js";
 import * as doc from "../doc.js";
 import * as actions from "../actions.js";
+
+// A row's DOM identity must follow its tiddler (keyed by slug), not its
+// position in the list. Without this, a status-change checkbox click that
+// removes the row from its list (e.g. Next -> Done drops it off a "next
+// actions" panel) lets lit-html reuse that DOM node — checked state and all
+// — for whatever item shifts into that slot next, since the browser's own
+// click-driven toggle of .checked happens outside lit's dirty-checking.
+// repeat() keys nodes by slug so a removed tiddler's node is actually
+// removed instead of silently relabeled.
+export function keyedRows(items, rowFn) {
+  return repeat(items, (t) => t.slug, rowFn);
+}
 
 // The "close" control shared by the detail view, listing cards, and tickler
 // rows: one checkbox that marks a GTD item done/complete. Renders nothing for
@@ -100,7 +113,7 @@ export function actionRow(t, tiddlers, knownProjects, knownContexts, hideProject
   const otherTags = t.tags.filter((tag) => !exclude.has(tag));
 
   return html`
-    <li class="gtd-row" data-contexts=${ctxTags.join("|")}>
+    <li class="gtd-row" data-slug=${t.slug} data-contexts=${ctxTags.join("|")}>
       <label class="done-checkbox" title=${status === "Done" ? "Mark not done" : "Mark complete"}>
         <input type="checkbox" .checked=${status === "Done"}
                @change=${() => actions.setStatus(t.slug, status === "Done" ? "Next" : "Done")}>
@@ -138,7 +151,7 @@ export function projectRow(t) {
   const otherTags = t.tags.filter((tag) => !PROJECT_OWN_TAGS.has(tag));
 
   return html`
-    <li class="gtd-row">
+    <li class="gtd-row" data-slug=${t.slug}>
       <label class="done-checkbox" title=${status === "Complete" ? "Mark not complete" : "Mark complete"}>
         <input type="checkbox" .checked=${status === "Complete"}
                @change=${() => actions.setStatus(t.slug, status === "Complete" ? "Active" : "Complete")}>
@@ -189,7 +202,7 @@ export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, em
         <span class="panel-count">${items.length}</span>
       </h3>
       <ul class="gtd-list">
-        ${items.map((t) => actionRow(t, tiddlers, knownProjects, knownContexts, true))}
+        ${keyedRows(items, (t) => actionRow(t, tiddlers, knownProjects, knownContexts, true))}
       </ul>
     </div>`);
 }
@@ -198,7 +211,7 @@ export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, em
 // title, repeat badge, due date (overdue-flagged).
 export function tickerRow(t) {
   return html`
-    <li class="gtd-row tickler-row">
+    <li class="gtd-row tickler-row" data-slug=${t.slug}>
       ${closeCheckbox(t)}
       ${starToggle(t)}
       <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
