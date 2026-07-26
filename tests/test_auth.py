@@ -309,3 +309,17 @@ def test_demo_visit_sweeps_idle_demos(auth_client):
     os.utime(storage._doc_path("demo-stale"), (stale, stale))
     auth_client.get("/demo")  # triggers sweep_demo()
     assert not storage._doc_path("demo-stale").exists()
+
+
+def test_demo_request_touches_its_doc_even_without_a_write(auth_client):
+    """A demo autosaves on a client-side debounce (see static/app.js) — a
+    request that doesn't happen to save anything shouldn't look idle to
+    sweep_demo's mtime check regardless (before_request touches it)."""
+    _build_demo_seed()
+    auth_client.get("/demo")
+    demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
+    stale = time.time() - 10_000
+    os.utime(demo_path, (stale, stale))
+
+    auth_client.get("/")  # a plain read — no PUT /api/doc involved
+    assert demo_path.stat().st_mtime > stale

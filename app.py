@@ -61,6 +61,12 @@ def _select_user_and_gate():
     # Thread the acting user into storage for this request, then enforce login.
     if current_user.is_authenticated:
         storage.set_current_user(current_user.username)
+        if current_user.is_demo:
+            # Demo autosave (static/app.js) only touches disk when there's
+            # something to save; a demo that's just reading for a while
+            # would otherwise look idle to sweep_demo and get swept
+            # mid-session. Decouple liveness from writes.
+            storage.touch_doc(current_user.username)
     else:
         storage.set_current_user(storage.DEFAULT_USER)
 

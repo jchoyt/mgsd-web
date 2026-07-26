@@ -187,3 +187,19 @@ def test_sweep_demo_ignores_real_accounts():
 
     storage.sweep_demo(idle_seconds=7200)
     assert storage._doc_path("realuser").exists()  # no demo- prefix, untouched
+
+
+def test_touch_doc_bumps_mtime_without_rewriting_content():
+    storage.create_empty_doc("demo-active")
+    path = storage._doc_path("demo-active")
+    before_bytes = path.read_bytes()
+    stale = time.time() - 10_000
+    os.utime(path, (stale, stale))
+
+    storage.touch_doc("demo-active")
+    assert path.stat().st_mtime > stale
+    assert path.read_bytes() == before_bytes  # content untouched, only mtime
+
+
+def test_touch_doc_missing_file_is_a_noop():
+    storage.touch_doc("nobody-here")  # must not raise

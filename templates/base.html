@@ -3,6 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Palette FOUC guard — the only inline script in the app. The server can
+       only render data-theme from the last *saved* palette (inject_palette,
+       app.py); if a palette change hasn't been saved yet, actions.setPalette
+       mirrors it to localStorage (keyed by username) so this can apply it
+       before first paint instead of flashing the old color for an instant. -->
+  <script>
+    (function () {
+      try {
+        var user = {{ (current_user.username if current_user.is_authenticated else "") | tojson }};
+        var stored = user && localStorage.getItem("mgsd-palette:" + user);
+        if (stored) document.documentElement.setAttribute("data-theme", stored);
+      } catch (e) {}
+    })();
+  </script>
   <title>{% block title %}mGSD web{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">

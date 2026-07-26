@@ -47,24 +47,54 @@ import * as gtd from "./js/gtd.js";
   function markDirty() { dirty = true; updateSaveButton(); }
   function clearDirty() { dirty = false; updateSaveButton(); }
 
+  // A save conflict (409: someone/something else saved since this tab
+  // loaded its copy — e.g. another tab, or a reconnect after an expired
+  // session) always offers a way out that can't lose data, alongside the
+  // two that pick a side. This app has no custom modal UI (see CLAUDE.md),
+  // so it's a native prompt() rather than a designed dialog.
+  async function resolveConflict(err) {
+    var choice = (window.prompt(
+      "Couldn't save — this document changed elsewhere (maybe another tab) and is now at rev " + err.serverRev + ".\n\n" +
+      "Type one of these and press OK:\n" +
+      "  reload — discard your local changes and load the newer version\n" +
+      "  overwrite — save your version over theirs anyway (loses their changes)\n" +
+      "  download — download your version as a backup first, then decide\n",
+      "download"
+    ) || "").trim().toLowerCase();
+
+    if (choice === "download") {
+      downloadDocBlob(store.getDoc(), store.getUser());
+      return resolveConflict(err);  // ask again now that a backup exists
+    }
+    if (choice === "reload") { location.reload(); return false; }
+    if (choice === "overwrite") { store.overwriteRev(err.serverRev); return true; }
+    return false;  // cancelled or unrecognized: leave it unsaved
+  }
+
+  // Runs store.save(), handling auth/conflict/other failures. Returns true
+  // on a successful save (including one that resolved a conflict).
+  async function attemptSave() {
+    try {
+      await store.save();
+    } catch (err) {
+      if (err.code === "unauthenticated") {
+        alert("Your session has expired — log in again to save. Your changes are kept in this tab until then.");
+        return false;
+      }
+      if (err.code === "conflict") {
+        return (await resolveConflict(err)) ? attemptSave() : false;
+      }
+      alert("Save failed: " + err.message);
+      return false;
+    }
+    return true;
+  }
+
   function initSaveButton() {
     var btn = saveButton();
     if (!btn) return;
     btn.addEventListener("click", async function () {
-      try {
-        await store.save();
-      } catch (err) {
-        if (err.code === "unauthenticated") {
-          alert("Your session has expired — log in again to save. Your changes are kept in this tab until then.");
-        } else if (err.code === "conflict") {
-          alert("Couldn't save: this document changed elsewhere since you loaded it (maybe another tab). Reload to get the latest version before trying again — this save was rejected rather than risk overwriting it.");
-        } else {
-          alert("Save failed: " + err.message);
-        }
-        return;
-      }
-      clearDirty();
-      flashSaved();
+      if (await attemptSave()) { clearDirty(); flashSaved(); }
     });
   }
 
@@ -680,6 +710,23 @@ import * as gtd from "./js/gtd.js";
     });
   }
 
+  // Demo accounts have no visible Save button (explicit save doesn't fit an
+  // account that's deleted on logout anyway) — autosave on a short debounce
+  // instead, so a demo's work survives a reload mid-session. Coalesces
+  // rapid successive mutations into one PUT; best-effort (a failed
+  // autosave just tries again on the next mutation, no user-facing error —
+  // this is a convenience, not a guarantee, for an ephemeral account).
+  var demoAutosaveTimer = null;
+  function scheduleDemoAutosave() {
+    var user = store.getUser();
+    if (!user || !user.is_demo) return;
+    if (demoAutosaveTimer) clearTimeout(demoAutosaveTimer);
+    demoAutosaveTimer = setTimeout(function () {
+      demoAutosaveTimer = null;
+      store.save().then(clearDirty).catch(function () {});
+    }, 2000);
+  }
+
   function initRiver() {
     river = document.getElementById("river");
     initLinkInterception();  // links work from any page (dashboards → /#slug)
@@ -691,7 +738,7 @@ import * as gtd from "./js/gtd.js";
       // sync" for any mutation, from any actions.js call anywhere in the app
       // (the store's only writer now). markDirty()/renderSidebarTags() here
       // too, since there's no other write path left to hang them off of.
-      store.onChange(function () { markDirty(); syncCards(); renderSidebarTags(); });
+      store.onChange(function () { markDirty(); syncCards(); renderSidebarTags(); scheduleDemoAutosave(); });
       reconcile();  // build the river from the URL
       window.addEventListener("popstate", function () { reconcile(); });  // back/forward
     }
@@ -733,15 +780,12 @@ import * as gtd from "./js/gtd.js";
         var user = store.getUser();
         if (!user || user.is_demo || !store.isDirty()) return;
         e.preventDefault();
-        try {
-          await store.save();
-        } catch (err) {
-          alert("Couldn't save your changes before signing out (" + err.code + "). Signing out anyway — they'll be lost.");
-        }
-        // Either way we're proceeding with the navigation now (a failed save
-        // was already reported above) — clear dirty first, or the
-        // beforeunload guard's native "Leave site?" dialog blocks form.submit()
-        // right back (it reads this local flag, not store.isDirty()).
+        var saved = await attemptSave();  // same reload/overwrite/download flow as the Save button
+        if (!saved && !confirm("Your changes weren't saved. Sign out anyway and lose them?")) return;
+        // Either way we're proceeding with the navigation now — clear dirty
+        // first, or the beforeunload guard's native "Leave site?" dialog
+        // blocks form.submit() right back (it reads this local flag, not
+        // store.isDirty()).
         clearDirty();
         form.submit();
       });
@@ -754,21 +798,24 @@ import * as gtd from "./js/gtd.js";
   // this can include not-yet-saved edits the same way that route promised
   // to). Delegated so it works whether the button arrived via a direct
   // full-page load of /account or was fetched into a river view card.
+  // Also reused by the save-conflict flow's "download mine" option below.
+  function downloadDocBlob(d, user) {
+    if (!d) return;
+    var blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = (user ? user.username : d.username || "export") + "-mgsd.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function initAccountExport() {
     document.addEventListener("click", function (e) {
       if (!e.target.closest(".account-export-btn")) return;
-      var d = store.getDoc();
-      var user = store.getUser();
-      if (!d) return;
-      var blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = (user ? user.username : d.username || "export") + "-mgsd.json";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      downloadDocBlob(store.getDoc(), store.getUser());
     });
   }
 

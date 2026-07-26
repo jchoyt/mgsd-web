@@ -234,6 +234,18 @@ def doc_exists(username: str) -> bool:
     return _doc_path(username).exists()
 
 
+def touch_doc(username: str) -> None:
+    """Bump a doc file's mtime without rewriting its content. Demo users
+    autosave on a debounce (see static/app.js), so an active demo that's
+    only reading — not mutating — for a while would otherwise look idle to
+    sweep_demo below and get swept mid-session; called from every request
+    for a demo user (app.py's before_request) to decouple liveness from
+    writes."""
+    path = _doc_path(username)
+    if path.exists():
+        path.touch()
+
+
 def sweep_demo(idle_seconds: int = 7200, cap: int = 50) -> int:
     """Delete ephemeral demo documents (username starts with DEMO_PREFIX) that
     have been idle longer than idle_seconds, keyed on file mtime so an active

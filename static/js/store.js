@@ -57,6 +57,14 @@ export function mutate(fn) {
   return state.doc;
 }
 
+// Force the local doc's rev to match the server's after a conflict the user
+// explicitly chose to resolve by overwriting — the next save() then
+// succeeds (compare-and-swap only checks rev; the tiddlers/config the user
+// already has in the browser are what gets written).
+export function overwriteRev(serverRev) {
+  if (state.doc) state.doc.rev = serverRev;
+}
+
 export async function save() {
   const res = await fetch("/api/doc", {
     method: "PUT",

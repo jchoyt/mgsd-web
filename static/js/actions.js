@@ -152,7 +152,16 @@ export function cleanupDelete(typeName) {
   });
 }
 
-// Settings' palette choice. Config, not a tiddler mutation.
+// Settings' palette choice. Config, not a tiddler mutation. Also mirrored to
+// localStorage (keyed by username) so base.html's inline <head> script can
+// apply it before first paint on the next load even if this change hasn't
+// been saved yet — the server can only render <html data-theme> from the
+// last-saved disk copy, and without this mirror an unsaved palette change
+// would flash the old color for an instant on reload.
 export function setPalette(palette) {
   store.mutate((d) => ({ ...d, config: { ...d.config, palette } }));
+  try {
+    const user = store.getUser();
+    if (user) localStorage.setItem("mgsd-palette:" + user.username, palette);
+  } catch (e) { /* localStorage unavailable (private mode, etc.) — server render still applies */ }
 }
