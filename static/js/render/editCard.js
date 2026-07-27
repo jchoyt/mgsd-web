@@ -10,6 +10,7 @@ import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
 
 const REPEAT_OPTIONS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Yearly"];
+const STATUS_RADIOS = ["Next", "Waiting For", "Future"];
 
 // t: existing Tiddler, or null for a brand-new one. prefillTags: the tag
 // list a new tiddler starts with (ignored when t is set — see
@@ -20,11 +21,20 @@ export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClo
   const knownProjects = [...gtd.projectNames(tiddlers)].sort();
   const knownActions = [...gtd.actionNames(tiddlers)].sort();
   const selectedProject = tagList.find((tag) => knownProjects.includes(tag)) || "";
-  const otherTags = tagList.filter((tag) => !knownContexts.includes(tag) && tag !== selectedProject);
 
   const isProject = tagList.includes("Project");
   const isAction = tagList.includes("Action");
   const isTickler = tagList.includes("Tickler");
+
+  // A brand-new action gets its own status control (mirrors the view page's
+  // radios, see tiddlerCard.js) instead of leaving Next/Waiting For/Future
+  // sitting in the raw tags text — pull whichever's present out of
+  // otherTags, same as `selectedProject` already is, so there's one source
+  // of truth for it. null for an existing edit (no status control there —
+  // status stays part of the free-text tags, same as before) or a new
+  // non-action, so the exclusion below is a no-op in both those cases.
+  const initialStatus = (!t && isAction) ? (STATUS_RADIOS.find((s) => tagList.includes(s)) || "Next") : null;
+  const otherTags = tagList.filter((tag) => !knownContexts.includes(tag) && tag !== selectedProject && tag !== initialStatus);
 
   const placeholder = isProject ? "Project name" : isAction ? "Action name" : isTickler ? "Tickler name" : "Tiddler title";
 
@@ -57,9 +67,6 @@ export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClo
         <input class="title-input" type="text" name="title" placeholder=${placeholder}
                .value=${t ? t.title : ""} required autofocus>
 
-        <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
-               .value=${otherTags.join(", ")}>
-
         ${!t && (isProject || isAction || isTickler) ? html`
           <div class="gtd-fields-group">
             ${isProject ? html`
@@ -79,7 +86,7 @@ export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClo
                 <label>project
                   <select name="project">
                     <option value="">— none —</option>
-                    ${knownProjects.map((p) => html`<option value=${p}>${p}</option>`)}
+                    ${knownProjects.map((p) => html`<option value=${p} ?selected=${p === selectedProject}>${p}</option>`)}
                   </select>
                 </label>
               </div>
@@ -94,6 +101,15 @@ export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClo
                   </select>
                 </label>
                 <span class="gtd-fields-hint">setting this starts the action in Future</span>
+              </div>
+            ` : ""}
+
+            ${isAction ? html`
+              <div class="gtd-fields">
+                <span class="gtd-fields-label">status</span>
+                ${STATUS_RADIOS.map((s) => html`
+                  <label><input type="radio" name="status" value=${s} ?checked=${s === initialStatus}> ${s}</label>
+                `)}
               </div>
             ` : ""}
 
@@ -134,6 +150,9 @@ export function editCardView(t, tiddlers, prefillTags, { onSave, onCancel, onClo
           Action / Project / Context / Tickler type and status live in the tags;
           contexts, project, dependency and dates are edited on the tiddler itself.` : ""}
         </div>
+
+        <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
+               .value=${otherTags.join(", ")}>
 
         <div class="editor-actions">
           <button type="submit" class="primary">save</button>

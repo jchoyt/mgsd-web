@@ -74,6 +74,10 @@ export function saveTiddler(formData) {
   for (const ctx of formData.getAll("context")) if (!tags.includes(ctx)) tags.push(ctx);
   const project = trimmed(formData, "project");
   if (project && !tags.includes(project)) tags.push(project);
+  // Only present for a brand-new action (see editCard.js's status radios) —
+  // absent otherwise, so this is a no-op for every other save path.
+  const status = trimmed(formData, "status");
+  if (status && !tags.includes(status)) tags.push(status);
   const parent = trimmed(formData, "parent");
   const dependsOn = trimmed(formData, "depends_on");
   const due = trimmed(formData, "due");

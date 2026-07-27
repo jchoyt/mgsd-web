@@ -35,6 +35,9 @@ function onWidgetChange(slug, e) {
   actions.updateFields(slug, readGtdWidgets(root));
 }
 
+// Also the statuses worth a quick-add "+" on a project's own action groups —
+// "Done" is excluded there since there's no reason to quick-create an
+// already-done action.
 const STATUS_RADIOS = ["Next", "Waiting For", "Future"];
 
 export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } = {}) {
@@ -71,6 +74,13 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
   if (isProject) {
     projectActions = gtd.groupActionsByStatus(gtd.actionsForProject(tiddlers, t.title));
     projectActionTotal = Object.values(projectActions).reduce((sum, items) => sum + items.length, 0);
+  }
+
+  // "+" next to an actions-group header — opens the full new-action form
+  // pre-tagged with this project and the given status.
+  function projectAddLink(status, title) {
+    const tags = encodeURIComponent(`Action,${t.title},${status}`);
+    return html`<a class="panel-add" href="/new?tags=${tags}" title=${title}>+</a>`;
   }
 
   function onConvert(target) {
@@ -192,17 +202,23 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
         ${projectActions !== null ? html`
           <hr class="section-divider">
           <section class="gtd-panel project-actions">
-            <h2>Actions <span class="panel-count">${projectActionTotal}</span></h2>
+            <h2>Actions <span class="panel-count">${projectActionTotal}</span>
+              ${projectAddLink("Next", "new next action for this project")}
+            </h2>
             ${gtd.ACTION_STATUSES.map((status) => {
               const items = projectActions[status];
-              if (!items || !items.length) return "";
+              const quickAddable = STATUS_RADIOS.includes(status);
+              if (!quickAddable && !items.length) return "";
               return html`
                 <div class="project-actions-group">
-                  <h3>${status} <span class="panel-count">${items.length}</span></h3>
-                  <ul class="gtd-list">${keyedRows(items, (a) => actionRow(a, tiddlers, knownProjects, knownContexts, true))}</ul>
+                  <h3>${status} <span class="panel-count">${items.length}</span>
+                    ${quickAddable ? projectAddLink(status, `new ${status.toLowerCase()} action for this project`) : ""}
+                  </h3>
+                  <ul class="gtd-list">${items.length
+                    ? keyedRows(items, (a) => actionRow(a, tiddlers, knownProjects, knownContexts, true))
+                    : html`<li class="muted-inline">nothing here yet</li>`}</ul>
                 </div>`;
             })}
-            ${projectActionTotal === 0 ? html`<p class="muted-inline">No actions assigned to this project yet.</p>` : ""}
           </section>
         ` : ""}
 
