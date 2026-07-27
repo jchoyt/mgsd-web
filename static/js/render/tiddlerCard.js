@@ -73,9 +73,10 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
   let projectActionTotal = 0;
   let projectTicklers = null;
   if (isProject) {
-    projectActions = gtd.groupActionsByStatus(gtd.actionsForProject(tiddlers, t.title));
+    projectActions = gtd.groupActionsByStatus(
+      gtd.actionsForProject(tiddlers, t.title).filter((a) => gtd.actionStatus(a) !== "Done"));
     projectActionTotal = Object.values(projectActions).reduce((sum, items) => sum + items.length, 0);
-    projectTicklers = gtd.ticklersForProject(tiddlers, t.title);
+    projectTicklers = gtd.ticklersForProject(tiddlers, t.title).filter((tk) => !tk.tags.includes("Done"));
   }
 
   // "+" next to a project's Actions/Ticklers group header — opens the full
