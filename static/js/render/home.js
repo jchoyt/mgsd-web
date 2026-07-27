@@ -10,10 +10,6 @@ import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
 import { panel, projectGroup, tickerRow, keyedRows } from "./macros.js";
 
-function sum(grouped) {
-  return Object.values(grouped).reduce((total, items) => total + items.length, 0);
-}
-
 export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
   const tiddlers = doc.tiddlers;
   // Sets, not sorted arrays: actionRow only ever does membership tests
@@ -46,20 +42,20 @@ export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
       <div class="home-columns">
         <div class="home-col">
           ${ticklersDue.length ? html`
-            ${panel("ticklers", null, html`<ul class="gtd-list">${keyedRows(ticklersDue, tickerRow)}</ul>`,
+            ${panel("ticklers", html`<ul class="gtd-list">${keyedRows(ticklersDue, tickerRow)}</ul>`,
               { addTags: "Tickler", addTitle: "new tickler" })}
             <hr class="section-divider">
           ` : ""}
 
-          ${panel("next actions", sum(nextGrouped), group(nextGrouped, "nothing next"),
+          ${panel("next actions", group(nextGrouped, "nothing next"),
             { addTags: "Action,Next", addTitle: "new next action" })}
         </div>
 
         <div class="home-col">
-          ${panel("future", sum(futureGrouped), group(futureGrouped, "nothing on the back burner"),
+          ${panel("future", group(futureGrouped, "nothing on the back burner"),
             { addTags: "Action,Future", addTitle: "new future action" })}
           <hr class="section-divider">
-          ${panel("waiting for", sum(waitingGrouped), group(waitingGrouped, "not waiting on anything"),
+          ${panel("waiting for", group(waitingGrouped, "not waiting on anything"),
             { addTags: "Action,Waiting For", addTitle: "new waiting-for action" })}
         </div>
       </div>
