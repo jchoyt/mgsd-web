@@ -50,26 +50,26 @@ export function dashboardView(docObj, { onClose, onContextFilter, onMoveUp, onMo
       ` : ""}
 
       ${ticklersDue.length ? html`
-        ${panel("due now", ticklersDue.length, html`<ul class="gtd-list">${keyedRows(ticklersDue, tickerRow)}</ul>`,
+        ${panel("due now", html`<ul class="gtd-list">${keyedRows(ticklersDue, tickerRow)}</ul>`,
           { addTags: "Tickler", addTitle: "new tickler", alert: true })}
         <hr class="section-divider">
       ` : ""}
 
-      ${panel("next actions", nextActions.length, html`
+      ${panel("next actions", html`
           ${quickAdd("Action,Next", "next")}
           <ul class="gtd-list">${rowsOrEmpty(nextActions.slice(0, 8), "nothing next", (t) => actionRow(t, tiddlers, knownProjects, knownContexts))}</ul>
         `, { addTags: "Action,Next", addTitle: "open full form for a new next action", viewAll: "/gtd/actions?status=Next" })}
 
       <hr class="section-divider">
 
-      ${panel("waiting for", waitingActions.length, html`
+      ${panel("waiting for", html`
           ${quickAdd("Action,Waiting For", "waiting")}
           <ul class="gtd-list">${rowsOrEmpty(waitingActions.slice(0, 8), "not waiting on anything", (t) => actionRow(t, tiddlers, knownProjects, knownContexts))}</ul>
         `, { addTags: "Action,Waiting For", addTitle: "open full form for a new waiting-for action", viewAll: `/gtd/actions?status=${encodeURIComponent("Waiting For")}` })}
 
       <hr class="section-divider">
 
-      ${panel("active projects", activeProjects.length, html`
+      ${panel("active projects", html`
           ${quickAdd("Project,Active", "active-projects")}
           <ul class="gtd-list">${rowsOrEmpty(activeProjects.slice(0, 8), "no active projects", projectRow)}</ul>
         `, { addTags: "Project,Active", addTitle: "open full form for a new active project", viewAll: "/gtd/projects?status=Active" })}
@@ -93,7 +93,7 @@ export function actionsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
 
       ${entries.length ? entries.map(([context, group]) => html`
         <hr class="section-divider">
-        ${panel(context, group.length, html`
+        ${panel(context, html`
             ${quickAdd(context !== "No context" ? `Action,Next,${context}` : "Action,Next", context)}
             <ul class="gtd-list">${keyedRows(group, (t) => actionRow(t, tiddlers, knownProjects, knownContexts))}</ul>
           `)}
@@ -125,19 +125,19 @@ export function projectsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
 
       <div class="project-columns">
         <div class="project-col">
-          ${panel("active", active.length, html`
+          ${panel("active", html`
             ${quickAdd("Project,Active", "active-projects")}
             <ul class="gtd-list">${rowsOrEmpty(active, "no active projects")}</ul>
           `)}
         </div>
 
         <div class="project-col">
-          ${panel("someday / maybe", someday.length, html`
+          ${panel("someday / maybe", html`
             ${quickAdd("Project,Someday/Maybe", "someday-projects")}
             <ul class="gtd-list">${rowsOrEmpty(someday, "nothing on the someday list")}</ul>
           `)}
           <hr class="section-divider">
-          ${panel("complete", complete.length, html`
+          ${panel("complete", html`
             <ul class="gtd-list">${rowsOrEmpty(complete, "nothing completed yet")}</ul>
           `)}
         </div>
@@ -161,11 +161,11 @@ export function ticklersView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
         <p class="subtle">date-deferred items — repeating ones reschedule themselves when completed</p>
       </header>
 
-      ${panel("due now", due.length, html`<ul class="gtd-list">${rowsOrEmpty(due, "nothing due")}</ul>`, { alert: true })}
+      ${panel("due now", html`<ul class="gtd-list">${rowsOrEmpty(due, "nothing due")}</ul>`, { alert: true })}
 
       <hr class="section-divider">
 
-      ${panel("upcoming", upcoming.length, html`<ul class="gtd-list">${rowsOrEmpty(upcoming, "nothing scheduled")}</ul>`)}
+      ${panel("upcoming", html`<ul class="gtd-list">${rowsOrEmpty(upcoming, "nothing scheduled")}</ul>`)}
 
       <hr class="section-divider">
       <a class="new-btn-inline" href="/new?type=Tickler">+ new tickler</a>
@@ -195,7 +195,7 @@ export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
       ${entries.length ? entries.map(([typeName, items]) => html`
         <hr class="section-divider">
         <section class="gtd-panel">
-          <h2>${typeName}s <span class="panel-count">${items.length}</span>
+          <h2>${typeName}s
             <button type="button" class="panel-delete-btn" @click=${onDeleteAll(typeName, items.length)}>delete all</button>
           </h2>
           <ul class="gtd-list">

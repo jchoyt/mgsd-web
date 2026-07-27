@@ -184,13 +184,13 @@ export function projectRow(t) {
     </li>`;
 }
 
-// A dashboard section: the titled <h2> (count badge, optional "+" new-item
-// link and "view all" link) wrapping whatever body is passed. One place owns
-// the panel chrome so a new view just supplies a title and a body.
-export function panel(title, count, body, { addTags = null, addTitle = null, viewAll = null, alert = false } = {}) {
+// A dashboard section: the titled <h2> (optional "+" new-item link and "view
+// all" link) wrapping whatever body is passed. One place owns the panel
+// chrome so a new view just supplies a title and a body.
+export function panel(title, body, { addTags = null, addTitle = null, viewAll = null, alert = false } = {}) {
   return html`
     <section class="gtd-panel${alert ? " gtd-panel-alert" : ""}">
-      <h2>${title}${count !== null ? html` <span class="panel-count">${count}</span>` : ""}
+      <h2>${title}
         ${addTags ? html` <a class="panel-add" href="/new?tags=${encodeURIComponent(addTags)}" title=${addTitle || `new ${title}`}>+</a>` : ""}
         ${viewAll ? html` <a class="panel-link" href=${viewAll}>view all</a>` : ""}
       </h2>
@@ -213,7 +213,6 @@ export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, em
         ${project !== "No project"
           ? html`<a href="/tiddler/${doc.slugForTitle(tiddlers, project)}">${project}</a>`
           : html`<span class="proj-none">${project}</span>`}
-        <span class="panel-count">${items.length}</span>
       </h3>
       <ul class="gtd-list">
         ${keyedRows(items, (t) => actionRow(t, tiddlers, knownProjects, knownContexts, true))}

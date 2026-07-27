@@ -272,6 +272,13 @@ export function ticklersForProject(tiddlers, projectTitle) {
   return tiddlers.filter((t) => isTickler(t) && t.tags.includes(projectTitle));
 }
 
+// Every project whose parent field names this one (how sub-projects link to
+// a parent — see displayName's "Parent::Child" convention).
+export function subProjectsOf(tiddlers, projectTitle) {
+  return tiddlers.filter((t) => isProject(t) && t.parent === projectTitle)
+    .sort((a, b) => cmpStr(a.title.toLowerCase(), b.title.toLowerCase()));
+}
+
 // Bucket actions into the fixed status order (Next, Waiting For, Future,
 // Done); actions with no recognized status are dropped.
 export function groupActionsByStatus(items) {

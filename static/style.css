@@ -410,8 +410,10 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
   border-radius: 3px; padding: 0 4px; border: 1px solid var(--border);
 }
 
-/* projects dashboard: two columns inside the single .content-box — active on
-   the left, someday/maybe + complete stacked on the right */
+/* two columns inside a single box: on the projects dashboard, active on the
+   left and someday/maybe + complete stacked on the right; on a project's own
+   card, its actions on the left and sub-projects + ticklers stacked on the
+   right */
 .project-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; align-items: start; }
 @media (max-width: 780px) { .project-columns { grid-template-columns: 1fr; } }
 
@@ -434,15 +436,10 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 /* a dashboard/list's sections — plain sections inside .content-box, separated
    by .section-divider in the template rather than each being its own box */
 .gtd-panel-alert h2 { color: var(--rust); }
-.gtd-panel-alert .panel-count { background: var(--rust-soft); color: var(--rust); }
 
 .gtd-panel h2 {
   font-family: var(--font-display); font-size: 16px; margin: 0 0 12px;
   display: flex; align-items: center; gap: 8px;
-}
-.panel-count {
-  font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft);
-  background: var(--accent-soft); border-radius: 10px; padding: 1px 8px;
 }
 .panel-link { margin-left: auto; font-family: var(--font-mono); font-size: 11.5px; font-weight: normal; }
 .panel-add {

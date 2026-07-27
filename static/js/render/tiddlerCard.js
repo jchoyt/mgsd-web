@@ -12,7 +12,7 @@ import * as gtd from "../gtd.js";
 import * as doc from "../doc.js";
 import * as wikitext from "../wikitext.js";
 import * as actions from "../actions.js";
-import { closeCheckbox, starToggle, actionRow, tickerRow, keyedRows } from "./macros.js";
+import { closeCheckbox, starToggle, actionRow, tickerRow, projectRow, keyedRows } from "./macros.js";
 
 // Reads the CURRENT state of every gtd-widgets control from the DOM — same
 // idea as FormData(form) in the original, since these controls no longer
@@ -70,13 +70,13 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
     .map((title) => [title, doc.slugForTitle(tiddlers, title)]);
 
   let projectActions = null;
-  let projectActionTotal = 0;
   let projectTicklers = null;
+  let projectSubProjects = null;
   if (isProject) {
     projectActions = gtd.groupActionsByStatus(
       gtd.actionsForProject(tiddlers, t.title).filter((a) => gtd.actionStatus(a) !== "Done"));
-    projectActionTotal = Object.values(projectActions).reduce((sum, items) => sum + items.length, 0);
     projectTicklers = gtd.ticklersForProject(tiddlers, t.title).filter((tk) => !tk.tags.includes("Done"));
+    projectSubProjects = gtd.subProjectsOf(tiddlers, t.title).filter((p) => gtd.projectStatus(p) !== "Complete");
   }
 
   // "+" next to a project's Actions/Ticklers group header — opens the full
@@ -207,37 +207,49 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
 
         ${projectActions !== null ? html`
           <hr class="section-divider">
-          <section class="gtd-panel project-actions">
-            <h2>Actions <span class="panel-count">${projectActionTotal}</span>
-              ${projectAddLink("Action", "Next", "new next action for this project")}
-            </h2>
-            ${gtd.ACTION_STATUSES.map((status) => {
-              const items = projectActions[status];
-              const quickAddable = STATUS_RADIOS.includes(status);
-              if (!quickAddable && !items.length) return "";
-              return html`
-                <div class="project-actions-group">
-                  <h3>${status} <span class="panel-count">${items.length}</span>
-                    ${quickAddable ? projectAddLink("Action", status, `new ${status.toLowerCase()} action for this project`) : ""}
-                  </h3>
-                  <ul class="gtd-list">${items.length
-                    ? keyedRows(items, (a) => actionRow(a, tiddlers, knownProjects, knownContexts, true))
-                    : html`<li class="muted-inline">nothing here yet</li>`}</ul>
-                </div>`;
-            })}
-          </section>
-        ` : ""}
+          <div class="project-columns">
+            <div class="project-col">
+              <section class="gtd-panel project-actions">
+                <h2>Actions
+                  ${projectAddLink("Action", "Next", "new next action for this project")}
+                </h2>
+                ${gtd.ACTION_STATUSES.map((status) => {
+                  const items = projectActions[status];
+                  const quickAddable = STATUS_RADIOS.includes(status);
+                  if (!quickAddable && !items.length) return "";
+                  return html`
+                    <div class="project-actions-group">
+                      <h3>${status}
+                        ${quickAddable ? projectAddLink("Action", status, `new ${status.toLowerCase()} action for this project`) : ""}
+                      </h3>
+                      <ul class="gtd-list">${items.length
+                        ? keyedRows(items, (a) => actionRow(a, tiddlers, knownProjects, knownContexts, true))
+                        : html`<li class="muted-inline">nothing here yet</li>`}</ul>
+                    </div>`;
+                })}
+              </section>
+            </div>
 
-        ${projectTicklers !== null ? html`
-          <hr class="section-divider">
-          <section class="gtd-panel project-actions">
-            <h2>Ticklers <span class="panel-count">${projectTicklers.length}</span>
-              ${projectAddLink("Tickler", null, "new tickler for this project")}
-            </h2>
-            <ul class="gtd-list">${projectTicklers.length
-              ? keyedRows(projectTicklers, tickerRow)
-              : html`<li class="muted-inline">nothing here yet</li>`}</ul>
-          </section>
+            <div class="project-col">
+              <section class="gtd-panel project-actions">
+                <h2>Sub-projects</h2>
+                <ul class="gtd-list">${projectSubProjects.length
+                  ? keyedRows(projectSubProjects, projectRow)
+                  : html`<li class="muted-inline">no sub-projects</li>`}</ul>
+              </section>
+
+              <hr class="section-divider">
+
+              <section class="gtd-panel project-actions">
+                <h2>Ticklers
+                  ${projectAddLink("Tickler", null, "new tickler for this project")}
+                </h2>
+                <ul class="gtd-list">${projectTicklers.length
+                  ? keyedRows(projectTicklers, tickerRow)
+                  : html`<li class="muted-inline">nothing here yet</li>`}</ul>
+              </section>
+            </div>
+          </div>
         ` : ""}
 
         ${!(isAction || isProject || isTickler) ? html`
