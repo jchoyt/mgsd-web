@@ -262,6 +262,8 @@ const PALETTES = [
   ["dark-gray", "Dark gray"],
   ["orange", "Orange"],
   ["purple", "Purple"],
+  ["red", "Red"],
+  ["rose", "Rose"],
 ];
 
 export function settingsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {

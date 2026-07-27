@@ -12,7 +12,7 @@ import * as gtd from "../gtd.js";
 import * as doc from "../doc.js";
 import * as wikitext from "../wikitext.js";
 import * as actions from "../actions.js";
-import { closeCheckbox, starToggle, actionRow, keyedRows } from "./macros.js";
+import { closeCheckbox, starToggle, actionRow, tickerRow, keyedRows } from "./macros.js";
 
 // Reads the CURRENT state of every gtd-widgets control from the DOM — same
 // idea as FormData(form) in the original, since these controls no longer
@@ -71,15 +71,20 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
 
   let projectActions = null;
   let projectActionTotal = 0;
+  let projectTicklers = null;
   if (isProject) {
     projectActions = gtd.groupActionsByStatus(gtd.actionsForProject(tiddlers, t.title));
     projectActionTotal = Object.values(projectActions).reduce((sum, items) => sum + items.length, 0);
+    projectTicklers = gtd.ticklersForProject(tiddlers, t.title);
   }
 
-  // "+" next to an actions-group header — opens the full new-action form
-  // pre-tagged with this project and the given status.
-  function projectAddLink(status, title) {
-    const tags = encodeURIComponent(`Action,${t.title},${status}`);
+  // "+" next to a project's Actions/Ticklers group header — opens the full
+  // new-item form pre-tagged with this project (and, for an action, the
+  // given status). status is omitted for a tickler — it has no such tag.
+  function projectAddLink(typeTag, status, title) {
+    const parts = [typeTag, t.title];
+    if (status) parts.push(status);
+    const tags = encodeURIComponent(parts.join(","));
     return html`<a class="panel-add" href="/new?tags=${tags}" title=${title}>+</a>`;
   }
 
@@ -203,7 +208,7 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
           <hr class="section-divider">
           <section class="gtd-panel project-actions">
             <h2>Actions <span class="panel-count">${projectActionTotal}</span>
-              ${projectAddLink("Next", "new next action for this project")}
+              ${projectAddLink("Action", "Next", "new next action for this project")}
             </h2>
             ${gtd.ACTION_STATUSES.map((status) => {
               const items = projectActions[status];
@@ -212,13 +217,25 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
               return html`
                 <div class="project-actions-group">
                   <h3>${status} <span class="panel-count">${items.length}</span>
-                    ${quickAddable ? projectAddLink(status, `new ${status.toLowerCase()} action for this project`) : ""}
+                    ${quickAddable ? projectAddLink("Action", status, `new ${status.toLowerCase()} action for this project`) : ""}
                   </h3>
                   <ul class="gtd-list">${items.length
                     ? keyedRows(items, (a) => actionRow(a, tiddlers, knownProjects, knownContexts, true))
                     : html`<li class="muted-inline">nothing here yet</li>`}</ul>
                 </div>`;
             })}
+          </section>
+        ` : ""}
+
+        ${projectTicklers !== null ? html`
+          <hr class="section-divider">
+          <section class="gtd-panel project-actions">
+            <h2>Ticklers <span class="panel-count">${projectTicklers.length}</span>
+              ${projectAddLink("Tickler", null, "new tickler for this project")}
+            </h2>
+            <ul class="gtd-list">${projectTicklers.length
+              ? keyedRows(projectTicklers, tickerRow)
+              : html`<li class="muted-inline">nothing here yet</li>`}</ul>
           </section>
         ` : ""}
 

@@ -34,6 +34,17 @@
   --bg: #ECE8F0; --surface: #FFFFFF; --ink: #251F2E; --ink-soft: #615868;
   --accent: #5E4B86; --accent-soft: #E5DEF0; --rust: #A6501F; --rust-soft: #F1E1D6; --border: #CFC7D8;
 }
+:root[data-theme="red"] {
+  /* --rust (the delete/danger color) shifts toward orange here, same reason
+     the orange palette shifts it toward maroon — it needs to read as
+     distinct from the accent, not as a duller version of it. */
+  --bg: #F2E7E5; --surface: #FFFFFF; --ink: #2C1E1C; --ink-soft: #6E5451;
+  --accent: #9C3B3B; --accent-soft: #F2DEDA; --rust: #B2651C; --rust-soft: #F4E3D2; --border: #DBC7C3;
+}
+:root[data-theme="rose"] {
+  --bg: #F3E7EC; --surface: #FFFFFF; --ink: #2B1E23; --ink-soft: #6E5560;
+  --accent: #A24E72; --accent-soft: #F2DDE7; --rust: #A6501F; --rust-soft: #F1E1D6; --border: #DCC7D0;
+}
 
 * { box-sizing: border-box; }
 
@@ -611,6 +622,8 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 .palette-dot[data-palette="dark-gray"] { background: #41464D; }
 .palette-dot[data-palette="orange"]    { background: #B25E1B; }
 .palette-dot[data-palette="purple"]    { background: #5E4B86; }
+.palette-dot[data-palette="red"]       { background: #9C3B3B; }
+.palette-dot[data-palette="rose"]      { background: #A24E72; }
 
 /* Signed-in identity + sign-out, at the foot of the (dark) sidebar. */
 .sidebar-user {

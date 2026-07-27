@@ -267,6 +267,11 @@ export function actionsForProject(tiddlers, projectTitle) {
   return tiddlers.filter((t) => isAction(t) && t.tags.includes(projectTitle));
 }
 
+// Every tickler tagged with this project's title (same linking convention as actions).
+export function ticklersForProject(tiddlers, projectTitle) {
+  return tiddlers.filter((t) => isTickler(t) && t.tags.includes(projectTitle));
+}
+
 // Bucket actions into the fixed status order (Next, Waiting For, Future,
 // Done); actions with no recognized status are dropped.
 export function groupActionsByStatus(items) {
