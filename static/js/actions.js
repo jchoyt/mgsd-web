@@ -135,13 +135,21 @@ export function updateFields(slug, fields) {
   });
 }
 
-// The dashboard panels' inline capture box: a title plus a fixed tag set
-// (the panel's status).
+// The dashboard panels' inline capture box (and the river's "+" quick-create
+// prompt — see app.js's promptQuickCreate): a title plus a fixed tag set
+// (the panel's status). Returns the new tiddler's slug (null if title was
+// blank) so a caller that wants to open it — the prompt flow does — can.
 export function quickAdd(title, tagsStr) {
   const t = (title || "").trim();
-  if (!t) return;
+  if (!t) return null;
   const tags = (tagsStr || "").split(",").map((s) => s.trim()).filter(Boolean);
-  store.mutate((d) => doc.saveTiddler(d, { title: t, body: "", tags }).doc);
+  let slug = null;
+  store.mutate((d) => {
+    const result = doc.saveTiddler(d, { title: t, body: "", tags });
+    slug = result.tiddler.slug;
+    return result.doc;
+  });
+  return slug;
 }
 
 // The cleanup page's "delete all" button, for one item type at a time.

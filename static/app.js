@@ -699,6 +699,24 @@ import * as gtd from "./js/gtd.js";
     if (title) title.focus();
   }
 
+  // The "+" quick-create flow (matches the original MonkeyGTD's newSavedTiddler
+  // button): a single-field browser prompt() for a title, nothing else. OK/Enter
+  // with text creates the tiddler and opens its card in the river; Cancel or Esc
+  // — which the native prompt() already treats identically, returning null —
+  // creates nothing. Every "+" link uses this now, typed or not — prefillTags
+  // is [] for a bare "+ new tiddler", which both skips prefilling any tags and
+  // falls the prompt's label back to "tiddler" (see below).
+  function promptQuickCreate(prefillTags) {
+    var typeTag = gtd.TYPE_TAGS.find(function (tt) { return prefillTags.includes(tt); });
+    var label = typeTag ? typeTag.toLowerCase() : "tiddler";
+    var title = window.prompt("Enter name for new " + label + ":", "");
+    if (!title) return; // null (Cancel/Esc) or empty string
+    title = title.trim();
+    if (!title) return;
+    var slug = actions.quickAdd(title, prefillTags.join(","));
+    if (slug) openTiddler(slug);
+  }
+
   // Intercept tiddler links app-wide: open in the river instead of navigating.
   // (An /edit link is left alone so it still opens the vanilla editor for now.)
   function initLinkInterception() {
@@ -723,8 +741,20 @@ import * as gtd from "./js/gtd.js";
       // tiddler link → open in the river
       var m = href.match(/^\/tiddler\/([^\/#?]+)$/);
       if (m) { e.preventDefault(); openTiddler(m[1]); return; }
-      // new-tiddler form → open the editor as a card in the river
-      if (/^\/new(\/|\?|$)/.test(href)) { e.preventDefault(); openNewCard(href); return; }
+      // new-tiddler "+" link, of any kind — sidebar, panel headers, project
+      // group headers, or the bare "+ new tiddler"/"create your first
+      // tiddler" links with no type at all: prompt for just the title and
+      // create+open immediately (see promptQuickCreate). gtd.prefillTagsForNew
+      // returns [] when there's no type/tags to prefill, which is exactly
+      // what a plain untyped tiddler needs, and promptQuickCreate's label
+      // falls back to "tiddler" for an empty tag list — matching the
+      // reference's own generic "Enter name for new tiddler:" prompt.
+      if (/^\/new(\/|\?|$)/.test(href)) {
+        e.preventDefault();
+        var newParams = new URL(href, location.origin).searchParams;
+        promptQuickCreate(gtd.prefillTagsForNew(newParams.get("type") || "", newParams.get("tags") || ""));
+        return;
+      }
       // dashboards / lists / settings → open as a view card in the river
       // (openViewCard falls back to opening the river on "/" when there's no
       // river on the current page, same as openTiddler above)
