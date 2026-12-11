@@ -46,10 +46,15 @@
         <ul class="nav-list">
           <li><a href="{{ url_for('index') }}">home</a></li>
           <li><a href="/gtd">dashboard</a></li>
-          <li><a href="/gtd/actions">next actions</a></li>
+          <li><a href="/gtd/actions">action dashboard</a></li>
+          <li><a href="/gtd/urgent">urgent by project</a></li>
+          <li><a href="/gtd/starred">starred</a></li>
           <li><a href="/gtd/projects">projects dashboard</a></li>
           <li><a href="/gtd/ticklers">ticklers</a></li>
-          <li><a href="/cleanup">cleanup</a></li>
+          <li><a href="/gtd/delegated">delegated tasks</a></li>
+          <li><a href="/gtd/references">reference items</a></li>
+          <li><a href="/gtd/mankoff">mankoff dashboard</a></li>
+          <li><a href="/gtd/quick-add">quick add</a></li>
         </ul>
         <div class="quick-create">
           <a href="/new?type=Action">+ action</a>
@@ -60,7 +65,10 @@
 
       <div class="sidebar-panel" data-panel="review">
         <ul class="nav-list">
-          <li><a href="#" class="nav-placeholder">Projects Dashboard</a></li>
+          <li><a href="/gtd/projects">Projects Dashboard</a></li>
+          <li><a href="/gtd/review">Project Review</a></li>
+          <li><a href="/cleanup">Cleanup</a></li>
+          <li><a href="/gtd/realms">Mismatched Realms</a></li>
         </ul>
       </div>
 

@@ -129,5 +129,4 @@ architecture and the phase-by-phase history of how it got here.
 
 ## Not built yet / open threads
 
-A real **Projects Dashboard** (currently a placeholder in the Review tab) and
-transclusion. See CLAUDE.md's "open threads" for the current list.
+Transclusion. See CLAUDE.md's "open threads" for the current list.

@@ -65,7 +65,7 @@ function daysInMonth(y, m1to12) {
   return new Date(y, m1to12, 0).getDate();
 }
 
-function addDays(dateStr, n) {
+export function addDays(dateStr, n) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const dt = new Date(y, m - 1, d + n);
   return isoDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
@@ -96,10 +96,12 @@ export function isTickler(t) { return t.tags.includes("Tickler"); }
 export function isContext(t) { return t.tags.includes("Context"); }
 
 export function actionStatus(t) {
+  if (t.tags.includes("Done")) return "Done";
   return ACTION_STATUSES.find((s) => t.tags.includes(s)) ?? null;
 }
 
 export function projectStatus(t) {
+  if (t.tags.includes("Complete")) return "Complete";
   return PROJECT_STATUSES.find((s) => t.tags.includes(s)) ?? null;
 }
 
@@ -128,7 +130,7 @@ export function convertType(t, newType) {
   if (!TYPE_TAGS.includes(newType)) return null;
 
   const tags = t.tags.filter(
-    (tag) => !TYPE_TAGS.includes(tag) && !ACTION_STATUSES.includes(tag) && !PROJECT_STATUSES.includes(tag)
+    (tag) => tag !== "Delegated" && !TYPE_TAGS.includes(tag) && !ACTION_STATUSES.includes(tag) && !PROJECT_STATUSES.includes(tag)
   );
   tags.push(newType);
   if (newType === "Action") tags.push("Next");
@@ -158,11 +160,15 @@ export function completedDate(prevTags, newTags, prevCompleted) {
 // --- context / project grouping -----------------------------------------
 
 export function contextNames(tiddlers) {
-  return new Set(tiddlers.filter(isContext).map((t) => t.title));
+  return namesWithTag(tiddlers, "Context");
 }
 
 export function projectNames(tiddlers) {
-  return new Set(tiddlers.filter(isProject).map((t) => t.title));
+  return namesWithTag(tiddlers, "Project");
+}
+
+export function namesWithTag(tiddlers, tag) {
+  return new Set(tiddlers.filter((t) => t.tags.includes(tag)).map((t) => t.title));
 }
 
 export function actionNames(tiddlers) {
@@ -291,14 +297,14 @@ export function groupActionsByStatus(items) {
   return groups;
 }
 
-export function ticklersDue(tiddlers) {
+export function ticklersDue(tiddlers, today = todayISO()) {
   const items = tiddlers.filter((t) => isTickler(t) && !t.tags.includes("Done"));
-  return items.filter(isOverdue).sort((a, b) => cmpStr(a.due, b.due));
+  return items.filter((t) => t.due && t.due <= today).sort((a, b) => cmpStr(a.due, b.due));
 }
 
-export function ticklersUpcoming(tiddlers) {
+export function ticklersUpcoming(tiddlers, today = todayISO()) {
   const items = tiddlers.filter((t) => isTickler(t) && !t.tags.includes("Done"));
-  return items.filter((t) => t.due && !isOverdue(t)).sort((a, b) => cmpStr(a.due, b.due));
+  return items.filter((t) => t.due > today).sort((a, b) => cmpStr(a.due, b.due));
 }
 
 // --- cleanup -------------------------------------------------------------

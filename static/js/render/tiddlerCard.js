@@ -40,6 +40,34 @@ function onWidgetChange(slug, e) {
 // already-done action.
 const STATUS_RADIOS = ["Next", "Waiting For", "Future"];
 
+function relationField(t, tiddlers, type, label, single = false) {
+  const titles = [...gtd.namesWithTag(tiddlers, type)].filter((title) => title !== t.title).sort();
+  if (single && titles.length) {
+    const current = t.tags.find((tag) => titles.includes(tag)) || "";
+    return html`<div class="gtd-fields">
+      <label>${label}
+        <select @change=${(e) => actions.setRelationTags(t.slug, type, [e.target.value])}>
+          <option value="" ?selected=${!current}>— none —</option>
+          ${titles.map((title) => html`<option value=${title} ?selected=${current === title}>${title}</option>`)}
+        </select>
+      </label>
+    </div>`;
+  }
+  return html`<div class="gtd-fields">
+    <span class="gtd-fields-label">${label}</span>
+    ${titles.map((title) => html`<label>
+      <input type="checkbox" .checked=${t.tags.includes(title)}
+        @change=${(e) => {
+          const selected = new Set(t.tags.filter((tag) => titles.includes(tag)));
+          if (e.target.checked) selected.add(title);
+          else selected.delete(title);
+          actions.setRelationTags(t.slug, type, [...selected]);
+        }}> ${title}
+    </label>`)}
+    ${titles.length ? "" : html`<a href="/new?tags=${type}">+ new ${type.toLowerCase()}</a>`}
+  </div>`;
+}
+
 export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } = {}) {
   const isAction = gtd.isAction(t);
   const isProject = gtd.isProject(t);
@@ -207,6 +235,13 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
             ` : ""}
           </div>
         ` : ""}
+
+        ${isAction || isTickler ? relationField(t, tiddlers, "Contact", "contacts") : ""}
+        ${isProject ? relationField(t, tiddlers, "Area", "areas") : ""}
+        ${isAction || isProject || isTickler || t.tags.includes("Area")
+          ? relationField(t, tiddlers, "Realm", "realm", true) : ""}
+        ${t.tags.includes("Reference") && !isAction && !isProject && !isTickler
+          ? relationField(t, tiddlers, "Project", "projects") : ""}
 
         <div class="tiddler-body">${unsafeHTML(bodyHtml)}</div>
 

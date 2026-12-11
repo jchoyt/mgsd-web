@@ -416,6 +416,30 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
 .quick-add-input:focus { outline: none; border-style: solid; border-color: var(--accent); background: var(--surface); }
 .quick-add-input::placeholder { color: var(--ink-soft); opacity: 0.7; }
 
+.work-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 6px 0;
+}
+.work-controls label { display: inline-flex; align-items: center; gap: 6px; }
+.work-controls select, .bulk-capture textarea {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  font: inherit;
+  padding: 5px 8px;
+}
+.bulk-capture textarea {
+  display: block;
+  width: 100%;
+  margin: 4px 0 8px;
+  font-family: var(--font-mono);
+  resize: vertical;
+}
+
 .subtle kbd {
   font-family: var(--font-mono); font-size: 10px; background: var(--accent-soft); color: var(--accent);
   border-radius: 2px; padding: 0 3px; border: 1px solid var(--border);

@@ -67,7 +67,7 @@ export function closeCheckbox(t, onComplete) {
     const title = closed ? "Completed" : willFinish ? "Close (mark done)" : "Complete and reschedule";
     return html`
       <label class="done-checkbox" title=${title}>
-        <input type="checkbox" .checked=${closed}
+        <input type="checkbox" .checked=${closed} ?disabled=${closed}
                @change=${() => {
                  actions.completeTickler(t.slug);
                  if (!closed && willFinish && onComplete) onComplete();
@@ -223,12 +223,15 @@ export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, em
 // One <li class="gtd-row tickler-row"> for a Tickler: close checkbox, star,
 // title, repeat badge, due date (overdue-flagged).
 export function tickerRow(t) {
+  const done = t.tags.includes("Done");
   return html`
     <li class="gtd-row tickler-row" data-slug=${t.slug}>
       ${closeCheckbox(t)}
       ${starToggle(t)}
       <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
       ${t.repeat && t.repeat !== "Once" ? html`<span class="tickler-repeat" title="repeats ${t.repeat}">↻ ${t.repeat}</span>` : ""}
-      <span class="tickler-due${gtd.isOverdue(t) ? " overdue" : ""}">${t.due}</span>
+      <span class="tickler-due${!done && gtd.isOverdue(t) ? " overdue" : ""}">
+        ${done && t.completed ? `done ${t.completed}` : t.due}
+      </span>
     </li>`;
 }

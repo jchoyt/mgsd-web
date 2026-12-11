@@ -10,17 +10,27 @@
 import * as store from "./store.js";
 import * as doc from "./doc.js";
 import * as gtd from "./gtd.js";
+import { captureOutline } from "./capture.js";
 
 function trimmed(fd, name) {
   return (fd.get(name) || "").trim();
+}
+
+function delegationTags(previous, tags, tiddlers) {
+  if (!tags.includes("Action")) return tags;
+  if (!tags.includes("Done")) return tags.filter((tag) => tag !== "Delegated");
+  if (!previous?.tags.includes("Waiting For") || tags.includes("Delegated")) return tags;
+  const contacts = gtd.namesWithTag(tiddlers, "Contact");
+  return tags.some((tag) => contacts.has(tag)) ? [...tags, "Delegated"] : tags;
 }
 
 export function setStatus(slug, status) {
   store.mutate((d) => {
     const t = d.tiddlers.find((td) => td.slug === slug);
     if (!t) return d;
-    const newTags = gtd.setStatus(t, status);
-    if (newTags === null) return d;
+    const statusTags = gtd.setStatus(t, status);
+    if (statusTags === null) return d;
+    const newTags = delegationTags(t, statusTags, d.tiddlers);
     const completed = gtd.completedDate(t.tags, newTags, t.completed);
     return doc.updateTiddler(d, t, { tags: newTags, completed }).doc;
   });
@@ -37,13 +47,29 @@ export function toggleStar(slug) {
 export function completeTickler(slug) {
   store.mutate((d) => {
     const t = d.tiddlers.find((td) => td.slug === slug);
-    if (!t) return d;
+    if (!t || t.tags.includes("Done")) return d;
     const nextDue = gtd.advanceDueDate(t.due, t.repeat);
     if (nextDue) return doc.updateTiddler(d, t, { due: nextDue }).doc;
     const newTags = t.tags.includes("Done") ? t.tags : [...t.tags, "Done"];
     const completed = gtd.completedDate(t.tags, newTags, t.completed);
     return doc.updateTiddler(d, t, { tags: newTags, completed }).doc;
   });
+}
+
+export function setRelationTags(slug, relation, selected) {
+  store.mutate((d) => {
+    const t = d.tiddlers.find((item) => item.slug === slug);
+    if (!t) return d;
+    const names = gtd.namesWithTag(d.tiddlers, relation);
+    const tags = [...t.tags.filter((tag) => !names.has(tag)), ...selected.filter((tag) => names.has(tag))];
+    return doc.updateTiddler(d, t, { tags: [...new Set(tags)] }).doc;
+  });
+}
+
+export function bulkQuickAdd(text) {
+  const { doc: next, records } = captureOutline(store.getDoc(), text);
+  store.mutate(() => next);
+  return records;
 }
 
 export function convertType(slug, newType) {
@@ -87,7 +113,8 @@ export function saveTiddler(formData) {
   let newSlug = null;
   store.mutate((d) => {
     const existing = slug ? d.tiddlers.find((t) => t.slug === slug) : null;
-    const finalTags = doc.bumpToFutureOnNewDependency(tags, dependsOn, existing ? existing.depends_on : "");
+    const dependencyTags = doc.bumpToFutureOnNewDependency(tags, dependsOn, existing ? existing.depends_on : "");
+    const finalTags = delegationTags(existing, dependencyTags, d.tiddlers);
     const completed = gtd.completedDate(existing ? existing.tags : [], finalTags, existing ? existing.completed : "");
     const result = doc.saveTiddler(d, {
       title, body, tags: finalTags, slug, due, repeat, completed,
@@ -127,8 +154,8 @@ export function updateFields(slug, fields) {
         changes.due = (fields.due || "").trim();
         changes.repeat = (fields.repeat || "").trim();
       }
-      changes.tags = tags;
-      changes.completed = gtd.completedDate(t.tags, tags, t.completed);
+      changes.tags = delegationTags(t, tags, d.tiddlers);
+      changes.completed = gtd.completedDate(t.tags, changes.tags, t.completed);
     }
     if (gtd.isProject(t)) changes.parent = (fields.parent || "").trim();
     return doc.updateTiddler(d, t, changes).doc;
@@ -153,11 +180,11 @@ export function quickAdd(title, tagsStr) {
 }
 
 // The cleanup page's "delete all" button, for one item type at a time.
-export function cleanupDelete(typeName) {
+export function cleanupDelete(typeName, days) {
   store.mutate((d) => {
     const matches = gtd.TYPE_MATCHERS[typeName];
     if (!matches) return d;
-    const old = gtd.oldCompleted(d.tiddlers).filter(matches);
+    const old = gtd.oldCompleted(d.tiddlers, days).filter(matches);
     let next = d;
     for (const t of old) next = doc.deleteTiddler(next, t.slug);
     return next;

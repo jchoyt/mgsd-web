@@ -12,12 +12,28 @@ import { homeView } from "./js/render/home.js";
 import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 import { editCardView } from "./js/render/editCard.js";
 import {
-  dashboardView, actionsView, projectsView, ticklersView, cleanupView, tiddlerListView, settingsView, aboutView,
+  dashboardView, cleanupView, tiddlerListView, settingsView, aboutView,
 } from "./js/render/dashboards.js";
+import * as work from "./js/render/work.js";
 import * as actions from "./js/actions.js";
 import * as gtd from "./js/gtd.js";
 import { initPersistence, markDirty, flashSaved, scheduleDemoAutosave } from "./js/persistence.js";
 import { initKeyboard, resetCursor } from "./js/keyboard.js";
+
+const WORK_VIEWS = new Map([
+  ["/gtd/actions", work.actionsView],
+  ["/gtd/urgent", work.urgentView],
+  ["/gtd/starred", work.starredView],
+  ["/gtd/projects", work.projectsView],
+  ["/gtd/review", work.reviewView],
+  ["/gtd/ticklers", work.ticklersView],
+  ["/gtd/delegated", work.delegatedView],
+  ["/gtd/references", work.referencesView],
+  ["/gtd/mankoff", work.mankoffView],
+  ["/gtd/realms", work.realmsView],
+  ["/gtd/quick-add", work.captureView],
+  ["/cleanup", cleanupView],
+]);
 
 (function () {
   "use strict";
@@ -41,10 +57,12 @@ import { initKeyboard, resetCursor } from "./js/keyboard.js";
     m.querySelectorAll(".ctx-chip").forEach(function (chip) {
       chip.classList.toggle("active", chip.dataset.context === activeContext);
     });
-    m.querySelectorAll(".gtd-row[data-contexts]").forEach(function (row) {
-      var ctxs = (row.dataset.contexts || "").split("|").filter(Boolean);
-      var show = !activeContext || ctxs.indexOf(activeContext) !== -1;
-      row.classList.toggle("filtered-out", !show);
+    m.querySelectorAll(".context-filter").forEach(function (filter) {
+      filter.closest(".content-box").querySelectorAll(".gtd-row[data-contexts]").forEach(function (row) {
+        var ctxs = (row.dataset.contexts || "").split("|").filter(Boolean);
+        var show = !activeContext || ctxs.indexOf(activeContext) !== -1;
+        row.classList.toggle("filtered-out", !show);
+      });
     });
   }
 
@@ -237,10 +255,18 @@ import { initKeyboard, resetCursor } from "./js/keyboard.js";
 
     if (path === "/") return homeView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     if (path === "/gtd") return dashboardView(d, { onClose: onClose, onContextFilter: setContext, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
-    if (path === "/gtd/actions") return actionsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
-    if (path === "/gtd/projects") return projectsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
-    if (path === "/gtd/ticklers") return ticklersView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
-    if (path === "/cleanup") return cleanupView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+    var view = WORK_VIEWS.get(path);
+    if (view) return view(d, {
+      path: path, params: params, onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown,
+      onNavigate: function (next) {
+        var existing = viewCard(next);
+        if (existing && existing !== container) existing.remove();
+        container.dataset.url = next;
+        renderClientViewCard(container, next);
+        resetCursor();
+        commitState(true);
+      },
+    });
     if (path === "/all") return tiddlerListView(d.tiddlers, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     if (path === "/settings") return settingsView(d, { onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
     if (path === "/about") return aboutView({ onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });

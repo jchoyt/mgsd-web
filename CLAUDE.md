@@ -87,9 +87,14 @@ of a completed migration away from an earlier server-rendered design — see
   (the reusable row/panel building blocks), `home.js` (the home working
   view, opened as an ordinary river card at url `/`), `tiddlerCard.js` (a
   tiddler's rich view), `editCard.js`
-  (the vanilla title/tags/body editor), `dashboards.js` (GTD
-  dashboard/actions/projects/ticklers/cleanup, the `/all|/tag|/search`
-  tiddler-grid family, and settings).
+  (the vanilla title/tags/body editor), `dashboards.js` (GTD summary,
+  cleanup, the `/all|/tag|/search` tiddler-grid family, and settings),
+  and `work.js` (the migrated legacy dashboards and bulk Quick Add).
+- **`static/js/dashboard-data.js` and `capture.js`** — dashboard queries
+  and bulk outline conversion. Contacts, areas, realms, and reference
+  items are typed with tags. Relationships use their titles as tags, so
+  the existing rename and delete cascades cover them. Delegated actions
+  keep a `Delegated` tag when completed from Waiting For with a contact.
 - **`static/app.js`, `static/js/persistence.js`, `static/js/keyboard.js`** — the story river SPA shell: `app.js` owns the card stack, URL hash, sidebar tags/tabs, and client-side router (`clientViewTemplate`); `persistence.js` owns dirty tracking, the Save button, 409 conflict resolution, save-before-logout, demo autosave, and JSON export; `keyboard.js` owns the slug-tracked row cursor and shortcuts. `/account` is the one remaining surface without a client-side route — it uses an allowlisted same-origin fetch-and-lift fallback (`viewCardBody`), since account mutations (delete) are out of scope for this migration.
 - **`templates/`** — just the shell (`base.html`, `river.html`) and the
   pages that are still genuinely server-rendered: `login.html`,
@@ -239,9 +244,6 @@ with behavior changes. See [README-DEV.md](README-DEV.md) for more.
 
 ## Not built yet / open threads
 
-- **Projects Dashboard** — an intentional placeholder link in the Review tab
-  (currently a no-op). **Keep it** — the user plans to build this out; don't
-  remove it as a "dead link."
 - Autosave currently only on the tiddler view widgets and the dashboard
   quick-add boxes; the vanilla editor and settings' account-delete flow keep
   explicit buttons.

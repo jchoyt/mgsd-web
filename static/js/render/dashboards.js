@@ -10,8 +10,9 @@ import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
 import * as actions from "../actions.js";
 import { panel, quickAdd, actionRow, projectRow, tickerRow, closeCheckbox, starToggle, keyedRows } from "./macros.js";
+import { byMostRecentlyChanged } from "../dashboard-data.js";
 
-function closeButton(onClose, onMoveUp, onMoveDown) {
+export function closeButton(onClose, onMoveUp, onMoveDown) {
   return html`<div class="tiddler-actions">
     <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
     <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
@@ -76,112 +77,19 @@ export function dashboardView(docObj, { onClose, onContextFilter, onMoveUp, onMo
     </div>`;
 }
 
-export function actionsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
+export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown, params, onNavigate }) {
   const tiddlers = docObj.tiddlers;
-  const knownProjects = gtd.projectNames(tiddlers);
-  const knownContexts = gtd.contextNames(tiddlers);
-  const items = gtd.actions(tiddlers, "Next");
-  const grouped = gtd.groupActionsByContext(tiddlers, items);
-  const entries = Object.entries(grouped);
-
-  return html`
-    <div class="content-box">
-      <header class="page-header">
-        <div class="page-title-row"><h1>next actions</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
-        <p class="subtle">${items.length} total · grouped by context</p>
-      </header>
-
-      ${entries.length ? entries.map(([context, group]) => html`
-        <hr class="section-divider">
-        ${panel(context, html`
-            ${quickAdd(context !== "No context" ? `Action,Next,${context}` : "Action,Next", context)}
-            <ul class="gtd-list">${keyedRows(group, (t) => actionRow(t, tiddlers, knownProjects, knownContexts))}</ul>
-          `)}
-      `) : html`
-        <hr class="section-divider">
-        <p class="empty-state">No next actions. <a href="/new?type=Action">Create one.</a></p>
-      `}
-
-      <hr class="section-divider">
-      <a class="new-btn-inline" href="/new?type=Action">+ new action</a>
-    </div>`;
-}
-
-export function projectsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
-  const tiddlers = docObj.tiddlers;
-  const active = gtd.projects(tiddlers, "Active");
-  const someday = gtd.projects(tiddlers, "Someday/Maybe");
-  const complete = gtd.projects(tiddlers, "Complete");
-  const rowsOrEmpty = (items, emptyMsg) => items.length ? keyedRows(items, projectRow) : html`<li class="muted-inline">${emptyMsg}</li>`;
-
-  return html`
-    <div class="content-box">
-      <header class="page-header">
-        <div class="page-title-row"><h1>projects dashboard</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
-        <p class="subtle">${active.length} active · ${someday.length} someday/maybe · ${complete.length} complete</p>
-      </header>
-
-      <hr class="section-divider">
-
-      <div class="project-columns">
-        <div class="project-col">
-          ${panel("active", html`
-            ${quickAdd("Project,Active", "active-projects")}
-            <ul class="gtd-list">${rowsOrEmpty(active, "no active projects")}</ul>
-          `)}
-        </div>
-
-        <div class="project-col">
-          ${panel("someday / maybe", html`
-            ${quickAdd("Project,Someday/Maybe", "someday-projects")}
-            <ul class="gtd-list">${rowsOrEmpty(someday, "nothing on the someday list")}</ul>
-          `)}
-          <hr class="section-divider">
-          ${panel("complete", html`
-            <ul class="gtd-list">${rowsOrEmpty(complete, "nothing completed yet")}</ul>
-          `)}
-        </div>
-      </div>
-
-      <hr class="section-divider">
-      <a class="new-btn-inline" href="/new?type=Project">+ new project</a>
-    </div>`;
-}
-
-export function ticklersView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
-  const tiddlers = docObj.tiddlers;
-  const due = gtd.ticklersDue(tiddlers);
-  const upcoming = gtd.ticklersUpcoming(tiddlers);
-  const rowsOrEmpty = (items, emptyMsg) => items.length ? keyedRows(items, tickerRow) : html`<li class="muted-inline">${emptyMsg}</li>`;
-
-  return html`
-    <div class="content-box">
-      <header class="page-header">
-        <div class="page-title-row"><h1>Ticklers</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
-        <p class="subtle">date-deferred items — repeating ones reschedule themselves when completed</p>
-      </header>
-
-      ${panel("due now", html`<ul class="gtd-list">${rowsOrEmpty(due, "nothing due")}</ul>`, { alert: true })}
-
-      <hr class="section-divider">
-
-      ${panel("upcoming", html`<ul class="gtd-list">${rowsOrEmpty(upcoming, "nothing scheduled")}</ul>`)}
-
-      <hr class="section-divider">
-      <a class="new-btn-inline" href="/new?type=Tickler">+ new tickler</a>
-    </div>`;
-}
-
-export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
-  const tiddlers = docObj.tiddlers;
-  const grouped = gtd.groupOldCompleted(gtd.oldCompleted(tiddlers));
-  const entries = Object.entries(grouped);
+  const days = params.get("days") === "14" ? 14 : gtd.CLEANUP_DAYS;
+  const grouped = gtd.groupOldCompleted(gtd.oldCompleted(tiddlers, days));
+  const unknownDate = byMostRecentlyChanged(tiddlers.filter((t) => !t.completed
+    && Object.values(gtd.TYPE_MATCHERS).some((matches) => matches(t))
+    && t.tags.some((tag) => gtd.DONE_STATUSES.has(tag))));
 
   function onDeleteAll(typeName, count) {
     return (e) => {
       e.preventDefault();
       if (!confirm(`Delete ${count} old ${typeName.toLowerCase()}(s)? This cannot be undone.`)) return;
-      actions.cleanupDelete(typeName);
+      actions.cleanupDelete(typeName, days);
     };
   }
 
@@ -189,27 +97,43 @@ export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
     <div class="content-box">
       <header class="page-header">
         <div class="page-title-row"><h1>Cleanup</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
-        <p class="subtle">Actions, Projects, and Ticklers marked done more than ${gtd.CLEANUP_DAYS} days ago</p>
+        <div class="work-controls">
+          <label>Completed at least
+            <select @change=${(e) => onNavigate(e.target.value === "14" ? "/cleanup?days=14" : "/cleanup")}>
+              <option value="30" ?selected=${days === 30}>30 days ago</option>
+              <option value="14" ?selected=${days === 14}>14 days ago</option>
+            </select>
+          </label>
+        </div>
       </header>
 
-      ${entries.length ? entries.map(([typeName, items]) => html`
+      ${Object.keys(gtd.TYPE_MATCHERS).map((typeName) => {
+        const items = grouped[typeName] || [];
+        return html`
         <hr class="section-divider">
         <section class="gtd-panel">
           <h2>${typeName}s
-            <button type="button" class="panel-delete-btn" @click=${onDeleteAll(typeName, items.length)}>delete all</button>
+            ${items.length ? html`<button type="button" class="panel-delete-btn" @click=${onDeleteAll(typeName, items.length)}>delete all</button>` : ""}
           </h2>
           <ul class="gtd-list">
-            ${items.map((t) => html`
+            ${items.length ? keyedRows(items, (t) => html`
               <li class="gtd-row" data-slug=${t.slug}>
                 <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
                 <span class="tickler-due">done ${t.completed}</span>
-              </li>`)}
+              </li>`) : html`<li class="muted-inline">None</li>`}
           </ul>
         </section>
-      `) : html`
+        `;
+      })}
+      ${unknownDate.length ? html`
         <hr class="section-divider">
-        <p class="empty-state">Nothing to clean up yet.</p>
-      `}
+        ${panel("Completion date unknown", html`
+          <p class="subtle">Open an item to review it individually.</p>
+          <ul class="gtd-list">${keyedRows(unknownDate, (t) => html`
+            <li class="gtd-row" data-slug=${t.slug}><a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a></li>
+          `)}</ul>
+        `)}
+      ` : ""}
     </div>`;
 }
 

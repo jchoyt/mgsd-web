@@ -11,10 +11,9 @@ together, and close each with its ×.
 
 The sidebar has three tabs:
 
-- **Work** — your day-to-day controls: **search**, **+ new tiddler**, links to the
-  dashboards below, and **+ action / + project / + tickler** quick-create buttons.
-- **Review** — reserved for review-oriented views (a Projects Dashboard is planned
-  here; the link is currently a placeholder).
+- **Work** — search, create tiddlers, open working dashboards, and use the
+  **+ action / + project / + tickler** quick-create buttons.
+- **Review** — Projects Dashboard, Project Review, Cleanup, and Mismatched Realms.
 - **Tags** — a browsable list of every tag with its count. Click one to open that
   tag's tiddlers.
 
@@ -34,19 +33,59 @@ Open it from **Work → dashboard**. It's your at-a-glance review:
 - On the dashboard you can filter actions by **context** using the chips at the
   top, and change any item's status right from its row.
 
-## The type views
+## Working views
 
-- **Next actions** — all actions for a chosen status, **grouped by context**.
-  Switch status with the filter at the top.
-- **Projects dashboard** — projects for a chosen status, sub-projects shown
-  as `Parent::Child` and sorted under their parents.
-- **Ticklers** — what's due now and what's coming up.
+- **Action Dashboard** — show all statuses, a single status, or Next and Waiting
+  together. Group by context, project, or contact, or choose no grouping.
+- **Urgent by Project** — open actions tagged `Urgent` on active projects or
+  without a project. Each panel's quick-add marks new actions urgent.
+- **Starred** — switch between starred next actions and due ticklers, and all
+  starred items.
+- **Projects Dashboard** — view projects by status or area, or show subprojects
+  under their parent. Completed projects in the status view are grouped by date.
+- **Ticklers** — see what's due, upcoming in the next seven days, scheduled
+  later, unscheduled, or complete. The view can group by contact.
+- **Delegated Tasks** — group Waiting For actions and completed delegations by
+  contact. Create a contact, then select it on an action. Completing that action
+  from Waiting For keeps it in the completed list.
+- **Reference Items** — notes tagged `Reference`, grouped by project. References
+  for active projects have their own section.
+- **Mankoff Dashboard** — next and waiting actions by project, starred items,
+  and the last 30 modified tiddlers.
+
+## Review views
+
+- **Project Review** — active projects that lack a next action, active
+  subproject, or upcoming tickler, plus Someday/Maybe projects without a tickler
+  and future actions without a project.
+- **Mismatched Realms** — find missing or conflicting realms across actions,
+  projects, subprojects, and areas. Create a realm and assign it on each item's
+  card. An existing tag matching the realm's title becomes a realm assignment.
+
+Filters and grouping choices are stored in the dashboard card's URL. Reloading
+the page or using the browser's Back button restores the corresponding view.
+
+## Bulk Quick Add
+
+Open **Work → quick add** and paste an outline. A plain title starts a project
+and a line starting with a dot adds an action. A blank line ends the project
+block. Add tags after `|`, name an existing project to link an action to it,
+or use `|W` for Waiting For and `|F` for Future.
+
+```text
+Paint the shed
+.Buy paint|Errands
+.Choose a color|W
+
+.Check the forecast|F
+```
 
 ## Cleanup
 
-Open from **Work → cleanup**. It lists everything you marked done more
-than **30 days ago**, grouped into Actions / Projects / Ticklers. Each group has a
-**delete all** button (with a confirmation) so you can clear out old, completed
-items in one go. Anything completed more recently is left alone.
+Open from **Review → Cleanup**. It lists Actions, Projects, and Ticklers completed
+at least **30 days ago**. Use the age selector to review items from **14 days**
+onward. Each group with eligible items has a **delete all** button with
+confirmation. Items with an unknown completion date are listed for individual
+review.
 
 Next: **[keyboard & tips →](keyboard.md)**
