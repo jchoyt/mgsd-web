@@ -3,7 +3,8 @@
 A from-scratch walkthrough for putting this app on a public host at $0/month,
 using an Oracle Cloud "Always Free" VM, gunicorn, Caddy (automatic HTTPS), and
 an encrypted off-host backup of `content/`. Any small Linux VM works the same
-way — swap in your provider's console for the "provision a VM" step.
+way — swap in your provider's console for the "provision a VM" step. (Just want
+to run it on your own machine? See [LOCAL.md](LOCAL.md).)
 
 The app itself needs nothing exotic: no database, no background workers,
 three Python dependencies. Everything it persists lives in small JSON files
