@@ -25,3 +25,6 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 
 - [ ] **FEAT-004: Clear the completion checkbox after rescheduling a recurring tickler** *(Defect)*
   - Marking a weekly, fortnightly, or yearly tickler done advances its due date but leaves its checkbox checked. Clear the checkbox as soon as the due date advances so the next occurrence is ready to mark done, including when the row remains visible in the list.
+
+- [ ] **FEAT-005: Tell Simon Baird about the mGSD web release on GitHub**
+  - Send him the repository link and thank him for designing and implementing the original TiddlyWiki mGSD application.
