@@ -6,4 +6,6 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 
 ---
 
-*No open items — all tracked issues have been completed and archived in [`TODO_ARCHIVE.md`](file:///home/jchoyt/devel/mgsd-web/TODO_ARCHIVE.md).*
+## Features & Maintenance
+
+- [ ] **Migrate all built-in templates from the legacy TiddlyWiki mGSD app.** Inventory the built-in templates and port their behavior to mGSD web, including their layout, controls, and macros.
