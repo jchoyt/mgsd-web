@@ -19,3 +19,9 @@ Tracked open security, architecture, operational, and UX issues. Completed items
     - [ ] Change the Action Dashboard's status and grouping, then reload and verify that both selections persist.
     - [ ] Assign a contact to a Waiting For action, mark it done, and verify that it moves to **Completed Delegated Tasks** under that contact.
     - [ ] Paste a project and several actions into **Quick Add**. Verify that the actions have the expected links, tags, and statuses. Submit an invalid outline and check that it creates no items.
+
+- [ ] **FEAT-003: Reschedule daily ticklers from the day they are marked done** *(Defect)*
+  - When a daily repeating tickler is marked done, set its next due date to the following calendar day in the user's local time. A tickler due Friday and marked done on Monday should be due Tuesday.
+
+- [ ] **FEAT-004: Clear the completion checkbox after rescheduling a recurring tickler** *(Defect)*
+  - Marking a weekly, fortnightly, or yearly tickler done advances its due date but leaves its checkbox checked. Clear the checkbox as soon as the due date advances so the next occurrence is ready to mark done, including when the row remains visible in the list.
