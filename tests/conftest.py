@@ -39,7 +39,10 @@ def app_client(isolate_storage):
     monkeypatched DATA_DIR is already in place."""
     import app as app_module
 
-    app_module.app.config.update(TESTING=True, LOGIN_DISABLED=True)
+    app_module.reset_rate_limits()
+    app_module.app.config.update(
+        TESTING=True, LOGIN_DISABLED=True, CSRF_ENABLED=False, RATE_LIMIT_ENABLED=False,
+    )
     return app_module.app.test_client()
 
 
@@ -50,8 +53,25 @@ def auth_client(isolate_storage):
     endpoints."""
     import app as app_module
 
-    app_module.app.config.update(TESTING=True, LOGIN_DISABLED=False)
+    app_module.reset_rate_limits()
+    app_module.app.config.update(
+        TESTING=True, LOGIN_DISABLED=False, CSRF_ENABLED=False, RATE_LIMIT_ENABLED=False,
+    )
     app_module.app.secret_key = "test-secret"
+    return app_module.app.test_client()
+
+
+@pytest.fixture
+def sec_client(isolate_storage):
+    """A test client with full security controls enabled (login gate, CSRF,
+    and rate limiting), for testing security hardening in tests/test_security.py."""
+    import app as app_module
+
+    app_module.reset_rate_limits()
+    app_module.app.config.update(
+        TESTING=True, LOGIN_DISABLED=False, CSRF_ENABLED=True, RATE_LIMIT_ENABLED=True,
+    )
+    app_module.app.secret_key = "a" * 64
     return app_module.app.test_client()
 
 

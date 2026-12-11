@@ -175,7 +175,7 @@ def test_last_admin_cannot_self_delete(auth_client):
 
 def test_demo_is_public_and_clones_the_seed(auth_client):
     _build_demo_seed()
-    resp = auth_client.get("/demo")
+    resp = auth_client.post("/demo")
     assert resp.status_code == 302  # minted + logged in, redirect home
     # exactly one demo doc now exists, cloned from the seed
     demos = list(storage.DATA_DIR.glob("demo-*.json"))
@@ -188,7 +188,7 @@ def test_demo_is_public_and_clones_the_seed(auth_client):
 
 def test_demo_sessions_are_isolated(auth_client):
     _build_demo_seed()
-    auth_client.get("/demo")
+    auth_client.post("/demo")
     # a demo edits its copy; the seed must be untouched
     _put_tiddler(auth_client, "demo-only-note", "Demo-only note", tags=["Action", "Next"])
     seed = storage.get_doc_for_api("demo-seed")
@@ -197,7 +197,7 @@ def test_demo_sessions_are_isolated(auth_client):
 
 def test_demo_has_no_save_button(auth_client):
     _build_demo_seed()
-    auth_client.get("/demo")
+    auth_client.post("/demo")
     assert b"sidebar-save" not in auth_client.get("/").data  # explicit-save hidden for demo
 
 
@@ -208,7 +208,7 @@ def test_demo_put_persists_immediately(auth_client):
     straight to disk for any user, demo included — there's no in-memory
     working copy left to lose it from."""
     _build_demo_seed()
-    auth_client.get("/demo")
+    auth_client.post("/demo")
     _put_tiddler(auth_client, "auto-note", "Auto note", tags=["Action", "Next"])
 
     demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
@@ -219,7 +219,7 @@ def test_demo_put_persists_immediately(auth_client):
 
 def test_demo_logout_deletes_its_doc(auth_client):
     _build_demo_seed()
-    auth_client.get("/demo")
+    auth_client.post("/demo")
     demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
     auth_client.post("/logout")
     assert not demo_path.exists()
@@ -307,7 +307,7 @@ def test_demo_visit_sweeps_idle_demos(auth_client):
     storage.clone_doc("demo-seed", "demo-stale")
     stale = time.time() - 10_000
     os.utime(storage._doc_path("demo-stale"), (stale, stale))
-    auth_client.get("/demo")  # triggers sweep_demo()
+    auth_client.post("/demo")  # triggers sweep_demo()
     assert not storage._doc_path("demo-stale").exists()
 
 
@@ -316,7 +316,7 @@ def test_demo_request_touches_its_doc_even_without_a_write(auth_client):
     request that doesn't happen to save anything shouldn't look idle to
     sweep_demo's mtime check regardless (before_request touches it)."""
     _build_demo_seed()
-    auth_client.get("/demo")
+    auth_client.post("/demo")
     demo_path = next(p for p in storage.DATA_DIR.glob("demo-*.json") if p.stem != "demo-seed")
     stale = time.time() - 10_000
     os.utime(demo_path, (stale, stale))

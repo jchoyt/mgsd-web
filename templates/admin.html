@@ -36,7 +36,8 @@
               {{ u.role }}
             {% else %}
               <form method="post" action="{{ url_for('admin_set_role', username=u.username) }}" class="admin-role-form">
-                <select name="role" onchange="this.form.requestSubmit()">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="role" class="admin-role-select">
                   <option value="member" {{ 'selected' if u.role == 'member' }}>member</option>
                   <option value="admin" {{ 'selected' if u.role == 'admin' }}>admin</option>
                 </select>
@@ -48,7 +49,8 @@
           <td>
             {% if u.username != current_user.username %}
             <form method="post" action="{{ url_for('admin_delete_user', username=u.username) }}"
-                  onsubmit="return confirm('Delete account {{ u.username }} and all its data? This cannot be undone.');">
+                  data-confirm="Delete account {{ u.username }} and all its data? This cannot be undone.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="admin-delete-btn">delete</button>
             </form>
             {% endif %}

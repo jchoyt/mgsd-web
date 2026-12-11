@@ -8,7 +8,7 @@
        app.py); if a palette change hasn't been saved yet, actions.setPalette
        mirrors it to localStorage (keyed by username) so this can apply it
        before first paint instead of flashing the old color for an instant. -->
-  <script>
+  <script nonce="{{ csp_nonce }}">
     (function () {
       try {
         var user = {{ (current_user.username if current_user.is_authenticated else "") | tojson }};
@@ -60,7 +60,7 @@
 
       <div class="sidebar-panel" data-panel="review">
         <ul class="nav-list">
-          <li><a href="#" onclick="return false;">Projects Dashboard</a></li>
+          <li><a href="#" class="nav-placeholder">Projects Dashboard</a></li>
         </ul>
       </div>
 
@@ -86,6 +86,7 @@
         <div class="sidebar-user">
           <a class="user-name" href="{{ url_for('account') }}" title="Account">{{ current_user.display_name }}{% if current_user.is_demo %} · demo{% endif %}</a>
           <form class="logout-form" action="{{ url_for('logout') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="logout-btn">sign out</button>
           </form>
         </div>
@@ -98,6 +99,7 @@
       <div class="demo-banner">
         <span>Demo mode — your changes save automatically and are cleared when you sign out.</span>
         <form class="logout-form" action="{{ url_for('logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="demo-end">End demo</button>
         </form>
       </div>

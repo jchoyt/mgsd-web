@@ -1,0 +1,172 @@
+"""Security hardening tests covering SEC-001 through SEC-007."""
+
+import re
+
+import pytest
+
+import accounts
+import app as app_module
+import storage
+
+
+def _extract_csrf(html_text: str) -> str:
+    m = re.search(r'name="csrf_token"\s+value="([^"]+)"', html_text)
+    assert m, "csrf_token hidden input not found in form"
+    return m.group(1)
+
+
+def _make_member(username="alice", password="s3cretpassword", role="member"):
+    accounts.create_user(username, password, display_name=username.title(), role=role)
+    storage.create_empty_doc(username)
+
+
+# --- SEC-002: secret key fails closed in production ------------------------
+
+def test_secret_key_fails_closed_in_production():
+    from flask import Flask
+    dummy = Flask(__name__)
+    dummy.debug = False
+    dummy.testing = False
+    dummy.secret_key = app_module._DEV_SECRET_KEY
+    with pytest.raises(RuntimeError):
+        app_module.validate_secret_key(dummy)
+
+    dummy.secret_key = "too-short"
+    with pytest.raises(RuntimeError):
+        app_module.validate_secret_key(dummy)
+
+    dummy.secret_key = "x" * 32
+    app_module.validate_secret_key(dummy)  # passes
+
+
+# --- SEC-003: CSRF protection & cookie flags -------------------------------
+
+def test_cookie_security_defaults():
+    assert app_module.app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app_module.app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
+
+
+def test_csrf_rejects_missing_or_bad_token_on_login(sec_client):
+    _make_member()
+    resp = sec_client.post("/login", data={"username": "alice", "password": "s3cretpassword"})
+    assert resp.status_code == 400
+
+    # Fetching /login mints a valid session CSRF token
+    page = sec_client.get("/login").get_data(as_text=True)
+    tok = _extract_csrf(page)
+
+    bad = sec_client.post("/login", data={
+        "csrf_token": "wrong-token", "username": "alice", "password": "s3cretpassword",
+    })
+    assert bad.status_code == 400
+
+    ok = sec_client.post("/login", data={
+        "csrf_token": tok, "username": "alice", "password": "s3cretpassword",
+    })
+    assert ok.status_code == 302
+
+
+def test_csrf_protects_admin_and_logout_posts(sec_client):
+    _make_member("owner", "s3cretpassword", role="admin")
+    _make_member("bob", "s3cretpassword", role="member")
+
+    tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    assert sec_client.post("/login", data={
+        "csrf_token": tok, "username": "owner", "password": "s3cretpassword",
+    }).status_code == 302
+
+    # Missing CSRF token on admin role change -> 400
+    assert sec_client.post("/admin/users/bob/role", data={"role": "admin"}).status_code == 400
+    assert accounts.get_user("bob")["role"] == "member"
+
+    # Valid CSRF token -> succeeds
+    admin_tok = _extract_csrf(sec_client.get("/admin/users").get_data(as_text=True))
+    assert sec_client.post("/admin/users/bob/role", data={
+        "csrf_token": admin_tok, "role": "admin",
+    }).status_code == 302
+    assert accounts.get_user("bob")["role"] == "admin"
+
+    # Missing CSRF token on logout -> 400; with token -> 302
+    assert sec_client.post("/logout").status_code == 400
+    assert sec_client.post("/logout", data={"csrf_token": admin_tok}).status_code == 302
+
+
+# --- SEC-004: HTTP security headers & CSP nonce ----------------------------
+
+def test_security_headers_and_csp_nonce_present(auth_client):
+    resp = auth_client.get("/login")
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+    assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Referrer-Policy"] == "same-origin"
+    csp = resp.headers["Content-Security-Policy"]
+    assert "default-src 'self'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "'unsafe-inline'" not in csp
+
+    # Authenticated shell includes matching nonce on inline palette script
+    _make_member()
+    auth_client.post("/login", data={"username": "alice", "password": "s3cretpassword"})
+    home = auth_client.get("/")
+    m = re.search(r"'nonce-([^']+)'", home.headers["Content-Security-Policy"])
+    assert m
+    assert f'<script nonce="{m.group(1)}">' in home.get_data(as_text=True)
+
+
+# --- SEC-005: MAX_CONTENT_LENGTH enforced ----------------------------------
+
+def test_max_content_length_configured():
+    assert app_module.app.config["MAX_CONTENT_LENGTH"] == app_module.MAX_DOC_BYTES
+
+
+# --- SEC-006: PUT /api/doc strict schema validation ------------------------
+
+def test_api_put_doc_rejects_non_dict_tiddler_and_bad_tags_and_config(auth_client):
+    _make_member()
+    auth_client.post("/login", data={"username": "alice", "password": "s3cretpassword"})
+    got = auth_client.get("/api/doc").get_json()
+
+    # Non-dict tiddler item -> 400 (not 500)
+    bad1 = dict(got["doc"], tiddlers=["not-a-dict"])
+    assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": bad1}).status_code == 400
+
+    # String tags (would previously split into chars) -> 400
+    bad2 = dict(got["doc"], tiddlers=[{"slug": "a", "title": "A", "body": "", "tags": "Action"}])
+    assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": bad2}).status_code == 400
+
+    # Non-string element in tags -> 400
+    bad3 = dict(got["doc"], tiddlers=[{"slug": "a", "title": "A", "body": "", "tags": [123]}])
+    assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": bad3}).status_code == 400
+
+    # Unknown config key -> 400
+    bad4 = dict(got["doc"], config={"unexpected": "value"})
+    assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": bad4}).status_code == 400
+
+    # Invalid palette -> 400
+    bad5 = dict(got["doc"], config={"palette": "javascript:alert(1)"})
+    assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": bad5}).status_code == 400
+
+    # Valid palette -> 200
+    ok = dict(got["doc"], config={"palette": "blue"})
+    assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": ok}).status_code == 200
+
+
+# --- SEC-007: /demo is POST-only and auth endpoints are rate-limited -------
+
+def test_demo_get_is_method_not_allowed(sec_client):
+    assert sec_client.get("/demo").status_code == 405
+
+
+def test_login_rate_limiting(sec_client):
+    _make_member()
+    tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    for _ in range(10):
+        resp = sec_client.post("/login", data={
+            "csrf_token": tok, "username": "alice", "password": "wrong-password",
+        })
+        assert resp.status_code == 200
+
+    blocked = sec_client.post("/login", data={
+        "csrf_token": tok, "username": "alice", "password": "wrong-password",
+    })
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) >= 1

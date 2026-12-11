@@ -1,26 +1,122 @@
+import hmac
+import math
 import os
+import sys
 import json
+import time
 import secrets
+import threading
 from functools import wraps
 
-from flask import Flask, render_template, request, redirect, url_for, abort, jsonify
+from flask import Flask, render_template, request, redirect, url_for, abort, jsonify, session, g, make_response
 from flask_login import (
     LoginManager, UserMixin, login_user, logout_user, login_required, current_user,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import storage
 import accounts
 
+_DEV_SECRET_KEY = "dev-insecure-key-change-me"
+MAX_DOC_BYTES = 5 * 1024 * 1024  # generous for a personal GTD doc; catches a runaway client
+VALID_PALETTES = {"green", "blue", "dark-gray", "orange", "purple", "red", "rose"}
+ALLOWED_CONFIG_KEYS = {"palette"}
+
+
+def _is_prod() -> bool:
+    return os.environ.get("MGSD_ENV", "").lower() == "prod" or "gunicorn" in sys.modules
+
+
+def validate_secret_key(app_obj=None) -> None:
+    """Fail closed if the app is running in production without a strong FLASK_SECRET_KEY."""
+    target = app_obj or app
+    if target.debug or target.testing:
+        return
+    key = target.secret_key
+    if not isinstance(key, str) or not key or key == _DEV_SECRET_KEY or len(key) < 32:
+        raise RuntimeError(
+            "FLASK_SECRET_KEY must be set to a random string of at least 32 characters in production."
+        )
+
+
 app = Flask(__name__)
 # Sessions need a secret key; supply a real one via the environment in any
-# deployment (a fixed dev fallback keeps local runs frictionless).
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-insecure-key-change-me")
+# deployment (a fixed dev fallback keeps local debug/test runs frictionless,
+# while validate_secret_key fails closed in production).
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or _DEV_SECRET_KEY
+app.config["MAX_CONTENT_LENGTH"] = MAX_DOC_BYTES
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = _is_prod()
+app.config["CSRF_ENABLED"] = True
+app.config["RATE_LIMIT_ENABLED"] = True
+
+# Trust one reverse-proxy hop (Caddy) for X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+if _is_prod():
+    validate_secret_key(app)
 
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
 
 # Endpoints reachable without a login. Everything else is gated in before_request.
 PUBLIC_ENDPOINTS = {"login", "register", "demo", "static"}
+
+# --- sliding-window rate limiter (process-local; matches single-worker gunicorn) ---
+_rate_lock = threading.Lock()
+_rate_hits: dict[tuple[str, str], list[float]] = {}
+
+
+def reset_rate_limits() -> None:
+    with _rate_lock:
+        _rate_hits.clear()
+
+
+def _client_ip() -> str:
+    return request.remote_addr or "unknown"
+
+
+def _check_rate_limit(bucket: str, key: str, limit: int, window_seconds: int) -> int:
+    """Record a hit and return 0 if allowed, else Retry-After in whole seconds."""
+    if not app.config.get("RATE_LIMIT_ENABLED", True):
+        return 0
+    now = time.monotonic()
+    cutoff = now - window_seconds
+    k = (bucket, key)
+    with _rate_lock:
+        hits = [t for t in _rate_hits.get(k, []) if t > cutoff]
+        if len(hits) >= limit:
+            _rate_hits[k] = hits
+            return max(1, math.ceil(window_seconds - (now - hits[0])))
+        hits.append(now)
+        _rate_hits[k] = hits
+        return 0
+
+
+def _rate_limited_response(retry_after: int):
+    resp = make_response(f"Too many requests. Try again in {retry_after} seconds.", 429)
+    resp.headers["Retry-After"] = str(retry_after)
+    return resp
+
+
+def get_csrf_token() -> str:
+    tok = session.get("_csrf_token")
+    if not tok:
+        tok = secrets.token_hex(32)
+        session["_csrf_token"] = tok
+    return tok
+
+
+def _verify_csrf() -> None:
+    if not app.config.get("CSRF_ENABLED", True) or app.config.get("LOGIN_DISABLED"):
+        return
+    if request.method != "POST" or request.path.startswith("/api/"):
+        return
+    expected = session.get("_csrf_token", "")
+    provided = request.form.get("csrf_token", "")
+    if not expected or not provided or not hmac.compare_digest(expected, provided):
+        abort(400, "Invalid or missing CSRF token.")
 
 
 class User(UserMixin):
@@ -58,6 +154,9 @@ def load_user(username):
 
 @app.before_request
 def _select_user_and_gate():
+    validate_secret_key(app)
+    g.csp_nonce = secrets.token_urlsafe(16)
+
     # Thread the acting user into storage for this request, then enforce login.
     if current_user.is_authenticated:
         storage.set_current_user(current_user.username)
@@ -72,7 +171,10 @@ def _select_user_and_gate():
 
     if app.config.get("LOGIN_DISABLED"):  # tests operate as the default user
         return
+    if request.path == "/demo" and request.method != "POST":
+        abort(405)
     if request.endpoint in PUBLIC_ENDPOINTS or current_user.is_authenticated:
+        _verify_csrf()
         return
     if request.path.startswith("/api/"):
         # A redirect here is actively dangerous: fetch() follows a 302
@@ -83,6 +185,36 @@ def _select_user_and_gate():
         # redirect to /login.
         return jsonify(error="unauthenticated"), 401
     return redirect(url_for("login", next=request.path))
+
+
+@app.after_request
+def _add_security_headers(resp):
+    nonce = getattr(g, "csp_nonce", "")
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    resp.headers.setdefault(
+        "Content-Security-Policy",
+        (
+            "default-src 'self'; "
+            f"script-src 'self' 'nonce-{nonce}'; "
+            "style-src 'self' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "img-src 'self' data: https:; "
+            "connect-src 'self'; "
+            "frame-ancestors 'none'; "
+            "base-uri 'self'; "
+            "form-action 'self'"
+        ),
+    )
+    return resp
+
+
+@app.errorhandler(413)
+def _handle_too_large(_err):
+    if request.path.startswith("/api/"):
+        return jsonify(error="too_large"), 413
+    return "Request payload too large.", 413
 
 
 def _safe_next(target, fallback):
@@ -109,6 +241,13 @@ def login():
         return redirect(url_for("index"))
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
+        ip = _client_ip()
+        retry = _check_rate_limit("login_ip", ip, limit=10, window_seconds=60)
+        if retry:
+            return _rate_limited_response(retry)
+        retry = _check_rate_limit("login_user", f"{ip}:{username}", limit=10, window_seconds=300)
+        if retry:
+            return _rate_limited_response(retry)
         password = request.form.get("password", "")
         if accounts.verify_password(username, password):
             rec = accounts.get_user(username)
@@ -135,6 +274,9 @@ def register():
     if current_user.is_authenticated:
         return redirect(url_for("index"))
     if request.method == "POST":
+        retry = _check_rate_limit("register_ip", _client_ip(), limit=5, window_seconds=3600)
+        if retry:
+            return _rate_limited_response(retry)
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
         display_name = request.form.get("display_name", "").strip()
@@ -184,9 +326,6 @@ def account_delete():
     return render_template("goodbye.html")
 
 
-MAX_DOC_BYTES = 5 * 1024 * 1024  # generous for a personal GTD doc; catches a runaway client
-
-
 @app.route("/api/doc", methods=["GET"])
 def api_get_doc():
     doc = storage.get_doc_for_api()
@@ -202,9 +341,25 @@ def api_get_doc():
     })
 
 
+def _validate_api_tiddlers_and_config(tiddlers, config) -> None:
+    for td in tiddlers:
+        if not isinstance(td, dict):
+            abort(400, "each tiddler must be an object")
+        tags = td.get("tags")
+        if tags is not None:
+            if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
+                abort(400, "tiddler tags must be a list of strings")
+    unknown_keys = set(config.keys()) - ALLOWED_CONFIG_KEYS
+    if unknown_keys:
+        abort(400, "unknown config key")
+    if "palette" in config:
+        if not isinstance(config["palette"], str) or config["palette"] not in VALID_PALETTES:
+            abort(400, "invalid palette")
+
+
 @app.route("/api/doc", methods=["PUT"])
 def api_put_doc():
-    # Checked before parsing the body — no reason to decode a runaway payload.
+    # MAX_CONTENT_LENGTH enforces the body limit at the WSGI stream level (including chunked).
     if request.content_length and request.content_length > MAX_DOC_BYTES:
         return jsonify(error="too_large"), 413
 
@@ -213,7 +368,7 @@ def api_put_doc():
         abort(400)
     client_rev = payload.get("rev")
     doc = payload.get("doc")
-    if not isinstance(client_rev, int) or not isinstance(doc, dict):
+    if not isinstance(client_rev, int) or isinstance(client_rev, bool) or not isinstance(doc, dict):
         abort(400)
     if doc.get("schema") != storage.SCHEMA_VERSION:
         abort(400, "unsupported schema version")
@@ -221,6 +376,7 @@ def api_put_doc():
     config = doc.get("config")
     if not isinstance(tiddlers, list) or not isinstance(config, dict):
         abort(400)
+    _validate_api_tiddlers_and_config(tiddlers, config)
 
     # doc["username"] from the client is never read — the acting user is
     # always the session's, via storage's current-user contextvar. Same for
@@ -287,11 +443,14 @@ def admin_delete_user(username):
 DEMO_SEED_USER = "demo-seed"
 
 
-@app.route("/demo")
+@app.route("/demo", methods=["POST"])
 def demo():
     """Start an ephemeral demo: sweep stale demos, then clone the demo-seed into
     a fresh throwaway account and log in. The account (and its data) is deleted on
     sign-out or by the idle-TTL sweep on a later /demo visit."""
+    retry = _check_rate_limit("demo_ip", _client_ip(), limit=10, window_seconds=3600)
+    if retry:
+        return _rate_limited_response(retry)
     storage.sweep_demo()  # opportunistic cleanup (no external scheduler needed)
     if current_user.is_authenticated and not current_user.is_demo:
         return redirect(url_for("index"))  # a real user; don't hijack their session
@@ -301,6 +460,14 @@ def demo():
     storage.clone_doc(DEMO_SEED_USER, username)
     login_user(User(username, role="demo", display_name="Demo user"))
     return redirect(url_for("index"))
+
+
+@app.context_processor
+def inject_security_context():
+    return {
+        "csrf_token": get_csrf_token,
+        "csp_nonce": getattr(g, "csp_nonce", ""),
+    }
 
 
 @app.context_processor

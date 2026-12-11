@@ -566,8 +566,23 @@ import * as gtd from "./js/gtd.js";
     return river.querySelector('.river-card.view-card[data-url="' + url + '"]');
   }
 
+  // Only /account still uses the server-rendered fetch-and-lift fallback;
+  // allowlist it explicitly so a crafted URL hash (#~https://...) cannot
+  // fetch and inject arbitrary HTML into the authenticated origin.
+  var SERVER_VIEW_PATHS = { "/account": true };
+
+  function isAllowedServerView(url) {
+    try {
+      var u = new URL(url, location.origin);
+      return u.origin === location.origin && !!SERVER_VIEW_PATHS[u.pathname];
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function viewCardBody(url) {
-    var res = await fetch(url);
+    if (!isAllowedServerView(url)) return null;
+    var res = await fetch(url, { credentials: "same-origin" });
     if (!res.ok) return null;
     var doc = new DOMParser().parseFromString(await res.text(), "text/html");
     var content = doc.querySelector("main.content");
@@ -657,7 +672,7 @@ import * as gtd from "./js/gtd.js";
       return;
     }
     var body = await viewCardBody(url);
-    if (body == null) { location.href = url; return; }
+    if (body == null) return;
     card = document.createElement("div");
     card.className = "river-card view-card";
     card.dataset.url = url;
@@ -885,8 +900,18 @@ import * as gtd from "./js/gtd.js";
 
   function initAccountExport() {
     document.addEventListener("click", function (e) {
+      if (e.target.closest(".nav-placeholder")) { e.preventDefault(); return; }
       if (!e.target.closest(".account-export-btn")) return;
       downloadDocBlob(store.getDoc(), store.getUser());
+    });
+    document.addEventListener("submit", function (e) {
+      var msg = e.target && e.target.dataset && e.target.dataset.confirm;
+      if (msg && !window.confirm(msg)) e.preventDefault();
+    });
+    document.addEventListener("change", function (e) {
+      if (e.target && e.target.classList.contains("admin-role-select") && e.target.form) {
+        e.target.form.requestSubmit();
+      }
     });
   }
 

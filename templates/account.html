@@ -31,7 +31,8 @@
         <h2 class="danger-title">Delete account</h2>
         <p class="auth-hint">Permanently deletes your account and all its content. This can't be undone. (Export/import is planned as a backup path.)</p>
         <form class="settings-form" method="post" action="{{ url_for('account_delete') }}"
-              onsubmit="return confirm('Delete your account and all its data? This cannot be undone.');">
+              data-confirm="Delete your account and all its data? This cannot be undone.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <label class="auth-form">Confirm your password
             <input type="password" name="password" autocomplete="current-password" required>
           </label>
