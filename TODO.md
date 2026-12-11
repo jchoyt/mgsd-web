@@ -8,9 +8,9 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 
 ## Security
 
-- [ ] **SEC-009: Enforce username format guard inside `storage._doc_path()`** *(Low)*
-  - **Where:** [`storage.py`](file:///home/jchoyt/devel/mgsd-web/storage.py#L127-L128)
-  - **Details:** `_doc_path(username)` relies solely on upstream callers to validate `username`. Add a defense-in-depth regex check (`^[a-z0-9][a-z0-9_-]{0,63}$`) inside `_doc_path()` so no caller or forged cookie can traverse outside `DATA_DIR`.
+- [x] **SEC-009: Enforce username format guard inside `storage._doc_path()`** *(Low)*
+  - **Files:** [`storage.py`](file:///home/jchoyt/devel/mgsd-web/storage.py#L127-L133), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py)
+  - **Resolution:** Added `_SAFE_USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")` validation inside `storage._doc_path()` raising `ValueError` on any path traversal or invalid username characters.
 
 ---
 

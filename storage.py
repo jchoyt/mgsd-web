@@ -124,7 +124,12 @@ def _tiddler_from_dict(d: dict) -> Tiddler:
 
 # --- document backend: the only code that knows where the doc lives ---------
 
+_SAFE_USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
 def _doc_path(username: str) -> Path:
+    if not isinstance(username, str) or not _SAFE_USERNAME_RE.match(username):
+        raise ValueError(f"invalid username for storage path: {username!r}")
     return DATA_DIR / f"{username}.json"
 
 

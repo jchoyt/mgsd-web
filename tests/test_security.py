@@ -170,3 +170,12 @@ def test_login_rate_limiting(sec_client):
     })
     assert blocked.status_code == 429
     assert int(blocked.headers["Retry-After"]) >= 1
+
+
+# --- SEC-009: username path-traversal guard in storage._doc_path -----------
+
+def test_storage_doc_path_rejects_traversal_and_bad_usernames():
+    for bad in ("../etc/passwd", "demo-../../x", "a/b", "", "Upper", ".hidden", "a" * 65):
+        with pytest.raises(ValueError):
+            storage._doc_path(bad)
+    assert storage._doc_path("demo-deadbeef01234567").name == "demo-deadbeef01234567.json"
