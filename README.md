@@ -45,3 +45,9 @@ Then open **http://localhost:5000**.
 
 Building on or hacking the code? See **[README-DEV.md](README-DEV.md)** for the
 architecture and conventions.
+
+## Acknowledgments
+
+Simon Baird designed and implemented the original mGSD application for
+TiddlyWiki, which inspired mGSD web. Thank you, Simon, for the work this
+project builds on. [Original TiddlyWiki mGSD repository](https://github.com/dahukanna/tiddlywiki-mGSD)
