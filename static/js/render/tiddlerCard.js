@@ -65,9 +65,14 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
 
   const bodyHtml = wikitext.render(t.body, tiddlers);
 
-  const { backlinks } = wikitext.buildLinkIndex(tiddlers);
-  const backlinkEntries = [...(backlinks.get(t.title) || [])].sort()
-    .map((title) => [title, doc.slugForTitle(tiddlers, title)]);
+  // Only plain (non-GTD) tiddlers render the "linked from" backlinks aside;
+  // skip scanning the link index for Action/Project/Tickler cards.
+  let backlinkEntries = [];
+  if (!(isAction || isProject || isTickler)) {
+    const { backlinks } = wikitext.buildLinkIndex(tiddlers);
+    backlinkEntries = [...(backlinks.get(t.title) || [])].sort()
+      .map((title) => [title, doc.slugForTitle(tiddlers, title)]);
+  }
 
   let projectActions = null;
   let projectTicklers = null;

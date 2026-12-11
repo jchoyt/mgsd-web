@@ -234,13 +234,19 @@ export function render(text, tiddlers) {
   return sanitize(md().render(withLinks));
 }
 
+// Memoized by the `tiddlers` array reference: doc.js produces a fresh array via
+// structuredClone on every mutation, so every open card rendered against the
+// same store snapshot shares one link-index scan (and old snapshots GC cleanly).
+const _linkIndexCache = new WeakMap();
+
 // Returns { outbound, backlinks }, both Map<title, Set<title>>.
 //
 // Runs macro expansion too, so a title that only appears via <<list>> still
-// counts as a real outbound link. Rescans every tiddler body on every call,
-// same as wikitext.py — no caching/invalidation (a known perf concern once
-// there's no server round-trip to hide it behind; see CLAUDE.md).
+// counts as a real outbound link.
 export function buildLinkIndex(tiddlers) {
+  const cached = _linkIndexCache.get(tiddlers);
+  if (cached) return cached;
+
   const outbound = new Map();
   const backlinks = new Map();
   for (const t of tiddlers) backlinks.set(t.title, new Set());
@@ -255,5 +261,7 @@ export function buildLinkIndex(tiddlers) {
     }
   }
 
-  return { outbound, backlinks };
+  const index = { outbound, backlinks };
+  _linkIndexCache.set(tiddlers, index);
+  return index;
 }

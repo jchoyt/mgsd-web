@@ -90,14 +90,7 @@ of a completed migration away from an earlier server-rendered design — see
   (the vanilla title/tags/body editor), `dashboards.js` (GTD
   dashboard/actions/projects/ticklers/cleanup, the `/all|/tag|/search`
   tiddler-grid family, and settings).
-- **`static/app.js`** — the story river SPA shell: opens tiddlers/dashboards
-  as cards, keeps the open set in the URL hash, wires the sidebar (tags,
-  Save, logout), keyboard shortcuts, and a small client-side router
-  (`clientViewTemplate`) that dispatches a view card's URL to the right
-  `dashboards.js` renderer. `/account` is the one remaining surface without
-  a client-side route — it still falls back to fetching the full page and
-  lifting its `<main>` out (`viewCardBody`), since account mutations
-  (delete) are out of scope for this migration.
+- **`static/app.js`, `static/js/persistence.js`, `static/js/keyboard.js`** — the story river SPA shell: `app.js` owns the card stack, URL hash, sidebar tags/tabs, and client-side router (`clientViewTemplate`); `persistence.js` owns dirty tracking, the Save button, 409 conflict resolution, save-before-logout, demo autosave, and JSON export; `keyboard.js` owns the slug-tracked row cursor and shortcuts. `/account` is the one remaining surface without a client-side route — it uses an allowlisted same-origin fetch-and-lift fallback (`viewCardBody`), since account mutations (delete) are out of scope for this migration.
 - **`templates/`** — just the shell (`base.html`, `river.html`) and the
   pages that are still genuinely server-rendered: `login.html`,
   `register.html`, `account.html`, `admin.html`, `goodbye.html`,
@@ -136,11 +129,12 @@ PUTting.
   widgets that autosave on change (`actions.updateFields`) — no separate save
   step, just a brief "saved ✓" toast.
 - **Edit** (`editCard.js`, swapped in place via a card's "edit" link) is a
-  **vanilla editor** — title, raw tags, body — identical for every type.
-  GTD-only fields ride as hidden inputs (existing tiddler) or as their own
-  fields shown only for a brand-new one (there's no slug yet to autosave
-  against). It has an explicit save button (intentionally kept, by user
-  preference — unlike the view widgets).
+  **vanilla editor** for existing tiddlers — title, raw tags, body — identical
+  for every type, with GTD-only fields preserved as hidden inputs and an
+  explicit save button (intentionally kept, by user preference — unlike the
+  view widgets). Brand-new tiddlers are created via the MonkeyGTD-style `+`
+  title prompt (`promptQuickCreate` in `app.js`), which creates the tiddler
+  and opens its view card immediately.
 - Dashboards are the "view": the GTD dashboard, next-actions-by-context,
   projects dashboard, ticklers, cleanup — all client-rendered, opened as
   river cards. A project's own card lists its actions grouped by status.
