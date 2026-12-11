@@ -19,6 +19,13 @@ function todayISO() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+function tomorrowISO() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 function deepEqual(a, b) {
   if (a === b) return true;
   if (typeof a !== typeof b) return false;
@@ -73,6 +80,7 @@ async function runGtdCases() {
     }
     let expect = c.expect;
     if (expect === "__TODAY__") expect = todayISO();
+    if (expect === "__TOMORROW__") expect = tomorrowISO();
     check(c.name, deepEqual(result, expect), `got ${JSON.stringify(result)}, want ${JSON.stringify(expect)}`);
   }
 }

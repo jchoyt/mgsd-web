@@ -68,8 +68,12 @@ export function closeCheckbox(t, onComplete) {
     return html`
       <label class="done-checkbox" title=${title}>
         <input type="checkbox" .checked=${closed} ?disabled=${closed}
-               @change=${() => {
+               @change=${(e) => {
                  actions.completeTickler(t.slug);
+                 // Rescheduling keeps `closed === false`, so lit-html's
+                 // dirty-check skips resetting `.checked` on the reused DOM
+                 // node; clear it explicitly so the next occurrence is unchecked.
+                 if (!closed && !willFinish) e.target.checked = false;
                  if (!closed && willFinish && onComplete) onComplete();
                }}>
       </label>`;

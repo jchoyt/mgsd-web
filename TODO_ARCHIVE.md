@@ -61,3 +61,9 @@ Completed items moved from [`TODO.md`](file:///home/jchoyt/devel/mgsd-web/TODO.m
 - [x] **FEAT-002: Periodic audit/update cadence for vendored `DOMPurify` and `markdown-it`**
   - **Files:** [`scripts/check_vendor.py`](file:///home/jchoyt/devel/mgsd-web/scripts/check_vendor.py), [`static/vendor/VENDOR.md`](file:///home/jchoyt/devel/mgsd-web/static/vendor/VENDOR.md)
   - **Resolution:** Added `scripts/check_vendor.py` to verify all local vendored SHA-256 hashes and optionally query npm for upstream releases, documented the quarterly/CVE audit cadence and update checklist in `VENDOR.md`, and logged the 2026-12-10 audit.
+- [x] **FEAT-003: Reschedule daily ticklers from the day they are marked done** *(Defect)*
+  - **Files:** [`static/js/gtd.js`](file:///home/jchoyt/devel/mgsd-web/static/js/gtd.js#L209-L220), [`tests/cases/gtd_cases.json`](file:///home/jchoyt/devel/mgsd-web/tests/cases/gtd_cases.json), [`tests/js/runner.html`](file:///home/jchoyt/devel/mgsd-web/tests/js/runner.html)
+  - **Resolution:** Updated `gtd.advanceDueDate()` so `repeat === "Daily"` always returns `today + 1 day` in the user's local time (so an overdue daily tickler due Friday and completed Monday becomes due Tuesday), and updated the shared `gtd_cases.json` fixtures and `runner.html` (`__TOMORROW__`).
+- [x] **FEAT-004: Clear the completion checkbox after rescheduling a recurring tickler** *(Defect)*
+  - **Files:** [`static/js/render/macros.js`](file:///home/jchoyt/devel/mgsd-web/static/js/render/macros.js#L64-L79)
+  - **Resolution:** Explicitly reset `e.target.checked = false` in `closeCheckbox()`'s `@change` handler when completing a repeating tickler (`!closed && !willFinish`), bypassing lit-html's unchanged-binding dirty check so the checkbox clears immediately even when the row remains visible in the list.
