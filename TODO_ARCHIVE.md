@@ -30,6 +30,9 @@ Completed items moved from [`TODO.md`](file:///home/jchoyt/devel/mgsd-web/TODO.m
 - [x] **SEC-008: Escape dynamic values in `querySelector` attribute selectors (`CSS.escape`)** *(Low)*
   - **Files:** [`static/app.js`](file:///home/jchoyt/devel/mgsd-web/static/app.js)
   - **Resolution:** Wrapped interpolated `slug` and `url` values in `riverCard()` and `viewCard()` with `CSS.escape(...)`.
+- [x] **SEC-009: Enforce username format guard inside `storage._doc_path()`** *(Low)*
+  - **Files:** [`storage.py`](file:///home/jchoyt/devel/mgsd-web/storage.py#L127-L133), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py)
+  - **Resolution:** Added `_SAFE_USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")` validation inside `storage._doc_path()` raising `ValueError` on any path traversal or invalid username characters.
 
 ---
 
@@ -47,3 +50,14 @@ Completed items moved from [`TODO.md`](file:///home/jchoyt/devel/mgsd-web/TODO.m
 - [x] **ARCH-004: Resolve unreachable new-tiddler editor code and modularize `static/app.js`**
   - **Files:** [`static/app.js`](file:///home/jchoyt/devel/mgsd-web/static/app.js), [`static/js/persistence.js`](file:///home/jchoyt/devel/mgsd-web/static/js/persistence.js), [`static/js/keyboard.js`](file:///home/jchoyt/devel/mgsd-web/static/js/keyboard.js), [`static/js/render/editCard.js`](file:///home/jchoyt/devel/mgsd-web/static/js/render/editCard.js), [`CLAUDE.md`](file:///home/jchoyt/devel/mgsd-web/CLAUDE.md)
   - **Resolution:** Removed unreachable `openNewCard`/`buildNewEditCard` and simplified `editCard.js` to existing-tiddler editing (also fixing a bug where editing an existing action stripped its context/project tags from the raw tags input), extracted persistence/conflict/export wiring into `static/js/persistence.js` and keyboard navigation into `static/js/keyboard.js`, and updated `CLAUDE.md`.
+
+---
+
+## Features & Maintenance
+
+- [x] **FEAT-001: Add self-service password change UI on `/account`**
+  - **Files:** [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py), [`templates/account.html`](file:///home/jchoyt/devel/mgsd-web/templates/account.html), [`static/style.css`](file:///home/jchoyt/devel/mgsd-web/static/style.css), [`tests/test_auth.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_auth.py)
+  - **Resolution:** Added `POST /account/password` verifying the current password, enforcing `MIN_PASSWORD_LEN` and confirmation match, blocking demo accounts (`403`), and updating the hash via `accounts.set_password()`, along with the CSRF-protected form on `account.html` and full test coverage.
+- [x] **FEAT-002: Periodic audit/update cadence for vendored `DOMPurify` and `markdown-it`**
+  - **Files:** [`scripts/check_vendor.py`](file:///home/jchoyt/devel/mgsd-web/scripts/check_vendor.py), [`static/vendor/VENDOR.md`](file:///home/jchoyt/devel/mgsd-web/static/vendor/VENDOR.md)
+  - **Resolution:** Added `scripts/check_vendor.py` to verify all local vendored SHA-256 hashes and optionally query npm for upstream releases, documented the quarterly/CVE audit cadence and update checklist in `VENDOR.md`, and logged the 2026-12-10 audit.

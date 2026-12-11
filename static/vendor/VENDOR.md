@@ -47,3 +47,20 @@ c45ba939765574f96cbf35ee9b6d89f73756a17921814425e74b82f7c54603ce  purify-3.4.12.
   `class`, `id`, `style`, forms, SVG, MathML by default) — `static/js/
   wikitext.js` configures it explicitly rather than relying on defaults; see
   that file for the rationale.
+
+## Audit & update cadence
+
+Re-audit **quarterly** (and immediately on any DOMPurify sanitizer-bypass CVE):
+
+```bash
+python3 scripts/check_vendor.py --check-upstream
+```
+
+When bumping a vendored file:
+1. Download the new build from jsDelivr (preserving directory structure for `lit-html`).
+2. Update `<script src="...">` references in `templates/base.html` and `tests/js/runner.html` (if the filename changed).
+3. Update the version table and SHA-256 block above, then verify with `python3 scripts/check_vendor.py` and run `pytest` (including `tests/test_js.py`).
+
+### Audit log
+
+- **2026-12-10**: Verified all 7 local SHA-256 checksums match. Upstream npm versions noted: `dompurify` `3.5.1` (vendored `3.4.12`), `markdown-it` `15.0.3` (vendored `14.3.0`).

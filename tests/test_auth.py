@@ -171,6 +171,65 @@ def test_last_admin_cannot_self_delete(auth_client):
     assert accounts.get_user("owner") is not None
 
 
+# --- self-service password change ------------------------------------------
+
+def test_account_password_change_succeeds(auth_client):
+    _make_member("grace", "oldpass123")
+    auth_client.post("/login", data={"username": "grace", "password": "oldpass123"})
+    resp = auth_client.post("/account/password", data={
+        "current_password": "oldpass123",
+        "new_password": "newpassword456",
+        "confirm_password": "newpassword456",
+    })
+    assert resp.status_code == 200
+    assert b"Password updated" in resp.data
+    assert accounts.verify_password("grace", "newpassword456") is True
+    assert accounts.verify_password("grace", "oldpass123") is False
+
+
+def test_account_password_change_validation_errors(auth_client):
+    _make_member("heidi", "oldpass123")
+    auth_client.post("/login", data={"username": "heidi", "password": "oldpass123"})
+
+    # Wrong current password
+    r1 = auth_client.post("/account/password", data={
+        "current_password": "wrong",
+        "new_password": "newpassword456",
+        "confirm_password": "newpassword456",
+    })
+    assert b"incorrect" in r1.data.lower()
+    assert accounts.verify_password("heidi", "oldpass123") is True
+
+    # Too short
+    r2 = auth_client.post("/account/password", data={
+        "current_password": "oldpass123",
+        "new_password": "short",
+        "confirm_password": "short",
+    })
+    assert b"at least" in r2.data.lower()
+    assert accounts.verify_password("heidi", "oldpass123") is True
+
+    # Confirmation mismatch
+    r3 = auth_client.post("/account/password", data={
+        "current_password": "oldpass123",
+        "new_password": "newpassword456",
+        "confirm_password": "different456",
+    })
+    assert b"do not match" in r3.data.lower()
+    assert accounts.verify_password("heidi", "oldpass123") is True
+
+
+def test_demo_cannot_change_password(auth_client):
+    _build_demo_seed()
+    auth_client.post("/demo")
+    resp = auth_client.post("/account/password", data={
+        "current_password": "x",
+        "new_password": "newpassword456",
+        "confirm_password": "newpassword456",
+    })
+    assert resp.status_code == 403
+
+
 # --- ephemeral demo --------------------------------------------------------
 
 def test_demo_is_public_and_clones_the_seed(auth_client):

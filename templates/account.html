@@ -27,6 +27,26 @@
       <p class="subtle">This is a temporary demo account — it and its data are removed when you sign out or after a period of inactivity.</p>
     {% else %}
       <hr class="section-divider">
+      <div class="account-password">
+        <h2>Change password</h2>
+        {% if pw_error %}<p class="auth-error">{{ pw_error }}</p>{% endif %}
+        {% if pw_success %}<p class="auth-success">{{ pw_success }}</p>{% endif %}
+        <form class="settings-form" method="post" action="{{ url_for('account_password') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="auth-form">Current password
+            <input type="password" name="current_password" autocomplete="current-password" required>
+          </label>
+          <label class="auth-form">New password
+            <input type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <label class="auth-form">Confirm new password
+            <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <button type="submit" class="auth-submit">Update password</button>
+        </form>
+      </div>
+
+      <hr class="section-divider">
       <div class="auth-danger">
         <h2 class="danger-title">Delete account</h2>
         <p class="auth-hint">Permanently deletes your account and all its content. This can't be undone. (Export/import is planned as a backup path.)</p>

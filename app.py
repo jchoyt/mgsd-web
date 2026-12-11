@@ -300,6 +300,28 @@ def account():
     return render_template("account.html")
 
 
+@app.route("/account/password", methods=["POST"])
+@login_required
+def account_password():
+    if current_user.is_demo:
+        abort(403)
+    username = current_user.username
+    current_pw = request.form.get("current_password", "")
+    new_pw = request.form.get("new_password", "")
+    confirm_pw = request.form.get("confirm_password", "")
+    if not accounts.verify_password(username, current_pw):
+        return render_template("account.html", pw_error="Current password is incorrect.")
+    if len(new_pw) < MIN_PASSWORD_LEN:
+        return render_template(
+            "account.html",
+            pw_error=f"New password must be at least {MIN_PASSWORD_LEN} characters.",
+        )
+    if new_pw != confirm_pw:
+        return render_template("account.html", pw_error="New passwords do not match.")
+    accounts.set_password(username, new_pw)
+    return render_template("account.html", pw_success="Password updated.")
+
+
 @app.route("/account/delete", methods=["POST"])
 @login_required
 def account_delete():

@@ -676,6 +676,11 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
   background: var(--rust-soft); color: var(--rust); border-radius: 4px;
   padding: 8px 10px; font-size: 13px; margin: 0 0 14px;
 }
+.auth-success {
+  background: var(--accent-soft); color: var(--accent); border-radius: 4px;
+  padding: 8px 10px; font-size: 13px; margin: 0 0 14px;
+}
+.account-password .auth-submit { width: auto; padding-left: 18px; padding-right: 18px; }
 .auth-alt { margin: 16px 0 0; font-size: 13px; color: var(--ink-soft); }
 .auth-hint { font-size: 12px; color: var(--ink-soft); margin: -6px 0 12px; }
 .auth-danger { margin-top: 4px; }
