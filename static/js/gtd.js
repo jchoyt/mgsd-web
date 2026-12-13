@@ -203,23 +203,14 @@ export function displayName(t) {
 
 // --- tickler scheduling ---------------------------------------------------
 
-// Next due date for a repeating tickler. Daily ticklers always reschedule to
-// tomorrow in the user's local time (the day after they are marked done);
-// longer intervals step forward from currentDue, skipping past any occurrences
-// already in the past. Returns null for 'Once' or an unrecognized repeat —
-// caller should mark the tiddler Done instead of rescheduling it.
+// Next due date for a repeating tickler: consistently increments currentDue
+// (or today if unset) by exactly one recurrence interval. Returns null for
+// 'Once' or an unrecognized repeat — caller should mark the tiddler Done
+// instead of rescheduling it.
 export function advanceDueDate(currentDue, repeat) {
   const step = _REPEAT_STEP[repeat];
   if (!step) return null;
-
-  const today = todayISO();
-  if (repeat === "Daily") return addDays(today, 1);
-
-  let nextDue = step(currentDue || today);
-  while (nextDue < today) {
-    nextDue = step(nextDue);
-  }
-  return nextDue;
+  return step(currentDue || todayISO());
 }
 
 export function isOverdue(t) {

@@ -56,6 +56,14 @@ export function completeTickler(slug) {
   });
 }
 
+export function setTicklerDue(slug, due) {
+  store.mutate((d) => {
+    const t = d.tiddlers.find((td) => td.slug === slug);
+    if (!t || !gtd.isTickler(t)) return d;
+    return doc.updateTiddler(d, t, { due: (due || "").trim() }).doc;
+  });
+}
+
 export function setRelationTags(slug, relation, selected) {
   store.mutate((d) => {
     const t = d.tiddlers.find((item) => item.slug === slug);

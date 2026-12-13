@@ -69,11 +69,12 @@ export function closeCheckbox(t, onComplete) {
       <label class="done-checkbox" title=${title}>
         <input type="checkbox" .checked=${closed} ?disabled=${closed}
                @change=${(e) => {
-                 actions.completeTickler(t.slug);
                  // Rescheduling keeps `closed === false`, so lit-html's
-                 // dirty-check skips resetting `.checked` on the reused DOM
-                 // node; clear it explicitly so the next occurrence is unchecked.
+                 // dirty-check skips resetting `.checked` on a reused DOM
+                 // node; clear it explicitly before mutating so the next
+                 // occurrence renders unchecked.
                  if (!closed && !willFinish) e.target.checked = false;
+                 actions.completeTickler(t.slug);
                  if (!closed && willFinish && onComplete) onComplete();
                }}>
       </label>`;
@@ -224,8 +225,18 @@ export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, em
     </div>`);
 }
 
+function openDatePicker(e) {
+  const input = e.currentTarget.nextElementSibling;
+  if (!input) return;
+  if (typeof input.showPicker === "function") {
+    try { input.showPicker(); return; } catch (_) {}
+  }
+  input.focus();
+  input.click();
+}
+
 // One <li class="gtd-row tickler-row"> for a Tickler: close checkbox, star,
-// title, repeat badge, due date (overdue-flagged).
+// title, repeat badge, clickable due date (pops up native date picker).
 export function tickerRow(t) {
   const done = t.tags.includes("Done");
   return html`
@@ -234,8 +245,18 @@ export function tickerRow(t) {
       ${starToggle(t)}
       <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
       ${t.repeat && t.repeat !== "Once" ? html`<span class="tickler-repeat" title="repeats ${t.repeat}">↻ ${t.repeat}</span>` : ""}
-      <span class="tickler-due${!done && gtd.isOverdue(t) ? " overdue" : ""}">
-        ${done && t.completed ? `done ${t.completed}` : t.due}
-      </span>
+      ${done
+        ? html`<span class="tickler-due">${t.completed ? `done ${t.completed}` : t.due}</span>`
+        : html`
+          <span class="tickler-due-picker">
+            <button type="button"
+                    class="tickler-due tickler-due-btn${gtd.isOverdue(t) ? " overdue" : ""}${!t.due ? " unset" : ""}"
+                    title="Click to choose next due date"
+                    @click=${openDatePicker}>${t.due || "set date"}</button>
+            <input type="date" class="tickler-date-input" tabindex="-1"
+                   aria-label="Due date for ${t.title}"
+                   .value=${t.due || ""}
+                   @change=${(e) => actions.setTicklerDue(t.slug, e.target.value)}>
+          </span>`}
     </li>`;
 }

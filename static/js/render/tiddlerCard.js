@@ -108,7 +108,9 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
   if (isProject) {
     projectActions = gtd.groupActionsByStatus(
       gtd.actionsForProject(tiddlers, t.title).filter((a) => gtd.actionStatus(a) !== "Done"));
-    projectTicklers = gtd.ticklersForProject(tiddlers, t.title).filter((tk) => !tk.tags.includes("Done"));
+    projectTicklers = gtd.ticklersForProject(tiddlers, t.title)
+      .filter((tk) => !tk.tags.includes("Done"))
+      .sort((a, b) => (a.due || "9999-99-99").localeCompare(b.due || "9999-99-99"));
     projectSubProjects = gtd.subProjectsOf(tiddlers, t.title).filter((p) => gtd.projectStatus(p) !== "Complete");
   }
 
