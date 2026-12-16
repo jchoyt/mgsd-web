@@ -6,9 +6,11 @@
 <script src="/static/vendor/markdown-it-14.3.0.min.js"></script>
 <script src="/static/vendor/purify-3.4.12.min.js"></script>
 <script type="module">
+import { render } from "/static/vendor/lit-html/lit-html.js";
 import * as gtd from "/static/js/gtd.js";
 import * as doc from "/static/js/doc.js";
 import * as wikitext from "/static/js/wikitext.js";
+import { completedActionsView } from "/static/js/render/work.js";
 
 const failures = [];
 let total = 0;
@@ -140,9 +142,41 @@ async function runWikitextCases() {
   }
 }
 
+function runCompletedActionsViewChecks() {
+  const tiddlers = [
+    { slug: "done-new", title: "Finish report", tags: ["Action", "Done"], completed: "2026-12-16" },
+    { slug: "done-old", title: "Buy stamps", tags: ["Action", "Done"], completed: "2026-12-10" },
+    { slug: "done-same-day", title: "Call dentist", tags: ["Action", "Done"], completed: "2026-12-16" },
+    { slug: "done-unknown", title: "Legacy task", tags: ["Action", "Done"], completed: "" },
+    { slug: "next-action", title: "Active task", tags: ["Action", "Next"], completed: "" },
+    { slug: "done-project", title: "Finished project", tags: ["Project", "Complete"], completed: "2026-12-16" },
+  ];
+  const opts = { path: "/gtd/completed-actions", params: new URLSearchParams(), onClose: () => {}, onMoveUp: () => {}, onMoveDown: () => {} };
+
+  const host = document.createElement("div");
+  render(completedActionsView({ tiddlers }, opts), host);
+  const headings = [...host.querySelectorAll(".proj-group-head")].map((el) => el.textContent.trim());
+  check("completedActionsView groups newest-first then unknown",
+    deepEqual(headings, ["2026-12-16", "2026-12-10", "Completion date unknown"]),
+    `got ${JSON.stringify(headings)}`);
+  const groupRows = [...host.querySelectorAll(".proj-group")].map((g) =>
+    [...g.querySelectorAll(".gtd-row")].map((r) => r.dataset.slug)
+  );
+  check("completedActionsView only includes Done actions under their dates",
+    deepEqual(groupRows, [["done-new", "done-same-day"], ["done-old"], ["done-unknown"]]),
+    `got ${JSON.stringify(groupRows)}`);
+
+  const emptyHost = document.createElement("div");
+  render(completedActionsView({ tiddlers: [tiddlers[4], tiddlers[5]] }, opts), emptyHost);
+  check("completedActionsView empty state shows None",
+    emptyHost.querySelectorAll(".proj-group").length === 0 && emptyHost.textContent.includes("None"),
+    `got ${emptyHost.textContent}`);
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
+runCompletedActionsViewChecks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =

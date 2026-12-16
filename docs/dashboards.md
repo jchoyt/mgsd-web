@@ -13,7 +13,7 @@ The sidebar has three tabs:
 
 - **Work** — search, create tiddlers, open working dashboards, and use the
   **+ action / + project / + tickler** quick-create buttons.
-- **Review** — Projects Dashboard, Project Review, Cleanup, and Mismatched Realms.
+- **Review** — Projects Dashboard, Project Review, Completed Actions, Cleanup, and Mismatched Realms.
 - **Tags** — a browsable list of every tag with its count. Click one to open that
   tag's tiddlers.
 
@@ -58,6 +58,8 @@ Open it from **Work → dashboard**. It's your at-a-glance review:
 - **Project Review** — active projects that lack a next action, active
   subproject, or upcoming tickler, plus Someday/Maybe projects without a tickler
   and future actions without a project.
+- **Completed Actions** — completed actions grouped by their completion date
+  (newest first, with unknown dates at the bottom).
 - **Mismatched Realms** — find missing or conflicting realms across actions,
   projects, subprojects, and areas. Create a realm and assign it on each item's
   card. An existing tag matching the realm's title becomes a realm assignment.

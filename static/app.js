@@ -26,6 +26,7 @@ const WORK_VIEWS = new Map([
   ["/gtd/starred", work.starredView],
   ["/gtd/projects", work.projectsView],
   ["/gtd/review", work.reviewView],
+  ["/gtd/completed-actions", work.completedActionsView],
   ["/gtd/ticklers", work.ticklersView],
   ["/gtd/delegated", work.delegatedView],
   ["/gtd/references", work.referencesView],

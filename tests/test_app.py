@@ -11,7 +11,9 @@ import storage
 
 
 def test_index_renders(app_client):
-    assert app_client.get("/").status_code == 200
+    res = app_client.get("/")
+    assert res.status_code == 200
+    assert b'href="/gtd/completed-actions"' in res.data
 
 
 def test_account_page_renders(app_client):

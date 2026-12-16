@@ -191,6 +191,14 @@ export function reviewView({ tiddlers }, options) {
   ], options);
 }
 
+export function completedActionsView({ tiddlers }, options) {
+  const done = gtd.actions(tiddlers).filter((t) => gtd.actionStatus(t) === "Done");
+  const row = actionRows(tiddlers);
+  return card("Completed Actions", null, [
+    panel("By Completion Date", groupedRows(done, row, completionGroups(done))),
+  ], options);
+}
+
 export function ticklersView({ tiddlers }, options) {
   const choices = [["flat", "None"], ["Contact", "Contact"]];
   const group = selection(options, "group", choices);
