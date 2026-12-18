@@ -266,3 +266,55 @@ def test_login_ignores_backslash_open_redirect(sec_client):
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/")
     assert "evil.com" not in resp.headers["Location"]
+
+
+# --- SEC-013: password change revokes other sessions & login clears session -
+
+def test_password_change_invalidates_other_sessions(sec_client):
+    _make_member()
+    client_a = sec_client
+    client_b = app_module.app.test_client()
+
+    tok_a = _extract_csrf(client_a.get("/login").get_data(as_text=True))
+    assert client_a.post(
+        "/login", data={"csrf_token": tok_a, "username": "alice", "password": "s3cretpassword"},
+    ).status_code == 302
+
+    tok_b = _extract_csrf(client_b.get("/login").get_data(as_text=True))
+    assert client_b.post(
+        "/login", data={"csrf_token": tok_b, "username": "alice", "password": "s3cretpassword"},
+    ).status_code == 302
+
+    assert client_a.get("/account").status_code == 200
+    assert client_b.get("/account").status_code == 200
+
+    pw_tok = _extract_csrf(client_a.get("/account").get_data(as_text=True))
+    resp = client_a.post("/account/password", data={
+        "csrf_token": pw_tok,
+        "current_password": "s3cretpassword",
+        "new_password": "new-s3cretpassword",
+        "confirm_password": "new-s3cretpassword",
+    })
+    assert resp.status_code == 200
+    assert "Password updated." in resp.get_data(as_text=True)
+
+    # The session that changed the password stays logged in with a fresh CSRF token.
+    after_a = client_a.get("/account")
+    assert after_a.status_code == 200
+    assert _extract_csrf(after_a.get_data(as_text=True)) != pw_tok
+
+    # Any other previously authenticated session is now rejected.
+    after_b = client_b.get("/account")
+    assert after_b.status_code == 302
+    assert "/login" in after_b.headers["Location"]
+
+
+def test_login_rotates_csrf_token(sec_client):
+    _make_member()
+    pre_tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    resp = sec_client.post(
+        "/login", data={"csrf_token": pre_tok, "username": "alice", "password": "s3cretpassword"},
+    )
+    assert resp.status_code == 302
+    post_tok = _extract_csrf(sec_client.get("/account").get_data(as_text=True))
+    assert post_tok != pre_tok

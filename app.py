@@ -142,9 +142,10 @@ class User(UserMixin):
     """A logged-in identity. `role` is 'admin' | 'member' | 'demo'. Demo users
     are ephemeral (prefix-named, no registry entry — see the /demo route)."""
 
-    def __init__(self, username, role="member", display_name=""):
-        self.id = username
+    def __init__(self, username, role="member", display_name="", session_token=""):
         self.username = username
+        self.session_token = session_token
+        self.id = f"{username}:{session_token}" if session_token else username
         self.role = role
         self.display_name = display_name or username
 
@@ -158,17 +159,23 @@ class User(UserMixin):
 
 
 @login_manager.user_loader
-def load_user(username):
-    if username.startswith(storage.DEMO_PREFIX) and username != storage.DEMO_SEED_USER:
+def load_user(user_id):
+    username, sep, token = (user_id or "").partition(":")
+    if not sep and username.startswith(storage.DEMO_PREFIX) and username != storage.DEMO_SEED_USER:
         # A demo session is valid only while its throwaway doc still exists; once
         # swept (idle-TTL) the login silently lapses.
         if storage.doc_exists(username):
             return User(username, role="demo", display_name="Demo user")
         return None
     rec = accounts.get_user(username)
-    if rec:
-        return User(username, role=rec["role"], display_name=rec["display_name"])
-    return None
+    if not rec:
+        return None
+    expected = rec.get("session_token", "")
+    if expected and not hmac.compare_digest(token, expected):
+        return None
+    if not expected and sep:
+        return None
+    return User(username, role=rec["role"], display_name=rec["display_name"], session_token=expected)
 
 
 @app.before_request
@@ -277,7 +284,11 @@ def login():
         password = request.form.get("password", "")
         if accounts.verify_password(username, password):
             rec = accounts.get_user(username)
-            login_user(User(username, role=rec["role"], display_name=rec["display_name"]))
+            session.clear()
+            login_user(User(
+                username, role=rec["role"], display_name=rec["display_name"],
+                session_token=rec.get("session_token", ""),
+            ))
             return redirect(_safe_next(request.args.get("next"), url_for("index")))
         return render_template("login.html", error="Invalid username or password.", username=username)
     return render_template("login.html")
@@ -289,6 +300,7 @@ def logout():
     if current_user.is_authenticated and current_user.is_demo:
         storage.delete_user_doc(current_user.username)
     logout_user()
+    session.clear()
     return redirect(url_for("login"))
 
 
@@ -315,7 +327,11 @@ def register():
         accounts.create_user(username, password, display_name=display_name)
         storage.create_empty_doc(username)  # persist an empty doc immediately
         rec = accounts.get_user(username)
-        login_user(User(username, role=rec["role"], display_name=rec["display_name"]))
+        session.clear()
+        login_user(User(
+            username, role=rec["role"], display_name=rec["display_name"],
+            session_token=rec.get("session_token", ""),
+        ))
         return redirect(url_for("index"))
     return render_template("register.html")
 
@@ -345,6 +361,12 @@ def account_password():
     if new_pw != confirm_pw:
         return render_template("account.html", pw_error="New passwords do not match.")
     accounts.set_password(username, new_pw)
+    rec = accounts.get_user(username)
+    session.clear()
+    login_user(User(
+        username, role=rec["role"], display_name=rec["display_name"],
+        session_token=rec.get("session_token", ""),
+    ))
     return render_template("account.html", pw_success="Password updated.")
 
 
@@ -506,6 +528,7 @@ def demo():
         abort(503, "The demo isn't set up yet.")
     username = storage.DEMO_PREFIX + secrets.token_hex(8)
     storage.clone_doc(DEMO_SEED_USER, username)
+    session.clear()
     login_user(User(username, role="demo", display_name="Demo user"))
     return redirect(url_for("index"))
 

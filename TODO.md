@@ -17,8 +17,9 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 - [x] **SEC-012: Fix open redirect bypass via leading backslash in `_safe_next()`** *(Medium)*
   - **Files:** [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L239-L248), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py#L237-L268)
   - **Resolution:** Updated `_safe_next()` to parse with `urllib.parse.urlsplit()`, require `not parsed.scheme and not parsed.netloc`, start with `/` (not `//`), and reject backslashes and control characters; added unit and `/login` redirect tests.
-- [ ] **SEC-013: Invalidate active sessions on password change and clear session on login** *(Medium)*
-  - Add a per-user `session_token` in `users.json` checked in `load_user()` and rotated in `accounts.set_password()`, and call `session.clear()` before `login_user()`.
+- [x] **SEC-013: Invalidate active sessions on password change and clear session on login** *(Medium)*
+  - **Files:** [`accounts.py`](file:///home/jchoyt/devel/mgsd-web/accounts.py#L100-L138), [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L141-L185), [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L280-L370), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py#L271-L319)
+  - **Resolution:** Added per-user `session_token` in `accounts.create_user()` and rotated it in `accounts.set_password()`, encoded it in `User.id` and verified it with `hmac.compare_digest()` in `load_user()` (backwards-compatible with existing `users.json` records until next password change), called `session.clear()` before `login_user()` across login/register/demo/password-change (and on logout), and added multi-client revocation and CSRF-rotation tests.
 - [ ] **SEC-014: Cap `display_name` length on registration and password length before hashing** *(Medium)*
   - Uncapped `display_name` bloats `content/users.json` (read on every authenticated request); uncapped passwords allow 5 MiB hashing CPU spikes.
 - [ ] **SEC-015: Restrict file permissions on `content/users.json` and user documents (`0600`/`0700`)** *(Medium)*
@@ -47,6 +48,8 @@ Tracked open security, architecture, operational, and UX issues. Completed items
   - Update `.card-head` z-index selector in `style.css:217` from `.done-form`/`.star-form` to `.done-checkbox`/`.star-btn`; remove duplicate `.river-card.editing` wrapper in `editCard.js`; `encodeURIComponent(tag)` in tag links + `try/catch` around `decodeURIComponent()`; avoid overwriting existing tiddlers on slug collision in `doc.saveTiddler`.
 - [ ] **FEAT-009: Clean up dead CSS/JS, duplicated helpers, and stale UI copy** *(Low)*
   - Remove ~21 unused CSS classes in `style.css`, dead `.nav-placeholder` handler in `persistence.js`, and stale `"(Export/import is planned)"` copy in `templates/account.html:52`; deduplicate card `↑/↓/×` buttons, `gtd.isClosed(t)`, and `bumpToFutureOnNewDependency`; switch non-form status buttons to `type="button"`.
+- [ ] **FEAT-010: Unsaved-changes guard displays popup but still navigates away** *(Defect)*
+  - Investigate [`static/js/persistence.js`](file:///home/jchoyt/devel/mgsd-web/static/js/persistence.js#L107-L122) (`beforeunload` / logout / navigation guard): when leaving the page with unsaved changes, the confirmation popup appears, but the page still navigates away instead of blocking navigation.
 
 ---
 

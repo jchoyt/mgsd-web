@@ -33,6 +33,7 @@ this swaps for a real user store later without touching callers.
 
 import re
 import json
+import secrets
 import threading
 from datetime import datetime
 
@@ -110,6 +111,7 @@ def create_user(username: str, password: str, display_name: str = "", role: str 
             "display_name": display_name or username,
             "role": role,
             "created": datetime.now().isoformat(timespec="seconds"),
+            "session_token": secrets.token_hex(16),
         }
         doc["users"][username] = record
         _save(doc)
@@ -132,6 +134,7 @@ def set_password(username: str, password: str) -> None:
         rec = doc["users"].get(username.lower())
         if rec:
             rec["password_hash"] = generate_password_hash(password)
+            rec["session_token"] = secrets.token_hex(16)
             _save(doc)
 
 
