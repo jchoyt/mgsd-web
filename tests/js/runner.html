@@ -10,6 +10,8 @@ import { render } from "/static/vendor/lit-html/lit-html.js";
 import * as gtd from "/static/js/gtd.js";
 import * as doc from "/static/js/doc.js";
 import * as wikitext from "/static/js/wikitext.js";
+import * as store from "/static/js/store.js";
+import * as persistence from "/static/js/persistence.js";
 import { completedActionsView } from "/static/js/render/work.js";
 import { actionRow, projectRow } from "/static/js/render/macros.js";
 
@@ -210,11 +212,112 @@ function runRowTagFilteringChecks() {
     `got ${JSON.stringify(renderedTags(projectRow(tiddlers[5])))}`);
 }
 
+function runDraftPersistenceChecks() {
+  const bootEl = document.createElement("script");
+  bootEl.type = "application/json";
+  bootEl.id = "boot-doc";
+  document.body.appendChild(bootEl);
+
+  function boot(docObj, user) {
+    bootEl.textContent = JSON.stringify({ doc: docObj, user });
+    store.init();
+  }
+
+  const origConfirm = window.confirm;
+  const origPrompt = window.prompt;
+  const alice = { username: "alice", display_name: "Alice", role: "member", is_demo: false };
+  const demo = { username: "demo-1234", display_name: "Demo", role: "demo", is_demo: true };
+  const baseDoc = {
+    schema: 1, rev: 3, username: "alice", config: { palette: "green" },
+    tiddlers: [{ slug: "a", title: "A", body: "v1", tags: ["Action", "Next"] }],
+  };
+  const editedDoc = {
+    schema: 1, rev: 3, username: "alice", config: { palette: "blue" },
+    tiddlers: [{ slug: "a", title: "A", body: "v2-unsaved", tags: ["Action", "Next"] }],
+  };
+
+  try {
+    localStorage.removeItem("mgsd-draft:alice");
+    localStorage.removeItem("mgsd-draft:demo-1234");
+
+    // 1. markDirty saves draft for regular user; clearDirty clears it.
+    boot(baseDoc, alice);
+    store.mutate((d) => ({ ...d, tiddlers: editedDoc.tiddlers }));
+    persistence.markDirty();
+    const saved = persistence.loadDraft();
+    check("markDirty saves draft to localStorage",
+      saved && saved.rev === 3 && saved.doc.tiddlers[0].body === "v2-unsaved",
+      `got ${JSON.stringify(saved)}`);
+    persistence.clearDirty();
+    check("clearDirty removes draft from localStorage",
+      persistence.loadDraft() === null,
+      `got ${JSON.stringify(persistence.loadDraft())}`);
+
+    // 2. Demo users do not store localStorage drafts.
+    boot({ ...baseDoc, username: "demo-1234" }, demo);
+    persistence.markDirty();
+    check("demo users do not save localStorage drafts",
+      localStorage.getItem("mgsd-draft:demo-1234") === null,
+      "unexpected draft for demo user");
+    persistence.clearDirty();
+
+    // 3. Same-rev draft: confirm=true restores draft and marks dirty.
+    localStorage.setItem("mgsd-draft:alice", JSON.stringify({ rev: 3, savedAt: "2026-12-18T00:00:00Z", doc: editedDoc }));
+    boot(baseDoc, alice);
+    let confirmCalls = 0;
+    window.confirm = () => { confirmCalls++; return true; };
+    const restored = persistence.restoreDraftIfPresent();
+    check("restoreDraftIfPresent restores same-rev draft on OK",
+      restored === true && confirmCalls === 1 && store.getDoc().tiddlers[0].body === "v2-unsaved" && store.isDirty(),
+      `restored=${restored}, body=${store.getDoc().tiddlers[0].body}, dirty=${store.isDirty()}`);
+    persistence.clearDirty();
+
+    // 4. Same-rev draft: confirm=false discards draft.
+    localStorage.setItem("mgsd-draft:alice", JSON.stringify({ rev: 3, savedAt: "2026-12-18T00:00:00Z", doc: editedDoc }));
+    boot(baseDoc, alice);
+    window.confirm = () => false;
+    const declined = persistence.restoreDraftIfPresent();
+    check("restoreDraftIfPresent discards same-rev draft on Cancel",
+      declined === false && store.getDoc().tiddlers[0].body === "v1" && persistence.loadDraft() === null,
+      `declined=${declined}, draft=${JSON.stringify(persistence.loadDraft())}`);
+
+    // 5. Identical draft is silently cleared without prompting.
+    localStorage.setItem("mgsd-draft:alice", JSON.stringify({ rev: 3, savedAt: "2026-12-18T00:00:00Z", doc: baseDoc }));
+    boot(baseDoc, alice);
+    confirmCalls = 0;
+    window.confirm = () => { confirmCalls++; return true; };
+    check("identical draft is cleared silently without confirm",
+      persistence.restoreDraftIfPresent() === false && confirmCalls === 0 && persistence.loadDraft() === null,
+      `confirmCalls=${confirmCalls}`);
+
+    // 6. Diverged-rev draft: cancel preserves draft; "restore" restores it.
+    const newerServerDoc = { ...baseDoc, rev: 5 };
+    localStorage.setItem("mgsd-draft:alice", JSON.stringify({ rev: 3, savedAt: "2026-12-18T00:00:00Z", doc: editedDoc }));
+    boot(newerServerDoc, alice);
+    window.prompt = () => null;
+    check("diverged draft cancel preserves localStorage draft",
+      persistence.restoreDraftIfPresent() === false && persistence.loadDraft() !== null,
+      "draft was unexpectedly removed on cancel");
+    window.prompt = () => "restore";
+    check("diverged draft restore applies draft",
+      persistence.restoreDraftIfPresent() === true && store.getDoc().tiddlers[0].body === "v2-unsaved",
+      `body=${store.getDoc().tiddlers[0].body}`);
+    persistence.clearDirty();
+  } finally {
+    window.confirm = origConfirm;
+    window.prompt = origPrompt;
+    localStorage.removeItem("mgsd-draft:alice");
+    localStorage.removeItem("mgsd-draft:demo-1234");
+    bootEl.remove();
+  }
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
 runCompletedActionsViewChecks();
 runRowTagFilteringChecks();
+runDraftPersistenceChecks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =

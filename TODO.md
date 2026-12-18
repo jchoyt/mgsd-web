@@ -48,8 +48,9 @@ Tracked open security, architecture, operational, and UX issues. Completed items
   - Update `.card-head` z-index selector in `style.css:217` from `.done-form`/`.star-form` to `.done-checkbox`/`.star-btn`; remove duplicate `.river-card.editing` wrapper in `editCard.js`; `encodeURIComponent(tag)` in tag links + `try/catch` around `decodeURIComponent()`; avoid overwriting existing tiddlers on slug collision in `doc.saveTiddler`.
 - [ ] **FEAT-009: Clean up dead CSS/JS, duplicated helpers, and stale UI copy** *(Low)*
   - Remove ~21 unused CSS classes in `style.css`, dead `.nav-placeholder` handler in `persistence.js`, and stale `"(Export/import is planned)"` copy in `templates/account.html:52`; deduplicate card `↑/↓/×` buttons, `gtd.isClosed(t)`, and `bumpToFutureOnNewDependency`; switch non-form status buttons to `type="button"`.
-- [ ] **FEAT-010: Unsaved-changes guard displays popup but still navigates away** *(Defect)*
-  - Investigate [`static/js/persistence.js`](file:///home/jchoyt/devel/mgsd-web/static/js/persistence.js#L107-L122) (`beforeunload` / logout / navigation guard): when leaving the page with unsaved changes, the confirmation popup appears, but the page still navigates away instead of blocking navigation.
+- [x] **FEAT-010: Unsaved-changes guard displays popup but still navigates away** *(Defect)*
+  - **Files:** [`static/js/persistence.js`](file:///home/jchoyt/devel/mgsd-web/static/js/persistence.js#L13-L130), [`static/js/store.js`](file:///home/jchoyt/devel/mgsd-web/static/js/store.js#L60-L68), [`static/app.js`](file:///home/jchoyt/devel/mgsd-web/static/app.js#L20), [`tests/js/runner.html`](file:///home/jchoyt/devel/mgsd-web/tests/js/runner.html#L218-L315)
+  - **Resolution:** Safari/WebKit can show the native `beforeunload` popup on bookmark navigation and still navigate away. Added per-user `localStorage` draft backup (`mgsd-draft:<username>`) updated on every mutation (`markDirty`) and flushed on `pagehide`/`visibilitychange`/`beforeunload`, cleared on Save/logout/conflict-reload, and prompted for restore on return (`restoreDraftIfPresent`, with `restore`/`discard`/`download` when server `rev` diverged); also switched `beforeunload` to dynamic attach/detach so bfcache stays intact when clean, and added JS test coverage.
 
 ---
 

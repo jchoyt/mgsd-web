@@ -17,7 +17,7 @@ import {
 import * as work from "./js/render/work.js";
 import * as actions from "./js/actions.js";
 import * as gtd from "./js/gtd.js";
-import { initPersistence, markDirty, flashSaved, scheduleDemoAutosave } from "./js/persistence.js";
+import { initPersistence, markDirty, flashSaved, scheduleDemoAutosave, restoreDraftIfPresent } from "./js/persistence.js";
 import { initKeyboard, resetCursor } from "./js/keyboard.js";
 
 const WORK_VIEWS = new Map([
@@ -502,6 +502,7 @@ const WORK_VIEWS = new Map([
   }
 
   store.init();
+  if (document.getElementById("river")) restoreDraftIfPresent();
   initKeyboard({
     hasRiver: function () { return !!river; },
     openTiddler: openTiddler,

@@ -57,6 +57,15 @@ export function mutate(fn) {
   return state.doc;
 }
 
+// Restore an unsaved localStorage draft on boot, marking the store dirty so
+// the Save button highlights and the next save persists it to the server.
+export function restoreDraft(draftDoc) {
+  state.doc = draftDoc;
+  state.dirty = true;
+  for (const fn_ of listeners) fn_();
+  return state.doc;
+}
+
 // Force the local doc's rev to match the server's after a conflict the user
 // explicitly chose to resolve by overwriting — the next save() then
 // succeeds (compare-and-swap only checks rev; the tiddlers/config the user
