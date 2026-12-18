@@ -318,3 +318,59 @@ def test_login_rotates_csrf_token(sec_client):
     assert resp.status_code == 302
     post_tok = _extract_csrf(sec_client.get("/account").get_data(as_text=True))
     assert post_tok != pre_tok
+
+
+# --- SEC-014: cap display_name and password lengths ------------------------
+
+def test_register_rejects_oversized_display_name_and_password(sec_client):
+    tok = _extract_csrf(sec_client.get("/register").get_data(as_text=True))
+    huge_name = "N" * 10_000
+    r1 = sec_client.post("/register", data={
+        "csrf_token": tok, "username": "bobuser",
+        "display_name": huge_name, "password": "s3cretpassword",
+    })
+    assert r1.status_code == 200
+    body = r1.get_data(as_text=True)
+    assert f"at most {accounts.MAX_DISPLAY_NAME_LEN}" in body
+    assert huge_name not in body
+    assert accounts.get_user("bobuser") is None
+
+    r2 = sec_client.post("/register", data={
+        "csrf_token": tok, "username": "bobuser",
+        "display_name": "Bob", "password": "p" * (accounts.MAX_PASSWORD_LEN + 1),
+    })
+    assert r2.status_code == 200
+    assert f"at most {accounts.MAX_PASSWORD_LEN}" in r2.get_data(as_text=True)
+    assert accounts.get_user("bobuser") is None
+
+    rec = accounts.create_user("carol", "s3cretpassword", display_name="  Ca\r\nrol\x00  ")
+    assert rec["display_name"] == "Carol"
+    with pytest.raises(ValueError):
+        accounts.create_user("dave", "p" * (accounts.MAX_PASSWORD_LEN + 1))
+
+
+def test_oversized_password_rejected_before_hashing(sec_client, monkeypatch):
+    _make_member()
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("check_password_hash should not be called for oversized passwords")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(accounts, "check_password_hash", _boom)
+        assert accounts.verify_password("alice", "p" * (accounts.MAX_PASSWORD_LEN + 1)) is False
+
+    tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    assert sec_client.post(
+        "/login", data={"csrf_token": tok, "username": "alice", "password": "s3cretpassword"},
+    ).status_code == 302
+    pw_tok = _extract_csrf(sec_client.get("/account").get_data(as_text=True))
+    long_pw = "p" * (accounts.MAX_PASSWORD_LEN + 1)
+    resp = sec_client.post("/account/password", data={
+        "csrf_token": pw_tok,
+        "current_password": "s3cretpassword",
+        "new_password": long_pw,
+        "confirm_password": long_pw,
+    })
+    assert resp.status_code == 200
+    assert f"at most {accounts.MAX_PASSWORD_LEN}" in resp.get_data(as_text=True)
+    assert accounts.verify_password("alice", "s3cretpassword") is True

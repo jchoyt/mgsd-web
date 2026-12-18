@@ -10,10 +10,10 @@
   </label>
   <p class="auth-hint">3–32 chars, starts with a letter; letters, digits, - and _ only.</p>
   <label>Display name (optional)
-    <input type="text" name="display_name" value="{{ display_name or '' }}" autocomplete="name">
+    <input type="text" name="display_name" value="{{ display_name or '' }}" maxlength="80" autocomplete="name">
   </label>
   <label>Password
-    <input type="password" name="password" autocomplete="new-password" required>
+    <input type="password" name="password" maxlength="256" autocomplete="new-password" required>
   </label>
   <p class="auth-hint">At least 8 characters.</p>
   <button type="submit" class="auth-submit">Create account</button>

@@ -48,7 +48,15 @@ SCHEMA_VERSION = 1
 RESERVED_USERNAMES = {"admin", "demo", "demo-seed", "user", "claude-test", "me", "root"}
 
 _USERNAME_RE = re.compile(r"^[a-z][a-z0-9_-]{2,31}$")  # start with a letter, 3-32 chars
+MAX_DISPLAY_NAME_LEN = 80
+MAX_PASSWORD_LEN = 256
 _write_lock = threading.Lock()
+
+
+def sanitize_display_name(display_name: str) -> str:
+    """Strip ASCII control chars and cap length so users.json stays small."""
+    cleaned = "".join(c for c in (display_name or "") if ord(c) >= 32 and ord(c) != 127)
+    return cleaned.strip()[:MAX_DISPLAY_NAME_LEN]
 
 
 def _users_path():
@@ -101,14 +109,17 @@ def validate_username(username: str) -> str | None:
 def create_user(username: str, password: str, display_name: str = "", role: str = "member") -> dict:
     """Create an account. Assumes the username is already validated by the caller
     for user-facing flows; still refuses to clobber an existing one."""
+    if len(password) > MAX_PASSWORD_LEN:
+        raise ValueError(f"password exceeds {MAX_PASSWORD_LEN} characters")
     username = username.strip().lower()
+    clean_display = sanitize_display_name(display_name)
     with _write_lock:
         doc = _load()
         if username in doc["users"]:
             raise ValueError("username already exists")
         record = {
             "password_hash": generate_password_hash(password),
-            "display_name": display_name or username,
+            "display_name": clean_display or username,
             "role": role,
             "created": datetime.now().isoformat(timespec="seconds"),
             "session_token": secrets.token_hex(16),
@@ -124,11 +135,15 @@ def get_user(username: str) -> dict | None:
 
 
 def verify_password(username: str, password: str) -> bool:
+    if not password or len(password) > MAX_PASSWORD_LEN:
+        return False
     rec = _load()["users"].get((username or "").lower())
     return bool(rec) and check_password_hash(rec["password_hash"], password)
 
 
 def set_password(username: str, password: str) -> None:
+    if len(password) > MAX_PASSWORD_LEN:
+        raise ValueError(f"password exceeds {MAX_PASSWORD_LEN} characters")
     with _write_lock:
         doc = _load()
         rec = doc["users"].get(username.lower())

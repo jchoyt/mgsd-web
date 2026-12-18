@@ -317,13 +317,19 @@ def register():
             return _rate_limited_response(retry)
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
-        display_name = request.form.get("display_name", "").strip()
+        raw_display_name = request.form.get("display_name", "").strip()
+        display_name = accounts.sanitize_display_name(raw_display_name)
         error = accounts.validate_username(username)
+        if not error and len(raw_display_name) > accounts.MAX_DISPLAY_NAME_LEN:
+            error = f"Display name must be at most {accounts.MAX_DISPLAY_NAME_LEN} characters."
         if not error and len(password) < MIN_PASSWORD_LEN:
             error = f"Password must be at least {MIN_PASSWORD_LEN} characters."
+        if not error and len(password) > accounts.MAX_PASSWORD_LEN:
+            error = f"Password must be at most {accounts.MAX_PASSWORD_LEN} characters."
         if error:
             return render_template("register.html", error=error,
-                                   username=username, display_name=display_name)
+                                   username=username[:MAX_USERNAME_LEN],
+                                   display_name=display_name)
         accounts.create_user(username, password, display_name=display_name)
         storage.create_empty_doc(username)  # persist an empty doc immediately
         rec = accounts.get_user(username)
@@ -357,6 +363,11 @@ def account_password():
         return render_template(
             "account.html",
             pw_error=f"New password must be at least {MIN_PASSWORD_LEN} characters.",
+        )
+    if len(new_pw) > accounts.MAX_PASSWORD_LEN:
+        return render_template(
+            "account.html",
+            pw_error=f"New password must be at most {accounts.MAX_PASSWORD_LEN} characters.",
         )
     if new_pw != confirm_pw:
         return render_template("account.html", pw_error="New passwords do not match.")
