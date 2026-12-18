@@ -191,6 +191,21 @@ def test_sweep_demo_ignores_real_accounts():
     assert storage._doc_path("realuser").exists()  # no demo- prefix, untouched
 
 
+def test_sweep_demo_preserves_demo_seed_even_when_old_or_over_cap():
+    storage.create_empty_doc("demo-seed")
+    storage.create_empty_doc("demo-0123456789abcdef")
+    storage.create_empty_doc("demo-fedcba9876543210")
+
+    stale = time.time() - 100_000
+    seed_path = storage._doc_path("demo-seed")
+    os.utime(seed_path, (stale, stale))
+
+    # Even with idle_seconds=1 and cap=1, demo-seed must never be swept.
+    removed = storage.sweep_demo(idle_seconds=1, cap=1)
+    assert removed == 1
+    assert seed_path.exists()
+
+
 def test_touch_doc_bumps_mtime_without_rewriting_content():
     storage.create_empty_doc("demo-active")
     path = storage._doc_path("demo-active")

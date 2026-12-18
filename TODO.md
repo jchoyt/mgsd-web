@@ -8,10 +8,9 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 
 ## Security
 
-- [ ] **SEC-010: Prevent `sweep_demo()` and `backup.sh` from deleting/excluding `content/demo-seed.json`** *(High)*
-  - `storage.sweep_demo()` (`DATA_DIR.glob("demo-*.json")`) matches `demo-seed.json` and deletes it once older than 2 hours (or >50 demos), permanently breaking `/demo` with HTTP 503.
-  - `deploy/backup.sh` (`--exclude='content/demo-*.json'`) also excludes `demo-seed.json` from backups.
-  - Exclude `demo-seed` explicitly in `sweep_demo()` (or rename outside `demo-` prefix) and fix the `backup.sh` exclude pattern.
+- [x] **SEC-010: Prevent `sweep_demo()` and `backup.sh` from deleting/excluding `content/demo-seed.json`** *(High)*
+  - **Files:** [`storage.py`](file:///home/jchoyt/devel/mgsd-web/storage.py#L61-L62), [`storage.py`](file:///home/jchoyt/devel/mgsd-web/storage.py#L261-L289), [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L161), [`deploy/backup.sh`](file:///home/jchoyt/devel/mgsd-web/deploy/backup.sh#L24-L27), [`tests/test_storage.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_storage.py#L194-L206), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py#L230-L234)
+  - **Resolution:** Added `DEMO_SEED_USER = "demo-seed"` in `storage.py`, excluded it explicitly in `sweep_demo()` (also caching `mtime` once per file and ignoring `FileNotFoundError` races), blocked `load_user("demo-seed")` in `app.py`, narrowed `deploy/backup.sh`'s tar exclude to `--exclude='content/demo-[0-9a-f]*.json'` so `demo-seed.json` is backed up, and added test coverage.
 - [x] **SEC-011: Bound `_rate_hits` memory and cap `username` length in rate limiter** *(High)*
   - **Files:** [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L66-L115), [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L258-L269), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py#L184-L227)
   - **Resolution:** Added `MAX_USERNAME_LEN = 64` rejection in `login()` (after `login_ip` rate limit, without echoing oversized input or storing a `login_user` key), truncated rate-limiter keys to `_RATE_LIMIT_MAX_KEY_LEN = 128`, converted `_rate_hits` to an LRU dict with `_prune_rate_hits()` (sweeping expired entries first, then evicting LRU entries at `_RATE_LIMIT_MAX_KEYS = 4096`), and added security test coverage.

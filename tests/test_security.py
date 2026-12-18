@@ -226,3 +226,10 @@ def test_rate_limiter_prunes_expired_and_bounds_table_size(monkeypatch):
     assert len(stored_keys) == 1
     assert len(stored_keys[0]) == app_module._RATE_LIMIT_MAX_KEY_LEN
     app_module.reset_rate_limits()
+
+
+# --- SEC-010: demo-seed is never loaded as a live demo session -------------
+
+def test_load_user_refuses_demo_seed():
+    storage.create_empty_doc(storage.DEMO_SEED_USER)
+    assert app_module.load_user(storage.DEMO_SEED_USER) is None

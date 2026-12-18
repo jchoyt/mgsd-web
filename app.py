@@ -158,7 +158,7 @@ class User(UserMixin):
 
 @login_manager.user_loader
 def load_user(username):
-    if username.startswith(storage.DEMO_PREFIX):
+    if username.startswith(storage.DEMO_PREFIX) and username != storage.DEMO_SEED_USER:
         # A demo session is valid only while its throwaway doc still exists; once
         # swept (idle-TTL) the login silently lapses.
         if storage.doc_exists(username):

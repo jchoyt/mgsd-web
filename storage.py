@@ -59,6 +59,7 @@ SCHEMA_VERSION = 1
 
 # Prefix marking an ephemeral demo account (see sweep_demo / app's /demo route).
 DEMO_PREFIX = "demo-"
+DEMO_SEED_USER = "demo-seed"
 
 _write_lock = threading.Lock()
 
@@ -258,21 +259,28 @@ def touch_doc(username: str) -> None:
 
 
 def sweep_demo(idle_seconds: int = 7200, cap: int = 50) -> int:
-    """Delete ephemeral demo documents (username starts with DEMO_PREFIX) that
-    have been idle longer than idle_seconds, keyed on file mtime so an active
-    demo isn't wiped mid-use. If more than `cap` demo docs are live, the oldest
-    beyond the cap are swept regardless of age. Returns how many were removed.
+    """Delete ephemeral demo documents (username starts with DEMO_PREFIX,
+    excluding DEMO_SEED_USER) that have been idle longer than idle_seconds,
+    keyed on file mtime so an active demo isn't wiped mid-use. If more than
+    `cap` demo docs are live, the oldest beyond the cap are swept regardless
+    of age. Returns how many were removed.
 
     Standalone so it can be triggered opportunistically (on each /demo start) or
     from a cron/background thread."""
     now = time.time()
-    docs = sorted(
-        (p for p in DATA_DIR.glob(f"{DEMO_PREFIX}*.json")),
-        key=lambda p: p.stat().st_mtime,
-    )
-    expired = [p for p in docs if now - p.stat().st_mtime > idle_seconds]
-    if len(docs) > cap:  # oldest-first beyond the cap, even if not yet idle
-        over = docs[: len(docs) - cap]
+    entries: list[tuple[float, Path]] = []
+    for p in DATA_DIR.glob(f"{DEMO_PREFIX}*.json"):
+        if p.stem == DEMO_SEED_USER:
+            continue
+        try:
+            mtime = p.stat().st_mtime
+        except FileNotFoundError:
+            continue
+        entries.append((mtime, p))
+    entries.sort(key=lambda item: item[0])
+    expired = [p for mtime, p in entries if now - mtime > idle_seconds]
+    if len(entries) > cap:  # oldest-first beyond the cap, even if not yet idle
+        over = [p for _, p in entries[: len(entries) - cap]]
         expired = list({p for p in expired + over})
     for path in expired:
         username = path.stem
