@@ -112,7 +112,9 @@ sudo cp /opt/mgsd-web/deploy/Caddyfile /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
-Caddy fetches and renews the Let's Encrypt cert automatically and proxies to
+Caddy fetches and renews the Let's Encrypt cert automatically, serves
+`/static/*` directly from `/opt/mgsd-web/static` with `zstd`/`gzip` compression
+(and immutable caching for `/static/vendor/*`), and proxies dynamic requests to
 gunicorn on `127.0.0.1:8000`. Visit `https://your-domain` — you should hit
 `/login`.
 

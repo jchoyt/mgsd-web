@@ -8,7 +8,7 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 
 ## Architecture & Operations
 
-- [ ] **ARCH-005: Serve `/static/*` directly from Caddy and enable `encode zstd gzip`** *(High)*
+- [x] **ARCH-005: Serve `/static/*` directly from Caddy and enable `encode zstd gzip`** *(High)*
   - Avoid routing ~20 static ES module/vendor/CSS requests per cold load through Gunicorn's 1 worker / 4 threads (and `users.json` reads / demo `touch_doc()` calls); add `encode zstd gzip` and immutable cache headers for `/static/vendor/*`.
 - [ ] **ARCH-006: Eliminate redundant per-request disk reads in `app.py` and `accounts.py`** *(High)*
   - Cache the loaded doc on `flask.g` per request so `inject_palette()` and `inject_boot_doc()` don't read `<username>.json` twice on `GET /`; stop inlining `#boot-doc` on `/account` and `/admin/users`; skip `load_config()` when logged out; add an `mtime_ns`-checked in-memory cache in `accounts.py`; throttle demo `touch_doc()` and compact JSON on disk.
