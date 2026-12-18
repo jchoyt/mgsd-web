@@ -233,3 +233,36 @@ def test_rate_limiter_prunes_expired_and_bounds_table_size(monkeypatch):
 def test_load_user_refuses_demo_seed():
     storage.create_empty_doc(storage.DEMO_SEED_USER)
     assert app_module.load_user(storage.DEMO_SEED_USER) is None
+
+
+# --- SEC-012: _safe_next blocks open redirects including /\evil.com --------
+
+def test_safe_next_rejects_external_and_backslash_redirects():
+    for bad in (
+        "//evil.com",
+        "/\\evil.com",
+        "/path\\to\\evil",
+        "https://evil.com/path",
+        "http://evil.com",
+        "javascript:alert(1)",
+        "/ok\r\nInjected: 1",
+        "relative/path",
+        "",
+        None,
+    ):
+        assert app_module._safe_next(bad, "/") == "/"
+
+    for good in ("/", "/account", "/admin/users", "/?foo=1#bar"):
+        assert app_module._safe_next(good, "/") == good
+
+
+def test_login_ignores_backslash_open_redirect(sec_client):
+    _make_member()
+    tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    resp = sec_client.post(
+        "/login?next=/\\evil.com",
+        data={"csrf_token": tok, "username": "alice", "password": "s3cretpassword"},
+    )
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/")
+    assert "evil.com" not in resp.headers["Location"]

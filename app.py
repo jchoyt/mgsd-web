@@ -7,6 +7,7 @@ import time
 import secrets
 import threading
 from functools import wraps
+from urllib.parse import urlsplit
 
 from flask import Flask, render_template, request, redirect, url_for, abort, jsonify, session, g, make_response
 from flask_login import (
@@ -237,9 +238,14 @@ def _handle_too_large(_err):
 
 def _safe_next(target, fallback):
     """Only honor a relative same-site next target (guards against open redirect)."""
-    if target and target.startswith("/") and not target.startswith("//"):
-        return target
-    return fallback
+    if not target or not isinstance(target, str):
+        return fallback
+    if "\\" in target or any(ord(c) < 32 or ord(c) == 127 for c in target):
+        return fallback
+    parsed = urlsplit(target)
+    if parsed.scheme or parsed.netloc or not target.startswith("/") or target.startswith("//"):
+        return fallback
+    return target
 
 
 def admin_required(view):

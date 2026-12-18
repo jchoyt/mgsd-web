@@ -14,8 +14,9 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 - [x] **SEC-011: Bound `_rate_hits` memory and cap `username` length in rate limiter** *(High)*
   - **Files:** [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L66-L115), [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L258-L269), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py#L184-L227)
   - **Resolution:** Added `MAX_USERNAME_LEN = 64` rejection in `login()` (after `login_ip` rate limit, without echoing oversized input or storing a `login_user` key), truncated rate-limiter keys to `_RATE_LIMIT_MAX_KEY_LEN = 128`, converted `_rate_hits` to an LRU dict with `_prune_rate_hits()` (sweeping expired entries first, then evicting LRU entries at `_RATE_LIMIT_MAX_KEYS = 4096`), and added security test coverage.
-- [ ] **SEC-012: Fix open redirect bypass via leading backslash in `_safe_next()`** *(Medium)*
-  - `_safe_next()` allows `/\evil.com`, which browsers normalize to `//evil.com`. Validate with `urllib.parse.urlsplit()` and reject backslashes/control chars.
+- [x] **SEC-012: Fix open redirect bypass via leading backslash in `_safe_next()`** *(Medium)*
+  - **Files:** [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L239-L248), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py#L237-L268)
+  - **Resolution:** Updated `_safe_next()` to parse with `urllib.parse.urlsplit()`, require `not parsed.scheme and not parsed.netloc`, start with `/` (not `//`), and reject backslashes and control characters; added unit and `/login` redirect tests.
 - [ ] **SEC-013: Invalidate active sessions on password change and clear session on login** *(Medium)*
   - Add a per-user `session_token` in `users.json` checked in `load_user()` and rotated in `accounts.set_password()`, and call `session.clear()` before `login_user()`.
 - [ ] **SEC-014: Cap `display_name` length on registration and password length before hashing** *(Medium)*
