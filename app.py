@@ -64,8 +64,13 @@ login_manager.login_view = "login"
 PUBLIC_ENDPOINTS = {"login", "register", "demo", "static"}
 
 # --- sliding-window rate limiter (process-local; matches single-worker gunicorn) ---
+_RATE_LIMIT_MAX_KEYS = 4096
+_RATE_LIMIT_MAX_KEY_LEN = 128
+MAX_USERNAME_LEN = 64
+
 _rate_lock = threading.Lock()
-_rate_hits: dict[tuple[str, str], list[float]] = {}
+# (bucket, key) -> (expires_at, hit_timestamps); insertion order is LRU order.
+_rate_hits: dict[tuple[str, str], tuple[float, list[float]]] = {}
 
 
 def reset_rate_limits() -> None:
@@ -77,20 +82,33 @@ def _client_ip() -> str:
     return request.remote_addr or "unknown"
 
 
+def _prune_rate_hits(now: float, max_keys: int) -> None:
+    """Drop expired entries first; if still at capacity, evict LRU entries."""
+    expired = [k for k, (exp, _) in _rate_hits.items() if exp <= now]
+    for k in expired:
+        del _rate_hits[k]
+    while len(_rate_hits) >= max_keys:
+        del _rate_hits[next(iter(_rate_hits))]
+
+
 def _check_rate_limit(bucket: str, key: str, limit: int, window_seconds: int) -> int:
     """Record a hit and return 0 if allowed, else Retry-After in whole seconds."""
     if not app.config.get("RATE_LIMIT_ENABLED", True):
         return 0
     now = time.monotonic()
     cutoff = now - window_seconds
-    k = (bucket, key)
+    k = (bucket, key[:_RATE_LIMIT_MAX_KEY_LEN])
+    max_keys = max(1, int(app.config.get("RATE_LIMIT_MAX_KEYS", _RATE_LIMIT_MAX_KEYS)))
     with _rate_lock:
-        hits = [t for t in _rate_hits.get(k, []) if t > cutoff]
+        entry = _rate_hits.pop(k, None)
+        hits = [t for t in (entry[1] if entry else ()) if t > cutoff]
         if len(hits) >= limit:
-            _rate_hits[k] = hits
+            _rate_hits[k] = (hits[-1] + window_seconds, hits)
             return max(1, math.ceil(window_seconds - (now - hits[0])))
+        if len(_rate_hits) >= max_keys:
+            _prune_rate_hits(now, max_keys)
         hits.append(now)
-        _rate_hits[k] = hits
+        _rate_hits[k] = (now + window_seconds, hits)
         return 0
 
 
@@ -245,6 +263,8 @@ def login():
         retry = _check_rate_limit("login_ip", ip, limit=10, window_seconds=60)
         if retry:
             return _rate_limited_response(retry)
+        if len(username) > MAX_USERNAME_LEN:
+            return render_template("login.html", error="Invalid username or password.", username="")
         retry = _check_rate_limit("login_user", f"{ip}:{username}", limit=10, window_seconds=300)
         if retry:
             return _rate_limited_response(retry)

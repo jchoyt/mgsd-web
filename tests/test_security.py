@@ -179,3 +179,50 @@ def test_storage_doc_path_rejects_traversal_and_bad_usernames():
         with pytest.raises(ValueError):
             storage._doc_path(bad)
     assert storage._doc_path("demo-deadbeef01234567").name == "demo-deadbeef01234567.json"
+
+
+# --- SEC-011: bounded rate-limiter memory and capped login username --------
+
+def test_login_rejects_oversized_username_without_storing_in_rate_limiter(sec_client):
+    tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    huge_user = "a" * 100_000
+    resp = sec_client.post("/login", data={
+        "csrf_token": tok, "username": huge_user, "password": "wrong-password",
+    })
+    assert resp.status_code == 200
+    body = resp.get_data(as_text=True)
+    assert "Invalid username or password." in body
+    assert huge_user not in body
+    assert all(bucket != "login_user" for bucket, _ in app_module._rate_hits)
+
+
+def test_rate_limiter_prunes_expired_and_bounds_table_size(monkeypatch):
+    app_module.reset_rate_limits()
+    monkeypatch.setitem(app_module.app.config, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setitem(app_module.app.config, "RATE_LIMIT_MAX_KEYS", 4)
+
+    now = [1000.0]
+    monkeypatch.setattr(app_module.time, "monotonic", lambda: now[0])
+
+    # Expired keys are pruned first when capacity is reached.
+    assert app_module._check_rate_limit("b", "old1", limit=5, window_seconds=10) == 0
+    assert app_module._check_rate_limit("b", "old2", limit=5, window_seconds=10) == 0
+    now[0] = 1020.0  # old1 and old2 are now expired
+    for i in range(4):
+        assert app_module._check_rate_limit("b", f"active-{i}", limit=5, window_seconds=60) == 0
+    assert ("b", "old1") not in app_module._rate_hits
+    assert ("b", "old2") not in app_module._rate_hits
+    assert len(app_module._rate_hits) == 4
+
+    # Under an active flood beyond capacity, LRU entries are evicted so size stays bounded.
+    for i in range(10):
+        assert app_module._check_rate_limit("b", f"flood-{i}", limit=5, window_seconds=60) == 0
+    assert len(app_module._rate_hits) <= 4
+
+    # Oversized keys are truncated defensively inside _check_rate_limit itself.
+    app_module.reset_rate_limits()
+    assert app_module._check_rate_limit("b", "x" * 5000, limit=5, window_seconds=60) == 0
+    stored_keys = [key for _, key in app_module._rate_hits]
+    assert len(stored_keys) == 1
+    assert len(stored_keys[0]) == app_module._RATE_LIMIT_MAX_KEY_LEN
+    app_module.reset_rate_limits()

@@ -6,6 +6,54 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 
 ---
 
+## Security
+
+- [ ] **SEC-010: Prevent `sweep_demo()` and `backup.sh` from deleting/excluding `content/demo-seed.json`** *(High)*
+  - `storage.sweep_demo()` (`DATA_DIR.glob("demo-*.json")`) matches `demo-seed.json` and deletes it once older than 2 hours (or >50 demos), permanently breaking `/demo` with HTTP 503.
+  - `deploy/backup.sh` (`--exclude='content/demo-*.json'`) also excludes `demo-seed.json` from backups.
+  - Exclude `demo-seed` explicitly in `sweep_demo()` (or rename outside `demo-` prefix) and fix the `backup.sh` exclude pattern.
+- [x] **SEC-011: Bound `_rate_hits` memory and cap `username` length in rate limiter** *(High)*
+  - **Files:** [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L66-L115), [`app.py`](file:///home/jchoyt/devel/mgsd-web/app.py#L258-L269), [`tests/test_security.py`](file:///home/jchoyt/devel/mgsd-web/tests/test_security.py#L184-L227)
+  - **Resolution:** Added `MAX_USERNAME_LEN = 64` rejection in `login()` (after `login_ip` rate limit, without echoing oversized input or storing a `login_user` key), truncated rate-limiter keys to `_RATE_LIMIT_MAX_KEY_LEN = 128`, converted `_rate_hits` to an LRU dict with `_prune_rate_hits()` (sweeping expired entries first, then evicting LRU entries at `_RATE_LIMIT_MAX_KEYS = 4096`), and added security test coverage.
+- [ ] **SEC-012: Fix open redirect bypass via leading backslash in `_safe_next()`** *(Medium)*
+  - `_safe_next()` allows `/\evil.com`, which browsers normalize to `//evil.com`. Validate with `urllib.parse.urlsplit()` and reject backslashes/control chars.
+- [ ] **SEC-013: Invalidate active sessions on password change and clear session on login** *(Medium)*
+  - Add a per-user `session_token` in `users.json` checked in `load_user()` and rotated in `accounts.set_password()`, and call `session.clear()` before `login_user()`.
+- [ ] **SEC-014: Cap `display_name` length on registration and password length before hashing** *(Medium)*
+  - Uncapped `display_name` bloats `content/users.json` (read on every authenticated request); uncapped passwords allow 5 MiB hashing CPU spikes.
+- [ ] **SEC-015: Restrict file permissions on `content/users.json` and user documents (`0600`/`0700`)** *(Medium)*
+  - Write temp files with `0o600` in `accounts._save()` and `storage._save_doc()`, add `UMask=0077` to `deploy/mgsd-web.service` and `deploy/mgsd-backup.service`, and `umask 077` + `--pinentry-mode loopback --cipher-algo AES256` in `deploy/backup.sh`.
+- [ ] **SEC-016: Defense-in-depth hardening (account rate limits, `ProxyFix` gating, API slug/count limits, API CSRF header, pin deps)** *(Low)*
+  - Rate-limit `/account/password` and `/account/delete`; gate `ProxyFix` behind prod/config; validate `slug` format and tiddler count in `PUT /api/doc`; send `X-CSRF-Token` on `/api/doc`; guard `expandMacros()` against exponential growth; pin Python deps and update vendored `DOMPurify` / `markdown-it`.
+
+---
+
+## Architecture & Operations
+
+- [ ] **ARCH-005: Serve `/static/*` directly from Caddy and enable `encode zstd gzip`** *(High)*
+  - Avoid routing ~20 static ES module/vendor/CSS requests per cold load through Gunicorn's 1 worker / 4 threads (and `users.json` reads / demo `touch_doc()` calls); add `encode zstd gzip` and immutable cache headers for `/static/vendor/*`.
+- [ ] **ARCH-006: Eliminate redundant per-request disk reads in `app.py` and `accounts.py`** *(High)*
+  - Cache the loaded doc on `flask.g` per request so `inject_palette()` and `inject_boot_doc()` don't read `<username>.json` twice on `GET /`; stop inlining `#boot-doc` on `/account` and `/admin/users`; skip `load_config()` when logged out; add an `mtime_ns`-checked in-memory cache in `accounts.py`; throttle demo `touch_doc()` and compact JSON on disk.
+- [ ] **ARCH-007: Prune remote backups in `deploy/backup.sh`** *(High)*
+  - `backup.sh` only prunes local `deploy/backup-tmp/`; add `rclone delete --min-age "${KEEP_DAYS}d" "$RCLONE_REMOTE"` (or document bucket lifecycle retention).
+- [ ] **ARCH-008: Optimize client hot paths (`slugForTitle`, bulk clones, duplicate edit-save render, `keyboard.js` reflow)** *(Medium)*
+  - Memoize `slugForTitle` via `WeakMap`; replace per-item `structuredClone(doc)` loops in `cleanupDelete`/`captureOutline`; remove duplicate `await syncCards()` in `app.js:207`; move `visibleRows()` inside handled key branches in `keyboard.js`; memoize `wikitext.render` across unchanged open cards.
+
+---
+
 ## Features & Maintenance
 
-_No open issues._
+- [ ] **FEAT-008: Fix post-SPA UI & data bugs (card z-index, nested `.river-card.editing`, unencoded tag URLs, slug collision overwrite)** *(Medium)*
+  - Update `.card-head` z-index selector in `style.css:217` from `.done-form`/`.star-form` to `.done-checkbox`/`.star-btn`; remove duplicate `.river-card.editing` wrapper in `editCard.js`; `encodeURIComponent(tag)` in tag links + `try/catch` around `decodeURIComponent()`; avoid overwriting existing tiddlers on slug collision in `doc.saveTiddler`.
+- [ ] **FEAT-009: Clean up dead CSS/JS, duplicated helpers, and stale UI copy** *(Low)*
+  - Remove ~21 unused CSS classes in `style.css`, dead `.nav-placeholder` handler in `persistence.js`, and stale `"(Export/import is planned)"` copy in `templates/account.html:52`; deduplicate card `↑/↓/×` buttons, `gtd.isClosed(t)`, and `bumpToFutureOnNewDependency`; switch non-form status buttons to `type="button"`.
+
+---
+
+## Documentation & O&M
+
+- [ ] **DOC-001: Reconcile doc-vs-code and doc-vs-doc inconsistencies** *(Medium)*
+  - Fix river open/close order, widget autosave/`"saved ✓"` vs explicit Save button, `+ new tiddler` prompt flow, removed card chips in `docs/gtd.md`, backlinks scope, project card Done exclusion, `/demo` `POST`-only, missing `migrate_multiuser.py` in `README.md`/`docs/getting-started.md`, stale `hosting-req.md` (chat prompt + multi-worker contradiction), and stale `CLAUDE.md`/`README-DEV.md` references.
+- [ ] **DOC-002: Add O&M runbooks and expand end-user guides** *(Medium)*
+  - O&M (`DEPLOY.md` / `docs/operations.md`): backup prerequisites (`rclone`/`gnupg`), restore drill runbook, health checks & `journalctl` monitoring, CLI password reset & secret rotation, upgrade/rollback, `ProxyFix`/rate-limit troubleshooting, and `scripts/import_tiddlywiki.py` runbook.
+  - User docs (`docs/*.md`): Save button & 409 conflict resolution, `/account` (password change, JSON export, delete), `/settings` palettes, Contacts/Areas/Realms/Reference/Urgent/Starred, Home view, Delegated tag, inline tickler date picker, and Bulk Quick Add options.
