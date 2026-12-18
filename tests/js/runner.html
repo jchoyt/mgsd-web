@@ -11,6 +11,7 @@ import * as gtd from "/static/js/gtd.js";
 import * as doc from "/static/js/doc.js";
 import * as wikitext from "/static/js/wikitext.js";
 import { completedActionsView } from "/static/js/render/work.js";
+import { actionRow, projectRow } from "/static/js/render/macros.js";
 
 const failures = [];
 let total = 0;
@@ -173,10 +174,47 @@ function runCompletedActionsViewChecks() {
     `got ${emptyHost.textContent}`);
 }
 
+function runRowTagFilteringChecks() {
+  const tiddlers = [
+    { slug: "act-a", title: "Buy paint", tags: ["Action", "Next", "House", "Errands"], depends_on: "" },
+    { slug: "act-b", title: "Paint shed", tags: ["Action", "Future", "House", "Buy paint", "Urgent"], depends_on: "Buy paint" },
+    { slug: "act-c", title: "Clean brushes", tags: ["Action", "Future", "Paint shed", "CustomTag"], depends_on: "" },
+    { slug: "act-d", title: "Orphan dep", tags: ["Action", "Future", "Deleted step", "KeepMe"], depends_on: "Deleted step" },
+    { slug: "proj-house", title: "House", tags: ["Project", "Active"], parent: "" },
+    { slug: "proj-shed", title: "Shed", tags: ["Project", "Active", "House", "HomeArea"], parent: "House" },
+    { slug: "ctx-errands", title: "Errands", tags: ["Context"] },
+  ];
+  const knownProjects = gtd.projectNames(tiddlers);
+  const knownContexts = gtd.contextNames(tiddlers);
+
+  function renderedTags(template) {
+    const host = document.createElement("ul");
+    render(template, host);
+    return [...host.querySelectorAll(".gtd-row-tags .tag")].map((el) => el.textContent.trim());
+  }
+
+  check("actionRow hides depends_on tag while keeping other tags",
+    deepEqual(renderedTags(actionRow(tiddlers[1], tiddlers, knownProjects, knownContexts)), ["Urgent"]),
+    `got ${JSON.stringify(renderedTags(actionRow(tiddlers[1], tiddlers, knownProjects, knownContexts)))}`);
+
+  check("actionRow hides known action title tags even when depends_on is empty",
+    deepEqual(renderedTags(actionRow(tiddlers[2], tiddlers, knownProjects, knownContexts)), ["CustomTag"]),
+    `got ${JSON.stringify(renderedTags(actionRow(tiddlers[2], tiddlers, knownProjects, knownContexts)))}`);
+
+  check("actionRow hides depends_on tag even when antecedent action is missing",
+    deepEqual(renderedTags(actionRow(tiddlers[3], tiddlers, knownProjects, knownContexts)), ["KeepMe"]),
+    `got ${JSON.stringify(renderedTags(actionRow(tiddlers[3], tiddlers, knownProjects, knownContexts)))}`);
+
+  check("projectRow hides parent project tag while keeping other tags",
+    deepEqual(renderedTags(projectRow(tiddlers[5])), ["HomeArea"]),
+    `got ${JSON.stringify(renderedTags(projectRow(tiddlers[5])))}`);
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
 runCompletedActionsViewChecks();
+runRowTagFilteringChecks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =

@@ -153,6 +153,8 @@ def convert(source):
         known_type = {"Action": "Action", "Project": "Project"}.get(kind)
         references = [tag for tag in original if known_type and tag in titles_by_type[known_type]]
         relationship = references[0] if len(references) == 1 and references[0] != record.title else ""
+        if relationship and relationship in tags:
+            tags.remove(relationship)
         if references and not relationship:
             report["ambiguous_relationships"].append({"title": record.title, "references": references})
 

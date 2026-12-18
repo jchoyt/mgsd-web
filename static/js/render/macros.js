@@ -120,6 +120,17 @@ const STATUS_BUTTONS = [
   ["Future", "f", "btn-future"],
 ];
 
+const _actionNamesCache = new WeakMap();
+function cachedActionNames(tiddlers) {
+  if (!Array.isArray(tiddlers)) return new Set();
+  let names = _actionNamesCache.get(tiddlers);
+  if (!names) {
+    names = gtd.actionNames(tiddlers);
+    _actionNamesCache.set(tiddlers, names);
+  }
+  return names;
+}
+
 // One <li class="gtd-row"> for an Action: done checkbox, Next/Waiting/Future
 // status-switch buttons, star, title link (+ optional [P] project
 // indicator), remaining tags. `tiddlers` is needed to resolve a linked
@@ -129,7 +140,9 @@ export function actionRow(t, tiddlers, knownProjects, knownContexts, hideProject
   const projTags = gtd.projectTags(t, knownProjects);
   const ctxTags = gtd.contextTags(t, knownContexts);
   const exclude = new Set(["Action", "Next", "Waiting For", "Future", "Done", ...projTags, ...ctxTags]);
-  const otherTags = t.tags.filter((tag) => !exclude.has(tag));
+  if (t.depends_on) exclude.add(t.depends_on);
+  const knownActions = cachedActionNames(tiddlers);
+  const otherTags = t.tags.filter((tag) => !exclude.has(tag) && !knownActions.has(tag));
 
   return html`
     <li class="gtd-row" data-slug=${t.slug} data-contexts=${ctxTags.join("|")}>
@@ -167,7 +180,7 @@ const PROJECT_OWN_TAGS = new Set(["Project", "Active", "Someday/Maybe", "Complet
 // sub-project via gtd.displayName), remaining tags.
 export function projectRow(t) {
   const status = gtd.projectStatus(t);
-  const otherTags = t.tags.filter((tag) => !PROJECT_OWN_TAGS.has(tag));
+  const otherTags = t.tags.filter((tag) => !PROJECT_OWN_TAGS.has(tag) && (!t.parent || tag !== t.parent));
 
   return html`
     <li class="gtd-row" data-slug=${t.slug}>
