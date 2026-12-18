@@ -149,6 +149,12 @@ sudo journalctl -u mgsd-backup.service
 To restore: `gpg -d` the archive with the same passphrase, then `tar -xzf -`
 into place.
 
+By default, `deploy/backup.sh` retains 30 days (`KEEP_DAYS=30`) of archives
+both locally in `deploy/backup-tmp/` and on `$RCLONE_REMOTE` via
+`rclone delete --min-age 30d`. If you prefer append-only remote credentials
+with a bucket lifecycle rule on your storage provider, set `PRUNE_REMOTE=0`
+in `mgsd-backup.service` (or in `deploy/backup.sh`).
+
 ## 8. Deploying updates later
 
 ```
