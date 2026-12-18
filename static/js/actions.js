@@ -193,9 +193,7 @@ export function cleanupDelete(typeName, days) {
     const matches = gtd.TYPE_MATCHERS[typeName];
     if (!matches) return d;
     const old = gtd.oldCompleted(d.tiddlers, days).filter(matches);
-    let next = d;
-    for (const t of old) next = doc.deleteTiddler(next, t.slug);
-    return next;
+    return doc.deleteTiddlers(d, old.map((t) => t.slug));
   });
 }
 
@@ -203,9 +201,7 @@ export function cleanupDelete(typeName, days) {
 export function cleanupDeleteUnusedTagTiddlers() {
   store.mutate((d) => {
     const unused = gtd.unusedTagTiddlers(d.tiddlers);
-    let next = d;
-    for (const t of unused) next = doc.deleteTiddler(next, t.slug);
-    return next;
+    return doc.deleteTiddlers(d, unused.map((t) => t.slug));
   });
 }
 
@@ -213,14 +209,10 @@ export function cleanupDeleteUnusedTagTiddlers() {
 export function removeTag(tag) {
   if (!tag || gtd.SYSTEM_TAGS.has(tag)) return;
   store.mutate((d) => {
-    let next = d;
-    for (const t of d.tiddlers) {
-      if (!t.tags.includes(tag)) continue;
-      const current = next.tiddlers.find((item) => item.slug === t.slug);
-      if (!current) continue;
-      next = doc.updateTiddler(next, current, { tags: current.tags.filter((x) => x !== tag) }).doc;
-    }
-    return next;
+    const updates = d.tiddlers
+      .filter((t) => t.tags.includes(tag))
+      .map((t) => ({ ...t, tags: t.tags.filter((x) => x !== tag) }));
+    return doc.saveTiddlers(d, updates).doc;
   });
 }
 

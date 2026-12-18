@@ -406,6 +406,49 @@ function runCleanupAndTagViewChecks() {
     `length=${bombHtml.length}`);
 }
 
+function runArch008Checks() {
+  // 1. Batch saveTiddlers & deleteTiddlers produce exact results and strip dangling refs.
+  const baseDoc = {
+    schema: 1, username: "test", config: {}, rev: 0,
+    tiddlers: [
+      { slug: "p1", title: "Proj One", body: "", tags: ["Project", "Active"], parent: "", depends_on: "" },
+      { slug: "p2", title: "Proj Two", body: "", tags: ["Project", "Active"], parent: "Proj One", depends_on: "" },
+      { slug: "a1", title: "Act One", body: "", tags: ["Action", "Next", "Proj One"], parent: "", depends_on: "" },
+      { slug: "a2", title: "Act Two", body: "", tags: ["Action", "Future", "Proj Two"], parent: "", depends_on: "Act One" },
+    ],
+  };
+  const saved = doc.saveTiddlers(baseDoc, [
+    { title: "Batch A", body: "a", tags: ["Action", "Next"] },
+    { title: "Batch B", body: "b", tags: ["Action", "Future"] },
+  ]);
+  check("saveTiddlers adds all records in one batch",
+    saved.doc.tiddlers.length === 6 && baseDoc.tiddlers.length === 4,
+    `len=${saved.doc.tiddlers.length}`);
+
+  const afterDel = doc.deleteTiddlers(baseDoc, ["p1", "a1"]);
+  const p2 = afterDel.tiddlers.find((t) => t.slug === "p2");
+  const a2 = afterDel.tiddlers.find((t) => t.slug === "a2");
+  check("deleteTiddlers removes targets and strips all dangling refs",
+    afterDel.tiddlers.length === 2 && p2.parent === "" && a2.depends_on === "",
+    JSON.stringify({ len: afterDel.tiddlers.length, p2, a2 }));
+
+  // 2. slugForTitle WeakMap memoization tracks new snapshots accurately.
+  const renamed = doc.updateTiddler(baseDoc, baseDoc.tiddlers[0], { title: "Renamed Proj" }).doc;
+  check("slugForTitle resolves frozen slug in new snapshot",
+    doc.slugForTitle(renamed.tiddlers, "Renamed Proj") === "p1"
+    && doc.slugForTitle(baseDoc.tiddlers, "Proj One") === "p1",
+    doc.slugForTitle(renamed.tiddlers, "Renamed Proj"));
+
+  // 3. wikitext.render memoization reflects wikilink target changes across snapshots.
+  const body = "See [[Missing Target]] for details.";
+  const htmlBefore = wikitext.render(body, baseDoc.tiddlers);
+  const withTarget = doc.saveTiddler(baseDoc, { title: "Missing Target", body: "", tags: [] }).doc;
+  const htmlAfter = wikitext.render(body, withTarget.tiddlers);
+  check("wikitext.render updates when a wikilink target is created",
+    htmlBefore.includes("wikilink-missing") && !htmlAfter.includes("wikilink-missing"),
+    `${htmlBefore} -> ${htmlAfter}`);
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
@@ -413,6 +456,7 @@ runCompletedActionsViewChecks();
 runRowTagFilteringChecks();
 runDraftPersistenceChecks();
 runCleanupAndTagViewChecks();
+runArch008Checks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =

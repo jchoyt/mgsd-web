@@ -105,18 +105,17 @@ export function initKeyboard({ hasRiver, openTiddler, swapToEdit, closeLatestCar
     }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
 
-    const rows = visibleRows();
     switch (e.key) {
-      case "j": case "ArrowDown": e.preventDefault(); moveCursor(1, rows); break;
-      case "k": case "ArrowUp": e.preventDefault(); moveCursor(-1, rows); break;
-      case "n": clickIn(rows, ".btn-next"); break;
-      case "w": clickIn(rows, ".btn-waiting"); break;
-      case "f": clickIn(rows, ".btn-future"); break;
-      case "a": clickIn(rows, ".btn-active"); break;
-      case "s": clickIn(rows, ".btn-someday"); break;
-      case "d": case "x": toggleDone(rows); break;
-      case "e": openCursor(rows, "edit"); break;
-      case "o": case "Enter": openCursor(rows, "view"); break;
+      case "j": case "ArrowDown": e.preventDefault(); moveCursor(1, visibleRows()); break;
+      case "k": case "ArrowUp": e.preventDefault(); moveCursor(-1, visibleRows()); break;
+      case "n": clickIn(visibleRows(), ".btn-next"); break;
+      case "w": clickIn(visibleRows(), ".btn-waiting"); break;
+      case "f": clickIn(visibleRows(), ".btn-future"); break;
+      case "a": clickIn(visibleRows(), ".btn-active"); break;
+      case "s": clickIn(visibleRows(), ".btn-someday"); break;
+      case "d": case "x": toggleDone(visibleRows()); break;
+      case "e": openCursor(visibleRows(), "edit"); break;
+      case "o": case "Enter": openCursor(visibleRows(), "view"); break;
       case "c": e.preventDefault(); focusCapture(); break;
     }
   });

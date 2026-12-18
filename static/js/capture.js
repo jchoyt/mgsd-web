@@ -1,4 +1,4 @@
-import { slugify, saveTiddler } from "./doc.js";
+import { slugify, saveTiddlers } from "./doc.js";
 import { isProject, namesWithTag } from "./gtd.js";
 
 const CAPTURE_STATUSES = new Map([["N", "Next"], ["W", "Waiting For"], ["F", "Future"]]);
@@ -61,5 +61,5 @@ export function captureOutline(doc, text) {
   }
 
   if (!records.length) throw new Error("Enter at least one new project or action.");
-  return { doc: records.reduce((next, record) => saveTiddler(next, record).doc, doc), records };
+  return { doc: saveTiddlers(doc, records).doc, records };
 }

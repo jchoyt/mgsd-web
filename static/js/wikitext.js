@@ -233,12 +233,42 @@ function sanitize(html) {
 
 // --- full pipeline ---------------------------------------------------
 
+// Memoize the title Set per tiddlers array reference (O(1) per snapshot).
+const _titlesCache = new WeakMap();
+function titleSet(tiddlers) {
+  let set = _titlesCache.get(tiddlers);
+  if (!set) {
+    set = new Set(tiddlers.map((t) => t.title));
+    _titlesCache.set(tiddlers, set);
+  }
+  return set;
+}
+
+// Bounded LRU cache of sanitized HTML keyed on the post-macro, post-wikilink
+// markdown string. Unchanged open cards hit this across store mutations
+// without re-running markdown-it or DOMPurify, while any macro or link target
+// change produces a new key automatically.
+const _RENDER_CACHE_MAX = 500;
+const _renderHtmlCache = new Map();
+
 // Full pipeline: macros -> wikilinks -> markdown -> HTML, for a tiddler body.
 export function render(text, tiddlers) {
-  const existingTitles = new Set(tiddlers.map((t) => t.title));
-  const expanded = expandMacros(text, tiddlers);
-  const withLinks = resolveLinks(expanded, existingTitles, tiddlers);
-  return sanitize(md().render(withLinks));
+  const expanded = text.includes("<<") ? expandMacros(text, tiddlers) : text;
+  const withLinks = expanded.includes("[[")
+    ? resolveLinks(expanded, titleSet(tiddlers), tiddlers)
+    : expanded;
+  if (_renderHtmlCache.has(withLinks)) {
+    const cached = _renderHtmlCache.get(withLinks);
+    _renderHtmlCache.delete(withLinks);
+    _renderHtmlCache.set(withLinks, cached);
+    return cached;
+  }
+  const rendered = sanitize(md().render(withLinks));
+  if (_renderHtmlCache.size >= _RENDER_CACHE_MAX) {
+    _renderHtmlCache.delete(_renderHtmlCache.keys().next().value);
+  }
+  _renderHtmlCache.set(withLinks, rendered);
+  return rendered;
 }
 
 // Memoized by the `tiddlers` array reference: doc.js produces a fresh array via

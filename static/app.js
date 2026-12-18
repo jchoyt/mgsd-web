@@ -204,7 +204,6 @@ const WORK_VIEWS = new Map([
       if (!savedSlug) return;
       flashSaved();
       await swapToView(t.slug);
-      await syncCards();
     }
     render(editCardView(t, {
       onSave: handleSave,

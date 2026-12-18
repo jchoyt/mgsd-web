@@ -21,6 +21,23 @@ export function slugify(title) {
   return s || "untitled";
 }
 
+// Memoize title -> slug per tiddlers array reference: doc.js produces a fresh
+// array via structuredClone on every mutation, so lookups within a snapshot
+// are O(1) and old snapshots GC cleanly.
+const _slugByTitleCache = new WeakMap();
+
+function titleToSlugMap(tiddlers) {
+  let map = _slugByTitleCache.get(tiddlers);
+  if (!map) {
+    map = new Map();
+    for (const t of tiddlers) {
+      if (!map.has(t.title)) map.set(t.title, t.slug);
+    }
+    _slugByTitleCache.set(tiddlers, map);
+  }
+  return map;
+}
+
 // Resolve a tiddler title to its (stable) slug. Slugs are frozen at
 // creation, so a renamed tiddler's slug no longer equals slugify(its
 // title) — callers that need to *link* to a tiddler by title must go
@@ -28,8 +45,8 @@ export function slugify(title) {
 // matching tiddler, so a link to a not-yet-created page still points
 // somewhere sensible.
 export function slugForTitle(tiddlers, title) {
-  const td = tiddlers.find((t) => t.title === title);
-  return td ? td.slug : slugify(title);
+  const map = titleToSlugMap(tiddlers);
+  return map.has(title) ? map.get(title) : slugify(title);
 }
 
 // "Today" per the browser's local clock, seconds precision, no timezone —
@@ -70,31 +87,12 @@ function renameReferences(tiddlers, oldTitle, newTitle, skipSlug) {
   }
 }
 
-// A tiddler titled `title` was deleted. Strip every now-dangling reference
-// to it from the surviving tiddlers. The counterpart to renameReferences.
-function removeReferences(tiddlers, title) {
-  for (const td of tiddlers) {
-    if (td.tags && td.tags.includes(title)) {
-      td.tags = td.tags.filter((tag) => tag !== title);
-    }
-    if (td.parent === title) td.parent = "";
-    if (td.depends_on === title) td.depends_on = "";
-  }
-}
-
-// Create a new tiddler, or update an existing one if fields.slug is given.
-// Returns { doc, tiddler } — a new doc (fields.doc is left untouched) and
-// the saved tiddler record.
-export function saveTiddler(doc, fields) {
+function _applySaveTiddler(tiddlers, fields, now) {
   const {
-    title, body, tags,
+    title, body = "", tags = [],
     slug: inputSlug = null,
     due = "", repeat = "", completed = "", parent = "", depends_on = "", starred = false,
   } = fields;
-
-  const newDoc = structuredClone(doc);
-  const tiddlers = newDoc.tiddlers;
-  const now = nowLocalISO();
 
   let slug = inputSlug;
   let pos = null;
@@ -126,7 +124,25 @@ export function saveTiddler(doc, fields) {
   if (pos !== null) tiddlers[pos] = record;
   else tiddlers.push(record);
 
+  return record;
+}
+
+// Create a new tiddler, or update an existing one if fields.slug is given.
+// Returns { doc, tiddler } — a new doc (fields.doc is left untouched) and
+// the saved tiddler record.
+export function saveTiddler(doc, fields) {
+  const newDoc = structuredClone(doc);
+  const record = _applySaveTiddler(newDoc.tiddlers, fields, nowLocalISO());
   return { doc: newDoc, tiddler: record };
+}
+
+// Batch counterpart to saveTiddler: clones doc once instead of once per item.
+export function saveTiddlers(doc, records) {
+  if (!records || !records.length) return { doc, tiddlers: [] };
+  const newDoc = structuredClone(doc);
+  const now = nowLocalISO();
+  const saved = records.map((fields) => _applySaveTiddler(newDoc.tiddlers, fields, now));
+  return { doc: newDoc, tiddlers: saved };
 }
 
 // Re-save an existing tiddler with only the named fields changed, keeping
@@ -149,11 +165,34 @@ export function updateTiddler(doc, t, changes = {}) {
 
 // Returns a new doc with the tiddler removed and dangling references cleaned up.
 export function deleteTiddler(doc, slug) {
+  return deleteTiddlers(doc, [slug]);
+}
+
+// Batch counterpart to deleteTiddler: clones doc once and strips all dangling
+// references in a single pass.
+export function deleteTiddlers(doc, slugs) {
+  if (!slugs || !slugs.length) return doc;
+  const slugSet = new Set(slugs);
   const newDoc = structuredClone(doc);
-  const gone = newDoc.tiddlers.find((td) => td.slug === slug);
-  if (gone) {
-    newDoc.tiddlers = newDoc.tiddlers.filter((td) => td.slug !== slug);
-    removeReferences(newDoc.tiddlers, gone.title || "");
+  const removedTitles = new Set();
+  const kept = [];
+  for (const td of newDoc.tiddlers) {
+    if (slugSet.has(td.slug)) {
+      if (td.title) removedTitles.add(td.title);
+    } else {
+      kept.push(td);
+    }
+  }
+  if (kept.length === newDoc.tiddlers.length) return newDoc;
+  newDoc.tiddlers = kept;
+  if (removedTitles.size) {
+    for (const td of newDoc.tiddlers) {
+      if (td.tags && td.tags.some((tag) => removedTitles.has(tag))) {
+        td.tags = td.tags.filter((tag) => !removedTitles.has(tag));
+      }
+      if (removedTitles.has(td.parent)) td.parent = "";
+      if (removedTitles.has(td.depends_on)) td.depends_on = "";
+    }
   }
   return newDoc;
 }
