@@ -27,6 +27,11 @@ export const DONE_STATUSES = new Set(["Done", "Complete"]);
 export const CLEANUP_DAYS = 30;
 export const REPEAT_INTERVALS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Yearly"];
 export const TYPE_TAGS = ["Action", "Project", "Tickler"];
+export const TAG_DEFINITION_TYPES = ["Context", "Contact", "Area", "Realm"];
+export const SYSTEM_TAGS = new Set([
+  "Action", "Project", "Tickler", "Context", "Contact", "Area", "Realm", "Reference",
+  ...ACTION_STATUSES, ...PROJECT_STATUSES,
+]);
 
 // The starting tag set for a quick-create link (?type=Action) that didn't
 // pass an explicit ?tags= list — mirrors app.py's _new_tiddler_context().
@@ -320,19 +325,36 @@ function isValidISODate(s) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
-// Actions, Projects, and Ticklers marked Done/Complete more than `days` ago.
+// Actions, Projects, and Ticklers marked Done/Complete more than `days` ago
+// (or with no recorded completion date, assumed older than the threshold).
 // Pure query — deleting them is the caller's job (doc.js), so this module
 // stays free of mutation.
 export function oldCompleted(tiddlers, days = CLEANUP_DAYS) {
   const cutoff = addDays(todayISO(), -days);
   const items = [];
   for (const t of tiddlers) {
-    if (!t.completed || !t.tags.some((tag) => DONE_STATUSES.has(tag))) continue;
+    if (!t.tags.some((tag) => DONE_STATUSES.has(tag))) continue;
     if (!Object.values(TYPE_MATCHERS).some((matches) => matches(t))) continue;
-    if (!isValidISODate(t.completed)) continue;
-    if (t.completed <= cutoff) items.push(t);
+    if (!t.completed || (isValidISODate(t.completed) && t.completed <= cutoff)) {
+      items.push(t);
+    }
   }
-  return items.sort((a, b) => cmpStr(a.completed, b.completed));
+  return items.sort((a, b) => cmpStr(a.completed || "", b.completed || ""));
+}
+
+// Tag-defining tiddlers (Context, Contact, Area, Realm) that no other tiddler
+// is tagged with — candidates for deletion on the Cleanup page.
+export function unusedTagTiddlers(tiddlers) {
+  const usedTags = new Set();
+  for (const t of tiddlers) {
+    for (const tag of t.tags) usedTags.add(tag);
+  }
+  return tiddlers
+    .filter((t) =>
+      t.tags.some((tag) => TAG_DEFINITION_TYPES.includes(tag))
+      && !(isAction(t) || isProject(t) || isTickler(t))
+      && !usedTags.has(t.title))
+    .sort((a, b) => cmpStr(a.title.toLowerCase(), b.title.toLowerCase()));
 }
 
 export function groupOldCompleted(items) {

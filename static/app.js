@@ -77,7 +77,7 @@ const WORK_VIEWS = new Map([
     var tags = Object.keys(counts).sort();
     render(html`
       ${tags.length ? tags.map(function (tag) { return html`
-        <li><a href="/tag/${tag}">${tag} <span class="count">${counts[tag]}</span></a></li>
+        <li><a href="/tag/${encodeURIComponent(tag)}">${tag} <span class="count">${counts[tag]}</span></a></li>
       `; }) : html`<li class="muted">no tags yet</li>`}
     `, list);
   }
@@ -274,9 +274,19 @@ const WORK_VIEWS = new Map([
 
     var tagMatch = path.match(/^\/tag\/([^\/]+)$/);
     if (tagMatch) {
-      var tag = decodeURIComponent(tagMatch[1]);
-      var tagged = d.tiddlers.filter(function (t) { return t.tags.indexOf(tag) !== -1; });
-      return tiddlerListView(tagged, { activeTag: tag, onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown });
+      var tag;
+      try { tag = decodeURIComponent(tagMatch[1]); } catch (e) { tag = tagMatch[1]; }
+      return work.tagView(d, tag, {
+        path: path, params: params, onClose: onClose, onMoveUp: onMoveUp, onMoveDown: onMoveDown,
+        onNavigate: function (next) {
+          var existing = viewCard(next);
+          if (existing && existing !== container) existing.remove();
+          container.dataset.url = next;
+          renderClientViewCard(container, next);
+          resetCursor();
+          commitState(true);
+        },
+      });
     }
     if (path === "/search") {
       var q = (params.get("q") || "").trim().toLowerCase();

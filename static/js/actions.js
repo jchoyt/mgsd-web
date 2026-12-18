@@ -199,6 +199,31 @@ export function cleanupDelete(typeName, days) {
   });
 }
 
+// Delete all unused Context/Contact/Area/Realm tiddlers (0 items tagged with them).
+export function cleanupDeleteUnusedTagTiddlers() {
+  store.mutate((d) => {
+    const unused = gtd.unusedTagTiddlers(d.tiddlers);
+    let next = d;
+    for (const t of unused) next = doc.deleteTiddler(next, t.slug);
+    return next;
+  });
+}
+
+// Strip a non-system tag from every tiddler that carries it.
+export function removeTag(tag) {
+  if (!tag || gtd.SYSTEM_TAGS.has(tag)) return;
+  store.mutate((d) => {
+    let next = d;
+    for (const t of d.tiddlers) {
+      if (!t.tags.includes(tag)) continue;
+      const current = next.tiddlers.find((item) => item.slug === t.slug);
+      if (!current) continue;
+      next = doc.updateTiddler(next, current, { tags: current.tags.filter((x) => x !== tag) }).doc;
+    }
+    return next;
+  });
+}
+
 // Settings' palette choice. Config, not a tiddler mutation. Also mirrored to
 // localStorage (keyed by username) so base.html's inline <head> script can
 // apply it before first paint on the next load even if this change hasn't

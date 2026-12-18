@@ -8,9 +8,9 @@
 
 import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
+import * as doc from "../doc.js";
 import * as actions from "../actions.js";
 import { panel, quickAdd, actionRow, projectRow, tickerRow, closeCheckbox, starToggle, keyedRows } from "./macros.js";
-import { byMostRecentlyChanged } from "../dashboard-data.js";
 
 export function closeButton(onClose, onMoveUp, onMoveDown) {
   return html`<div class="tiddler-actions">
@@ -81,15 +81,41 @@ export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown, params, onN
   const tiddlers = docObj.tiddlers;
   const days = params.get("days") === "14" ? 14 : gtd.CLEANUP_DAYS;
   const grouped = gtd.groupOldCompleted(gtd.oldCompleted(tiddlers, days));
-  const unknownDate = byMostRecentlyChanged(tiddlers.filter((t) => !t.completed
-    && Object.values(gtd.TYPE_MATCHERS).some((matches) => matches(t))
-    && t.tags.some((tag) => gtd.DONE_STATUSES.has(tag))));
+  const unusedTagItems = gtd.unusedTagTiddlers(tiddlers);
+  const tagCounts = doc.allTags(tiddlers);
+  const customTags = Object.keys(tagCounts)
+    .filter((tag) => !gtd.SYSTEM_TAGS.has(tag))
+    .sort((a, b) => a.localeCompare(b));
 
   function onDeleteAll(typeName, count) {
     return (e) => {
       e.preventDefault();
       if (!confirm(`Delete ${count} old ${typeName.toLowerCase()}(s)? This cannot be undone.`)) return;
       actions.cleanupDelete(typeName, days);
+    };
+  }
+
+  function onDeleteAllUnusedTags(count) {
+    return (e) => {
+      e.preventDefault();
+      if (!confirm(`Delete ${count} unused tag tiddler(s)? This cannot be undone.`)) return;
+      actions.cleanupDeleteUnusedTagTiddlers();
+    };
+  }
+
+  function onDeleteUnusedTag(t) {
+    return (e) => {
+      e.preventDefault();
+      if (!confirm(`Delete unused tiddler “${t.title}”? This cannot be undone.`)) return;
+      actions.deleteTiddler(t.slug);
+    };
+  }
+
+  function onRemoveTag(tag, count) {
+    return (e) => {
+      e.preventDefault();
+      if (!confirm(`Remove tag “${tag}” from ${count} item${count === 1 ? "" : "s"}?`)) return;
+      actions.removeTag(tag);
     };
   }
 
@@ -119,21 +145,42 @@ export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown, params, onN
             ${items.length ? keyedRows(items, (t) => html`
               <li class="gtd-row" data-slug=${t.slug}>
                 <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
-                <span class="tickler-due">done ${t.completed}</span>
+                <span class="tickler-due">${t.completed ? `done ${t.completed}` : "done (date unknown)"}</span>
               </li>`) : html`<li class="muted-inline">None</li>`}
           </ul>
         </section>
         `;
       })}
-      ${unknownDate.length ? html`
-        <hr class="section-divider">
-        ${panel("Completion date unknown", html`
-          <p class="subtle">Open an item to review it individually.</p>
-          <ul class="gtd-list">${keyedRows(unknownDate, (t) => html`
-            <li class="gtd-row" data-slug=${t.slug}><a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a></li>
-          `)}</ul>
-        `)}
-      ` : ""}
+
+      <hr class="section-divider">
+      <section class="gtd-panel">
+        <h2>Unused tag definitions
+          ${unusedTagItems.length ? html`<button type="button" class="panel-delete-btn" @click=${onDeleteAllUnusedTags(unusedTagItems.length)}>delete all</button>` : ""}
+        </h2>
+        <p class="subtle">Contexts, contacts, areas, and realms not used on any item.</p>
+        <ul class="gtd-list">
+          ${unusedTagItems.length ? keyedRows(unusedTagItems, (t) => html`
+            <li class="gtd-row" data-slug=${t.slug}>
+              <a class="gtd-title" href="/tiddler/${t.slug}">${t.title}</a>
+              <span class="tickler-due">${t.tags.filter((tag) => gtd.TAG_DEFINITION_TYPES.includes(tag)).join(", ")}</span>
+              <button type="button" class="panel-delete-btn" @click=${onDeleteUnusedTag(t)}>delete</button>
+            </li>`) : html`<li class="muted-inline">None</li>`}
+        </ul>
+      </section>
+
+      <hr class="section-divider">
+      <section class="gtd-panel">
+        <h2>Manage tags</h2>
+        <p class="subtle">Remove an unwanted tag from every item that carries it.</p>
+        <ul class="gtd-list">
+          ${customTags.length ? customTags.map((tag) => html`
+            <li class="gtd-row">
+              <a class="gtd-title" href="/tag/${encodeURIComponent(tag)}">#${tag}</a>
+              <span class="tickler-due">${tagCounts[tag]} item${tagCounts[tag] === 1 ? "" : "s"}</span>
+              <button type="button" class="panel-delete-btn" @click=${onRemoveTag(tag, tagCounts[tag])}>remove tag</button>
+            </li>`) : html`<li class="muted-inline">None</li>`}
+        </ul>
+      </section>
     </div>`;
 }
 

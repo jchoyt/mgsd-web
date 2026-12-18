@@ -113,6 +113,54 @@ export function actionsView({ tiddlers }, options) {
   `, sections, options);
 }
 
+export function tagView({ tiddlers }, tag, options) {
+  const tagged = tiddlers.filter((t) => t.tags.includes(tag));
+  const actionList = gtd.actions(tagged);
+  const projectList = gtd.projects(tagged);
+  const ticklerList = tagged.filter(gtd.isTickler);
+  const otherList = tagged.filter((t) => !gtd.isAction(t) && !gtd.isProject(t) && !gtd.isTickler(t));
+
+  const group = selection(options, "group", ACTION_GROUPS);
+  const filter = selection(options, "status", ACTION_FILTERS);
+  const labels = { Next: "Next Actions", "Waiting For": "Waiting For", Future: "Future Actions", Done: "Done Actions" };
+  const action = actionRows(tiddlers);
+  const sections = [];
+
+  if (actionList.length) {
+    const statuses = filter === "all" ? gtd.ACTION_STATUSES
+      : filter === "next-waiting" ? ["Next", "Waiting For"] : [filter];
+    for (const status of statuses) {
+      const items = actionList.filter((t) => gtd.actionStatus(t) === status);
+      if (!items.length && filter === "all") continue;
+      const groups = status === "Done" && group === "flat"
+        ? groupedRows(items, action, completionGroups(items)) : groupFor(tiddlers, items, group, action);
+      sections.push(panel(labels[status], groups));
+    }
+    if (filter === "all") {
+      const unclassified = actionList.filter((t) => !gtd.actionStatus(t));
+      if (unclassified.length) sections.push(panel("No status", groupFor(tiddlers, unclassified, group, action)));
+    }
+  }
+  if (projectList.length) sections.push(panel("Projects", rows(projectList, projectRow)));
+  if (ticklerList.length) sections.push(panel("Ticklers", rows(ticklerList, tickerRow)));
+  if (otherList.length) sections.push(panel("Other Items", rows(otherList, titledRow)));
+  if (!sections.length) sections.push(panel("Tagged Items", rows([], titledRow)));
+
+  const canRemove = !gtd.SYSTEM_TAGS.has(tag) && tagged.length > 0;
+  function onRemoveTag() {
+    if (!confirm(`Remove tag “${tag}” from ${tagged.length} item${tagged.length === 1 ? "" : "s"}?`)) return;
+    actions.removeTag(tag);
+  }
+
+  const controls = (actionList.length || canRemove) ? html`
+    ${actionList.length ? select(options, "Show", "status", filter, ACTION_FILTERS) : ""}
+    ${actionList.length ? select(options, "Group by", "group", group, ACTION_GROUPS) : ""}
+    ${canRemove ? html`<button type="button" class="panel-delete-btn" @click=${onRemoveTag}>remove tag</button>` : ""}
+  ` : null;
+
+  return card(`#${tag}`, controls, sections, options);
+}
+
 export function urgentView({ tiddlers }, options) {
   const projects = new Map(gtd.projects(tiddlers).map((t) => [t.title, t]));
   const urgent = gtd.actions(tiddlers).filter((t) => t.tags.includes("Urgent") && hasActiveProject(t, projects));

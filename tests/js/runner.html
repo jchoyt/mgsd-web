@@ -11,8 +11,10 @@ import * as gtd from "/static/js/gtd.js";
 import * as doc from "/static/js/doc.js";
 import * as wikitext from "/static/js/wikitext.js";
 import * as store from "/static/js/store.js";
+import * as actions from "/static/js/actions.js";
 import * as persistence from "/static/js/persistence.js";
-import { completedActionsView } from "/static/js/render/work.js";
+import { completedActionsView, tagView } from "/static/js/render/work.js";
+import { cleanupView } from "/static/js/render/dashboards.js";
 import { actionRow, projectRow } from "/static/js/render/macros.js";
 
 const failures = [];
@@ -312,12 +314,97 @@ function runDraftPersistenceChecks() {
   }
 }
 
+function runCleanupAndTagViewChecks() {
+  const today = todayISO();
+  const tiddlers = [
+    { slug: "done-nodate", title: "Legacy done", tags: ["Action", "Done", "Urgent"], completed: "" },
+    { slug: "done-old", title: "Old done", tags: ["Action", "Done"], completed: "2020-01-01" },
+    { slug: "done-recent", title: "Recent done", tags: ["Action", "Done"], completed: today },
+    { slug: "next-act", title: "Active step", tags: ["Action", "Next", "Urgent", "@Home"], completed: "" },
+    { slug: "proj-u", title: "Urgent proj", tags: ["Project", "Active", "Urgent"], completed: "" },
+    { slug: "note-u", title: "Urgent note", tags: ["Urgent"], completed: "" },
+    { slug: "ctx-used", title: "@Home", tags: ["Context"] },
+    { slug: "ctx-unused", title: "@OldOffice", tags: ["Context"] },
+    { slug: "area-unused", title: "UnusedArea", tags: ["Area"] },
+  ];
+
+  // 1. oldCompleted queues items with no completion date alongside >30d items.
+  const oldSlugs = gtd.oldCompleted(tiddlers, 30).map((t) => t.slug);
+  check("oldCompleted includes Done items with no completion date",
+    deepEqual(oldSlugs, ["done-nodate", "done-old"]),
+    `got ${JSON.stringify(oldSlugs)}`);
+
+  // 2. unusedTagTiddlers finds only unused Context/Contact/Area/Realm tiddlers.
+  const unusedSlugs = gtd.unusedTagTiddlers(tiddlers).map((t) => t.slug);
+  check("unusedTagTiddlers finds unused tag definitions only",
+    deepEqual(unusedSlugs, ["ctx-unused", "area-unused"]),
+    `got ${JSON.stringify(unusedSlugs)}`);
+
+  // 3. cleanupView renders unknown-date items inside Actions and lists unused/custom tags.
+  const cleanupHost = document.createElement("div");
+  const baseOpts = { path: "/cleanup", params: new URLSearchParams(), onClose: () => {}, onMoveUp: () => {}, onMoveDown: () => {}, onNavigate: () => {} };
+  render(cleanupView({ tiddlers }, baseOpts), cleanupHost);
+  check("cleanupView queues unknown-date items and shows tag management panels",
+    cleanupHost.textContent.includes("done (date unknown)")
+    && cleanupHost.textContent.includes("@OldOffice")
+    && cleanupHost.textContent.includes("#Urgent"),
+    `cleanup text missing expected sections`);
+
+  // 4. tagView uses Action Dashboard layout + Projects/Other panels + remove tag button.
+  const tagHost = document.createElement("div");
+  render(tagView({ tiddlers }, "Urgent", { ...baseOpts, path: "/tag/Urgent" }), tagHost);
+  const tagHeadings = [...tagHost.querySelectorAll(".gtd-panel h2")].map((h) => h.textContent.trim());
+  check("tagView renders Action status panels plus Projects and Other Items",
+    deepEqual(tagHeadings, ["Next Actions", "Done Actions", "Projects", "Other Items"]),
+    `got ${JSON.stringify(tagHeadings)}`);
+  check("tagView shows remove tag button for custom tag",
+    tagHost.textContent.includes("remove tag"),
+    "missing remove tag button");
+
+  const sysTagHost = document.createElement("div");
+  render(tagView({ tiddlers }, "Action", { ...baseOpts, path: "/tag/Action" }), sysTagHost);
+  check("tagView hides remove tag button for system tag",
+    !sysTagHost.textContent.includes("remove tag"),
+    "unexpected remove tag button on system tag");
+
+  // 5. actions.removeTag and actions.cleanupDeleteUnusedTagTiddlers mutate store cleanly.
+  const bootEl = document.createElement("script");
+  bootEl.type = "application/json";
+  bootEl.id = "boot-doc";
+  bootEl.textContent = JSON.stringify({
+    doc: { schema: 1, rev: 1, username: "alice", config: {}, tiddlers },
+    user: { username: "alice", display_name: "Alice", role: "member", is_demo: false },
+  });
+  document.body.appendChild(bootEl);
+  try {
+    store.init();
+    actions.removeTag("Action"); // system tag must be ignored
+    check("removeTag refuses to strip system tags",
+      store.getDoc().tiddlers.some((t) => t.tags.includes("Action")),
+      "system tag was stripped");
+
+    actions.removeTag("Urgent");
+    check("removeTag strips custom tag from all tiddlers",
+      store.getDoc().tiddlers.every((t) => !t.tags.includes("Urgent")),
+      "Urgent tag remained on some tiddlers");
+
+    actions.cleanupDeleteUnusedTagTiddlers();
+    const remainingSlugs = store.getDoc().tiddlers.map((t) => t.slug);
+    check("cleanupDeleteUnusedTagTiddlers deletes only unused tag tiddlers",
+      !remainingSlugs.includes("ctx-unused") && !remainingSlugs.includes("area-unused") && remainingSlugs.includes("ctx-used"),
+      `got ${JSON.stringify(remainingSlugs)}`);
+  } finally {
+    bootEl.remove();
+  }
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
 runCompletedActionsViewChecks();
 runRowTagFilteringChecks();
 runDraftPersistenceChecks();
+runCleanupAndTagViewChecks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =

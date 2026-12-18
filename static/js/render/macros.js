@@ -164,7 +164,7 @@ export function actionRow(t, tiddlers, knownProjects, knownContexts, hideProject
         `) : ""}
       </span>
       <span class="gtd-row-tags">
-        ${otherTags.map((tag) => html`<a class="tag" href="/tag/${tag}">${tag}</a>`)}
+        ${otherTags.map((tag) => html`<a class="tag" href="/tag/${encodeURIComponent(tag)}">${tag}</a>`)}
       </span>
     </li>`;
 }
@@ -197,7 +197,7 @@ export function projectRow(t) {
       ${starToggle(t)}
       <a class="gtd-title${status === "Complete" ? " is-done" : ""}" href="/tiddler/${t.slug}">${gtd.displayName(t)}</a>
       <span class="gtd-row-tags">
-        ${otherTags.map((tag) => html`<a class="tag" href="/tag/${tag}">${tag}</a>`)}
+        ${otherTags.map((tag) => html`<a class="tag" href="/tag/${encodeURIComponent(tag)}">${tag}</a>`)}
       </span>
     </li>`;
 }
