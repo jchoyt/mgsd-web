@@ -203,3 +203,41 @@ def test_boot_doc_escapes_embedded_script_close_tag(auth_client):
 def test_boot_doc_absent_when_unauthenticated(auth_client):
     html = auth_client.get("/login").get_data(as_text=True)
     assert "boot-doc" not in html
+
+
+def test_boot_doc_not_inlined_on_account_or_admin(auth_client):
+    accounts.create_user("boss", "s3cret", display_name="Boss", role="admin")
+    storage.create_empty_doc("boss")
+    _login(auth_client, "boss", "s3cret")
+    assert "boot-doc" not in auth_client.get("/account").get_data(as_text=True)
+    assert "boot-doc" not in auth_client.get("/admin/users").get_data(as_text=True)
+
+
+def test_index_reads_user_doc_only_once_per_request(auth_client, monkeypatch):
+    _make_member()
+    _login(auth_client)
+    calls = []
+    real_load = storage._load_doc
+
+    def counting_load(username=storage.DEFAULT_USER):
+        calls.append(username)
+        return real_load(username)
+
+    monkeypatch.setattr(storage, "_load_doc", counting_load)
+    resp = auth_client.get("/")
+    assert resp.status_code == 200
+    assert calls == ["alice"]
+
+
+def test_logged_out_pages_skip_doc_load(auth_client, monkeypatch):
+    calls = []
+    real_load = storage._load_doc
+
+    def counting_load(username=storage.DEFAULT_USER):
+        calls.append(username)
+        return real_load(username)
+
+    monkeypatch.setattr(storage, "_load_doc", counting_load)
+    assert auth_client.get("/login").status_code == 200
+    assert auth_client.get("/register").status_code == 200
+    assert calls == []

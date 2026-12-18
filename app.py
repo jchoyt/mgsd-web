@@ -200,8 +200,9 @@ def _select_user_and_gate():
             # Demo autosave (static/app.js) only touches disk when there's
             # something to save; a demo that's just reading for a while
             # would otherwise look idle to sweep_demo and get swept
-            # mid-session. Decouple liveness from writes.
-            storage.touch_doc(current_user.username)
+            # mid-session. Decouple liveness from writes, throttled so rapid
+            # bursts don't dirty filesystem metadata on every request.
+            storage.touch_doc(current_user.username, min_interval=60.0)
     else:
         storage.set_current_user(storage.DEFAULT_USER)
 
@@ -565,6 +566,38 @@ def demo():
     return redirect(url_for("index"))
 
 
+def _get_request_doc() -> dict:
+    """Load the current user's document at most once per request (cached on
+    flask.g, keyed by username so mid-request user switches stay accurate)."""
+    user = storage.current_user()
+    if getattr(g, "_request_doc_user", None) != user or not hasattr(g, "_request_doc"):
+        g._request_doc = storage.get_doc_for_api(user)
+        g._request_doc_user = user
+    return g._request_doc
+
+
+def _build_boot_doc_json() -> str:
+    # Inlines the user's whole document into the shell so static/js/store.js
+    # can boot from it without a second request (see GET /api/doc, which
+    # serves the same shape for a later reload/conflict-refresh). Escaping
+    # "<" as the \u003c JSON escape is required, not cosmetic: a tiddler body
+    # containing a literal "</script>" would otherwise close this tag early
+    # and truncate the page (see the boot-doc tests in tests/test_api.py).
+    if not current_user.is_authenticated:
+        return ""
+    doc = _get_request_doc()
+    payload = {
+        "doc": doc,
+        "user": {
+            "username": current_user.username,
+            "display_name": current_user.display_name,
+            "role": current_user.role,
+            "is_demo": current_user.is_demo,
+        },
+    }
+    return json.dumps(payload, separators=(",", ":")).replace("<", "\\u003c")
+
+
 @app.context_processor
 def inject_security_context():
     return {
@@ -577,37 +610,17 @@ def inject_security_context():
 def inject_palette():
     # base.html sets <html data-theme> from this, on every page — a
     # server-side render so there's no flash of the wrong palette on load.
-    return {"palette": storage.load_config().get("palette", "green")}
-
-
-@app.context_processor
-def inject_boot_doc():
-    # Inlines the user's whole document into the shell so static/js/store.js
-    # can boot from it without a second request (see GET /api/doc, which
-    # serves the same shape for a later reload/conflict-refresh). Escaping
-    # "<" as the < JSON escape is required, not cosmetic: a tiddler body
-    # containing a literal "</script>" would otherwise close this tag early
-    # and truncate the page (see the boot-doc tests in tests/test_api.py).
-    if not current_user.is_authenticated:
-        return {}
-    doc = storage.get_doc_for_api()
-    payload = {
-        "doc": doc,
-        "user": {
-            "username": current_user.username,
-            "display_name": current_user.display_name,
-            "role": current_user.role,
-            "is_demo": current_user.is_demo,
-        },
-    }
-    return {"boot_doc_json": json.dumps(payload).replace("<", "\\u003c")}
+    # Skip disk reads when logged out (e.g. /login, /register, goodbye.html).
+    if not current_user.is_authenticated and not app.config.get("LOGIN_DISABLED"):
+        return {"palette": "green"}
+    return {"palette": _get_request_doc().get("config", {}).get("palette", "green")}
 
 
 @app.route("/")
 def index():
     # Home is the story river: an empty shell that fills itself from the
     # inlined boot doc and the URL hash, entirely client-side (see app.js).
-    return render_template("river.html")
+    return render_template("river.html", boot_doc_json=_build_boot_doc_json())
 
 
 if __name__ == "__main__":

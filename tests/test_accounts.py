@@ -91,3 +91,33 @@ def test_count_admins():
 def test_registry_persists_to_disk():
     accounts.create_user("alice", "pw")
     assert (storage.DATA_DIR / "users.json").exists()
+
+
+def test_users_cache_avoids_redundant_reads_and_invalidates_on_external_change(monkeypatch):
+    import json
+
+    accounts.create_user("alice", "pw")
+    accounts.clear_cache()
+
+    loads = 0
+    real_loads = json.loads
+
+    def counting_loads(*args, **kwargs):
+        nonlocal loads
+        loads += 1
+        return real_loads(*args, **kwargs)
+
+    monkeypatch.setattr(accounts.json, "loads", counting_loads)
+    assert accounts.get_user("alice")["username"] == "alice"
+    assert accounts.get_user("alice")["username"] == "alice"
+    assert accounts.list_users()[0]["username"] == "alice"
+    assert loads == 1  # cached across repeated reads
+
+    # External disk write (different content/size/inode) invalidates cache.
+    path = storage.DATA_DIR / "users.json"
+    data = real_loads(path.read_text(encoding="utf-8"))
+    data["users"]["alice"]["display_name"] = "Alice Updated"
+    storage.write_json_atomic_private(path, data)
+
+    assert accounts.get_user("alice")["display_name"] == "Alice Updated"
+    assert loads == 2

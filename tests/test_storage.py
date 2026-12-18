@@ -219,4 +219,24 @@ def test_touch_doc_bumps_mtime_without_rewriting_content():
 
 
 def test_touch_doc_missing_file_is_a_noop():
-    storage.touch_doc("nobody-here")  # must not raise
+    assert storage.touch_doc("nobody-here") is False  # must not raise
+
+
+def test_touch_doc_respects_min_interval():
+    storage.create_empty_doc("demo-throttle")
+    path = storage._doc_path("demo-throttle")
+    # Fresh file: throttled touch is skipped.
+    assert storage.touch_doc("demo-throttle", min_interval=60.0) is False
+    # Backdated file: touch proceeds and updates mtime.
+    stale = time.time() - 120
+    os.utime(path, (stale, stale))
+    assert storage.touch_doc("demo-throttle", min_interval=60.0) is True
+    assert path.stat().st_mtime > stale
+
+
+def test_storage_writes_compact_json():
+    storage.create_empty_doc("compact-user")
+    raw = storage._doc_path("compact-user").read_text(encoding="utf-8")
+    # Single trailing newline, no multi-line pretty-print indentation.
+    assert raw.count("\n") == 1
+    assert "\n    " not in raw

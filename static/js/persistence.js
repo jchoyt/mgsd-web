@@ -239,10 +239,25 @@ export function initPersistence() {
 
   // Account export + delegated handlers for server-rendered templates (kept
   // out of inline HTML attributes so the strict nonce CSP holds).
-  document.addEventListener("click", (e) => {
+  document.addEventListener("click", async (e) => {
     if (e.target.closest(".nav-placeholder")) { e.preventDefault(); return; }
     if (!e.target.closest(".account-export-btn")) return;
-    downloadDocBlob(store.getDoc(), store.getUser());
+    let d = store.getDoc();
+    let user = store.getUser();
+    if (!d) {
+      // /account does not inline #boot-doc; fetch the document on demand.
+      try {
+        const res = await fetch("/api/doc", { headers: { Accept: "application/json" } });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const body = await res.json();
+        d = body.doc;
+        user = body.user;
+      } catch (err) {
+        window.alert("Couldn't download your data: " + err.message);
+        return;
+      }
+    }
+    downloadDocBlob(d, user);
   });
   document.addEventListener("submit", (e) => {
     const msg = e.target && e.target.dataset && e.target.dataset.confirm;

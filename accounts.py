@@ -31,6 +31,7 @@ Like storage's document backend, `_load`/`_save` are the only file-aware code, s
 this swaps for a real user store later without touching callers.
 """
 
+import copy
 import re
 import json
 import secrets
@@ -51,6 +52,9 @@ _USERNAME_RE = re.compile(r"^[a-z][a-z0-9_-]{2,31}$")  # start with a letter, 3-
 MAX_DISPLAY_NAME_LEN = 80
 MAX_PASSWORD_LEN = 256
 _write_lock = threading.Lock()
+_cache_lock = threading.Lock()
+# Cached users.json keyed by (path, st_mtime_ns, st_size, st_ino).
+_users_cache: tuple[tuple, dict] | None = None
 
 
 def sanitize_display_name(display_name: str) -> str:
@@ -64,18 +68,57 @@ def _users_path():
     return storage.DATA_DIR / "users.json"
 
 
-def _load() -> dict:
+def clear_cache() -> None:
+    """Drop the in-memory users.json cache (primarily for tests)."""
+    global _users_cache
+    with _cache_lock:
+        _users_cache = None
+
+
+def _load_cached() -> dict:
+    """Return the parsed users.json doc, reusing the in-memory copy while
+    (path, st_mtime_ns, st_size, st_ino) is unchanged. Callers must NOT
+    mutate the returned dict — writers should call `_load()` instead."""
+    global _users_cache
     path = _users_path()
-    if not path.exists():
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        with _cache_lock:
+            if _users_cache is not None and _users_cache[0][0] == path:
+                _users_cache = None
         return {"schema": SCHEMA_VERSION, "users": {}}
+    key = (path, st.st_mtime_ns, st.st_size, st.st_ino)
+    with _cache_lock:
+        if _users_cache is not None and _users_cache[0] == key:
+            return _users_cache[1]
     doc = json.loads(path.read_text(encoding="utf-8"))
     doc.setdefault("schema", SCHEMA_VERSION)
     doc.setdefault("users", {})
+    with _cache_lock:
+        _users_cache = (key, doc)
     return doc
 
 
+def _load() -> dict:
+    """Return a mutable copy of users.json for write paths."""
+    return copy.deepcopy(_load_cached())
+
+
 def _save(doc: dict) -> None:
-    storage.write_json_atomic_private(_users_path(), doc)  # atomic
+    global _users_cache
+    path = _users_path()
+    storage.write_json_atomic_private(path, doc)  # atomic
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        with _cache_lock:
+            _users_cache = None
+        return
+    key = (path, st.st_mtime_ns, st.st_size, st.st_ino)
+    snapshot = copy.deepcopy(doc)
+    with _cache_lock:
+        _users_cache = (key, snapshot)
 
 
 # --- validation ------------------------------------------------------------
@@ -86,7 +129,7 @@ def is_reserved(username: str) -> bool:
 
 
 def username_taken(username: str) -> bool:
-    return (username or "").lower() in _load()["users"]
+    return (username or "").lower() in _load_cached()["users"]
 
 
 def validate_username(username: str) -> str | None:
@@ -127,14 +170,14 @@ def create_user(username: str, password: str, display_name: str = "", role: str 
 
 
 def get_user(username: str) -> dict | None:
-    rec = _load()["users"].get((username or "").lower())
+    rec = _load_cached()["users"].get((username or "").lower())
     return {"username": username.lower(), **rec} if rec else None
 
 
 def verify_password(username: str, password: str) -> bool:
     if not password or len(password) > MAX_PASSWORD_LEN:
         return False
-    rec = _load()["users"].get((username or "").lower())
+    rec = _load_cached()["users"].get((username or "").lower())
     return bool(rec) and check_password_hash(rec["password_hash"], password)
 
 
@@ -170,8 +213,8 @@ def delete_user(username: str) -> bool:
 
 
 def list_users() -> list[dict]:
-    return [{"username": u, **rec} for u, rec in sorted(_load()["users"].items())]
+    return [{"username": u, **rec} for u, rec in sorted(_load_cached()["users"].items())]
 
 
 def count_admins() -> int:
-    return sum(1 for rec in _load()["users"].values() if rec.get("role") == "admin")
+    return sum(1 for rec in _load_cached()["users"].values() if rec.get("role") == "admin")

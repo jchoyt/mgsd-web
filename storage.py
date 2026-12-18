@@ -158,10 +158,10 @@ def _load_doc(username: str = DEFAULT_USER) -> dict:
 
 
 def write_json_atomic_private(path: Path, data: dict) -> None:
-    """Atomically write JSON with 0600 permissions so credentials and user
-    documents are never world-readable, regardless of the process umask."""
+    """Atomically write compact JSON with 0600 permissions so credentials and
+    user documents are never world-readable, regardless of the process umask."""
     tmp = path.with_name(path.name + ".tmp")
-    payload = (json.dumps(data, indent=4, ensure_ascii=False) + "\n").encode("utf-8")
+    payload = (json.dumps(data, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         with os.fdopen(fd, "wb") as f:
@@ -263,16 +263,27 @@ def doc_exists(username: str) -> bool:
     return _doc_path(username).exists()
 
 
-def touch_doc(username: str) -> None:
+def touch_doc(username: str, min_interval: float = 0.0) -> bool:
     """Bump a doc file's mtime without rewriting its content. Demo users
     autosave on a debounce (see static/app.js), so an active demo that's
     only reading — not mutating — for a while would otherwise look idle to
-    sweep_demo below and get swept mid-session; called from every request
-    for a demo user (app.py's before_request) to decouple liveness from
-    writes."""
+    sweep_demo below and get swept mid-session; called from app.py's
+    before_request to decouple liveness from writes.
+
+    When `min_interval > 0`, skips the utime syscall if the file's mtime is
+    already newer than `now - min_interval`. Returns True if touched."""
     path = _doc_path(username)
-    if path.exists():
-        path.touch()
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return False
+    if min_interval > 0 and (time.time() - st.st_mtime) < min_interval:
+        return False
+    try:
+        os.utime(path, None)
+    except FileNotFoundError:
+        return False
+    return True
 
 
 def sweep_demo(idle_seconds: int = 7200, cap: int = 50) -> int:
