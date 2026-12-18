@@ -9,6 +9,7 @@
 #   2. Put a strong passphrase (nothing else) in /opt/mgsd-web/.backup-passphrase
 #      and chmod 600 it.
 set -euo pipefail
+umask 077
 
 APP_DIR="/opt/mgsd-web"
 STAGE_DIR="$APP_DIR/deploy/backup-tmp"
@@ -25,7 +26,7 @@ mkdir -p "$STAGE_DIR"
 # sessions (while keeping content/demo-seed.json) so tar never aborts under
 # `set -e` if one disappears mid-archive.
 tar --exclude='content/*.tmp' --exclude='content/demo-[0-9a-f]*.json' -czf - -C "$APP_DIR" content \
-  | gpg --batch --yes --passphrase-file "$PASSPHRASE_FILE" -c -o "$STAGE_DIR/$ARCHIVE"
+  | gpg --batch --yes --pinentry-mode loopback --cipher-algo AES256 --passphrase-file "$PASSPHRASE_FILE" -c -o "$STAGE_DIR/$ARCHIVE"
 
 rclone copy "$STAGE_DIR/$ARCHIVE" "$RCLONE_REMOTE"
 

@@ -46,6 +46,7 @@ sudo chown -R mgsd:mgsd /opt/mgsd-web
 sudo -u mgsd python3 -m venv /opt/mgsd-web/venv
 sudo -u mgsd /opt/mgsd-web/venv/bin/pip install -r /opt/mgsd-web/requirements-prod.txt
 sudo -u mgsd /opt/mgsd-web/venv/bin/python /opt/mgsd-web/migrate_multiuser.py
+sudo chmod 700 /opt/mgsd-web/content
 ```
 
 `migrate_multiuser.py` creates the owner account, the demo seed, and the

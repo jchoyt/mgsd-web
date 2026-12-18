@@ -42,6 +42,7 @@ needs an fcntl.flock on a sidecar lockfile around load-compare-save.
 
 import copy
 import json
+import os
 import re
 import time
 import threading
@@ -156,11 +157,27 @@ def _load_doc(username: str = DEFAULT_USER) -> dict:
     return doc
 
 
-def _save_doc(username: str, doc: dict) -> None:
-    path = _doc_path(username)
+def write_json_atomic_private(path: Path, data: dict) -> None:
+    """Atomically write JSON with 0600 permissions so credentials and user
+    documents are never world-readable, regardless of the process umask."""
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(doc, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+    payload = (json.dumps(data, indent=4, ensure_ascii=False) + "\n").encode("utf-8")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            os.fchmod(f.fileno(), 0o600)
+            f.write(payload)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
     tmp.replace(path)  # atomic rename: a crash mid-write can't corrupt the live file
+
+
+def _save_doc(username: str, doc: dict) -> None:
+    write_json_atomic_private(_doc_path(username), doc)
 
 
 # --- the client-side document API: GET/PUT /api/doc -------------------------

@@ -1,6 +1,8 @@
 """Security hardening tests covering SEC-001 through SEC-007."""
 
+import os
 import re
+import stat
 
 import pytest
 
@@ -374,3 +376,20 @@ def test_oversized_password_rejected_before_hashing(sec_client, monkeypatch):
     assert resp.status_code == 200
     assert f"at most {accounts.MAX_PASSWORD_LEN}" in resp.get_data(as_text=True)
     assert accounts.verify_password("alice", "s3cretpassword") is True
+
+
+# --- SEC-015: users.json and user docs are written with 0600 permissions ---
+
+def test_users_and_docs_are_written_mode_0600():
+    # Even if a stale .tmp exists with permissive 0644 mode, atomic write enforces 0600.
+    stale_tmp = storage.DATA_DIR / "users.json.tmp"
+    stale_tmp.write_text("stale", encoding="utf-8")
+    os.chmod(stale_tmp, 0o644)
+
+    accounts.create_user("alice", "s3cretpassword")
+    storage.create_empty_doc("alice")
+
+    users_mode = stat.S_IMODE(accounts._users_path().stat().st_mode)
+    doc_mode = stat.S_IMODE(storage._doc_path("alice").stat().st_mode)
+    assert users_mode == 0o600
+    assert doc_mode == 0o600

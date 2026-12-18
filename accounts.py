@@ -75,10 +75,7 @@ def _load() -> dict:
 
 
 def _save(doc: dict) -> None:
-    path = _users_path()
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(doc, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(path)  # atomic
+    storage.write_json_atomic_private(_users_path(), doc)  # atomic
 
 
 # --- validation ------------------------------------------------------------

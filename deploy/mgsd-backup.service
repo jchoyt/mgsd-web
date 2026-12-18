@@ -5,4 +5,7 @@ Description=Encrypted backup of mGSD web content/
 Type=oneshot
 User=mgsd
 Group=mgsd
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
 ExecStart=/opt/mgsd-web/deploy/backup.sh
