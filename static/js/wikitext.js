@@ -88,13 +88,20 @@ function expandMacros(text, tiddlers) {
   };
 
   // Macros can themselves emit wikitext (e.g. a <<list>> emits [[links]]),
-  // so expand until stable rather than doing a single pass — capped at 5 to
-  // guard against a macro that never stabilizes (silent truncation, not an
-  // infinite loop).
+  // so expand until stable rather than doing a single pass — capped at 5
+  // passes and MAX_EXPANDED_CHARS to guard against recursive amplification.
+  const MAX_EXPANDED_CHARS = 50_000;
   for (let i = 0; i < 5; i++) {
-    const next = text.replace(MACRO_RE, replace);
+    if (text.length >= MAX_EXPANDED_CHARS) break;
+    let budget = MAX_EXPANDED_CHARS - text.length;
+    const next = text.replace(MACRO_RE, (match, name, rawArgsStr) => {
+      if (budget <= 0) return match;
+      const out = replace(match, name, rawArgsStr);
+      budget -= Math.max(0, out.length - match.length);
+      return out;
+    });
     if (next === text) break;
-    text = next;
+    text = next.length > MAX_EXPANDED_CHARS ? next.slice(0, MAX_EXPANDED_CHARS) : next;
   }
   return text;
 }

@@ -1,6 +1,7 @@
 import hmac
 import math
 import os
+import re
 import sys
 import json
 import time
@@ -20,6 +21,8 @@ import accounts
 
 _DEV_SECRET_KEY = "dev-insecure-key-change-me"
 MAX_DOC_BYTES = 5 * 1024 * 1024  # generous for a personal GTD doc; catches a runaway client
+MAX_TIDDLER_COUNT = 10_000
+_SAFE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,127}$")
 VALID_PALETTES = {"green", "blue", "dark-gray", "orange", "purple", "red", "rose"}
 ALLOWED_CONFIG_KEYS = {"palette"}
 
@@ -52,8 +55,10 @@ app.config["SESSION_COOKIE_SECURE"] = _is_prod()
 app.config["CSRF_ENABLED"] = True
 app.config["RATE_LIMIT_ENABLED"] = True
 
-# Trust one reverse-proxy hop (Caddy) for X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host.
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+# Trust one reverse-proxy hop (Caddy) for X-Forwarded-* only in production or
+# when explicitly enabled, so direct non-proxy exposure cannot spoof X-Forwarded-For.
+if _is_prod() or os.environ.get("MGSD_TRUST_PROXY") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 if _is_prod():
     validate_secret_key(app)
@@ -130,10 +135,15 @@ def get_csrf_token() -> str:
 def _verify_csrf() -> None:
     if not app.config.get("CSRF_ENABLED", True) or app.config.get("LOGIN_DISABLED"):
         return
-    if request.method != "POST" or request.path.startswith("/api/"):
+    if request.method not in ("POST", "PUT", "DELETE", "PATCH"):
         return
     expected = session.get("_csrf_token", "")
-    provided = request.form.get("csrf_token", "")
+    if request.path.startswith("/api/"):
+        provided = request.headers.get("X-CSRF-Token", "")
+    else:
+        if request.method != "POST":
+            return
+        provided = request.form.get("csrf_token", "")
     if not expected or not provided or not hmac.compare_digest(expected, provided):
         abort(400, "Invalid or missing CSRF token.")
 
@@ -354,6 +364,9 @@ def account_password():
     if current_user.is_demo:
         abort(403)
     username = current_user.username
+    retry = _check_rate_limit("account_pw", f"{_client_ip()}:{username}", limit=10, window_seconds=300)
+    if retry:
+        return _rate_limited_response(retry)
     current_pw = request.form.get("current_password", "")
     new_pw = request.form.get("new_password", "")
     confirm_pw = request.form.get("confirm_password", "")
@@ -389,6 +402,9 @@ def account_delete():
     if current_user.is_demo:
         abort(403)
     username = current_user.username
+    retry = _check_rate_limit("account_del", f"{_client_ip()}:{username}", limit=10, window_seconds=300)
+    if retry:
+        return _rate_limited_response(retry)
     # Don't let the last admin delete themselves and orphan the instance.
     if current_user.is_admin and accounts.count_admins() <= 1:
         return render_template(
@@ -423,9 +439,14 @@ def api_get_doc():
 
 
 def _validate_api_tiddlers_and_config(tiddlers, config) -> None:
+    if len(tiddlers) > MAX_TIDDLER_COUNT:
+        abort(400, "too many tiddlers")
     for td in tiddlers:
         if not isinstance(td, dict):
             abort(400, "each tiddler must be an object")
+        slug = td.get("slug")
+        if slug is not None and (not isinstance(slug, str) or not _SAFE_SLUG_RE.match(slug)):
+            abort(400, "invalid tiddler slug")
         tags = td.get("tags")
         if tags is not None:
             if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):

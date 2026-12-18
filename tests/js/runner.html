@@ -396,6 +396,14 @@ function runCleanupAndTagViewChecks() {
   } finally {
     bootEl.remove();
   }
+  // 6. Macro amplification guard caps recursive <<list>> expansion.
+  const bombTiddlers = Array.from({ length: 12 }, (_, i) => ({
+    slug: `bomb-${i}`, title: `Item ${i} <<list>>`, tags: ["Bomb"],
+  }));
+  const bombHtml = wikitext.render("<<list>>", bombTiddlers);
+  check("wikitext.render caps recursive macro amplification",
+    bombHtml.length > 0 && bombHtml.length < 300_000,
+    `length=${bombHtml.length}`);
 }
 
 await runGtdCases();

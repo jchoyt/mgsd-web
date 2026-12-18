@@ -393,3 +393,79 @@ def test_users_and_docs_are_written_mode_0600():
     doc_mode = stat.S_IMODE(storage._doc_path("alice").stat().st_mode)
     assert users_mode == 0o600
     assert doc_mode == 0o600
+
+
+# --- SEC-016: defense-in-depth hardening -----------------------------------
+
+def test_api_put_requires_csrf_header(sec_client):
+    _make_member()
+    tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    assert sec_client.post(
+        "/login", data={"csrf_token": tok, "username": "alice", "password": "s3cretpassword"},
+    ).status_code == 302
+
+    index_html = sec_client.get("/").get_data(as_text=True)
+    m = re.search(r'<meta name="csrf-token" content="([^"]+)">', index_html)
+    assert m, "meta csrf-token not found in base.html"
+    api_csrf = m.group(1)
+
+    got = sec_client.get("/api/doc").get_json()
+    payload = {"rev": got["rev"], "doc": got["doc"]}
+
+    # Missing or wrong X-CSRF-Token is rejected with 400.
+    assert sec_client.put("/api/doc", json=payload).status_code == 400
+    assert sec_client.put("/api/doc", json=payload, headers={"X-CSRF-Token": "wrong"}).status_code == 400
+    # Valid X-CSRF-Token succeeds.
+    assert sec_client.put("/api/doc", json=payload, headers={"X-CSRF-Token": api_csrf}).status_code == 200
+
+
+def test_api_put_rejects_bad_slug_and_excessive_tiddler_count(auth_client, monkeypatch):
+    _make_member()
+    assert auth_client.post(
+        "/login", data={"username": "alice", "password": "s3cretpassword"},
+    ).status_code == 302
+    got = auth_client.get("/api/doc").get_json()
+
+    for bad_slug in ("../evil", "Upper", "", "a/b", "a" * 129, 123):
+        bad_doc = dict(got["doc"], tiddlers=[{"slug": bad_slug, "title": "x", "tags": []}])
+        assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": bad_doc}).status_code == 400
+
+    with monkeypatch.context() as mp:
+        mp.setattr(app_module, "MAX_TIDDLER_COUNT", 2)
+        too_many = dict(got["doc"], tiddlers=[
+            {"slug": f"t-{i}", "title": f"T{i}", "tags": []} for i in range(3)
+        ])
+        assert auth_client.put("/api/doc", json={"rev": got["rev"], "doc": too_many}).status_code == 400
+
+
+def test_account_password_and_delete_are_rate_limited(sec_client):
+    _make_member()
+    tok = _extract_csrf(sec_client.get("/login").get_data(as_text=True))
+    assert sec_client.post(
+        "/login", data={"csrf_token": tok, "username": "alice", "password": "s3cretpassword"},
+    ).status_code == 302
+    acct_tok = _extract_csrf(sec_client.get("/account").get_data(as_text=True))
+
+    for _ in range(10):
+        r = sec_client.post("/account/password", data={
+            "csrf_token": acct_tok,
+            "current_password": "wrong-password",
+            "new_password": "new-password-123",
+            "confirm_password": "new-password-123",
+        })
+        assert r.status_code == 200
+    assert sec_client.post("/account/password", data={
+        "csrf_token": acct_tok,
+        "current_password": "wrong-password",
+        "new_password": "new-password-123",
+        "confirm_password": "new-password-123",
+    }).status_code == 429
+
+    for _ in range(10):
+        r = sec_client.post("/account/delete", data={
+            "csrf_token": acct_tok, "password": "wrong-password",
+        })
+        assert r.status_code == 200
+    assert sec_client.post("/account/delete", data={
+        "csrf_token": acct_tok, "password": "wrong-password",
+    }).status_code == 429

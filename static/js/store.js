@@ -75,9 +75,12 @@ export function overwriteRev(serverRev) {
 }
 
 export async function save() {
+  const headers = { "Content-Type": "application/json" };
+  const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  if (csrfMeta && csrfMeta.content) headers["X-CSRF-Token"] = csrfMeta.content;
   const res = await fetch("/api/doc", {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ rev: state.doc.rev, doc: state.doc }),
   });
 

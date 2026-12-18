@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <!-- Palette FOUC guard — the only inline script in the app. The server can
        only render data-theme from the last *saved* palette (inject_palette,
        app.py); if a palette change hasn't been saved yet, actions.setPalette
