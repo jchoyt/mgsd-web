@@ -109,9 +109,11 @@ function _applySaveTiddler(tiddlers, fields, now) {
       }
     }
   } else {
-    slug = slugify(title);
-    const found = tiddlers.findIndex((td) => td.slug === slug);
-    pos = found === -1 ? null : found;
+    const base = slugify(title);
+    const used = new Set(tiddlers.map((td) => td.slug));
+    slug = base;
+    for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+    pos = null;
     created = now;
   }
 

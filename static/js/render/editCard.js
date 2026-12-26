@@ -21,45 +21,46 @@ export function editCardView(t, { onSave, onCancel, onClose, onMoveUp, onMoveDow
     onCancel();
   }
 
+  // Root is the actions bar + form directly, not a .river-card wrapper — the
+  // caller (app.js's buildEditCard) already creates <div class="river-card
+  // editing" data-slug=...> as the lit-html container.
   return html`
-    <div class="river-card editing" data-slug=${t.slug}>
-      <div class="tiddler-actions edit-card-actions">
-        <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
-        <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
-        <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
+    <div class="tiddler-actions edit-card-actions">
+      <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
+      <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
+      <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
+    </div>
+    <form class="editor" @submit=${submit}>
+      <input type="hidden" name="slug" value=${t.slug}>
+      <input type="hidden" name="parent" value=${t.parent}>
+      <input type="hidden" name="depends_on" value=${t.depends_on}>
+      <input type="hidden" name="due" value=${t.due}>
+      <input type="hidden" name="repeat" value=${t.repeat}>
+      <input type="hidden" name="starred" value=${t.starred ? "1" : ""}>
+
+      <input class="title-input" type="text" name="title" placeholder=${placeholder}
+             .value=${t.title} required autofocus>
+
+      <textarea class="body-input" name="body" rows="18" .value=${t.body}
+                placeholder="Write in markdown. Use [[Wikilinks]] to connect tiddlers, and &lt;&lt;macros&gt;&gt; for dynamic content."></textarea>
+
+      <div class="editor-help">
+        <strong>syntax:</strong>
+        <code>[[Title]]</code> link ·
+        <code>[[Label|Title]]</code> labeled link ·
+        <code>&lt;&lt;list tag:"x"&gt;&gt;</code> ·
+        <code>&lt;&lt;count tag:"x"&gt;&gt;</code> ·
+        <code>&lt;&lt;today&gt;&gt;</code><br>
+        Action / Project / Context / Tickler type and status live in the tags;
+        contexts, project, dependency and dates are edited on the tiddler itself.
       </div>
-      <form class="editor" @submit=${submit}>
-        <input type="hidden" name="slug" value=${t.slug}>
-        <input type="hidden" name="parent" value=${t.parent}>
-        <input type="hidden" name="depends_on" value=${t.depends_on}>
-        <input type="hidden" name="due" value=${t.due}>
-        <input type="hidden" name="repeat" value=${t.repeat}>
-        <input type="hidden" name="starred" value=${t.starred ? "1" : ""}>
 
-        <input class="title-input" type="text" name="title" placeholder=${placeholder}
-               .value=${t.title} required autofocus>
+      <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
+             .value=${t.tags.join(", ")}>
 
-        <textarea class="body-input" name="body" rows="18" .value=${t.body}
-                  placeholder="Write in markdown. Use [[Wikilinks]] to connect tiddlers, and &lt;&lt;macros&gt;&gt; for dynamic content."></textarea>
-
-        <div class="editor-help">
-          <strong>syntax:</strong>
-          <code>[[Title]]</code> link ·
-          <code>[[Label|Title]]</code> labeled link ·
-          <code>&lt;&lt;list tag:"x"&gt;&gt;</code> ·
-          <code>&lt;&lt;count tag:"x"&gt;&gt;</code> ·
-          <code>&lt;&lt;today&gt;&gt;</code><br>
-          Action / Project / Context / Tickler type and status live in the tags;
-          contexts, project, dependency and dates are edited on the tiddler itself.
-        </div>
-
-        <input class="tags-input" type="text" name="tags" placeholder="tags, comma, separated"
-               .value=${t.tags.join(", ")}>
-
-        <div class="editor-actions">
-          <button type="submit" class="primary">save</button>
-          <a href="#" class="cancel edit-cancel" @click=${cancel}>cancel</a>
-        </div>
-      </form>
-    </div>`;
+      <div class="editor-actions">
+        <button type="submit" class="primary">save</button>
+        <a href="#" class="cancel edit-cancel" @click=${cancel}>cancel</a>
+      </div>
+    </form>`;
 }

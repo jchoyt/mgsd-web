@@ -49,15 +49,16 @@
       ]
     },
     {
-      "name": "creating without a slug that slugifies to an existing tiddler's slug silently overwrites it (pre-existing behavior, reproduced faithfully rather than fixed)",
+      "name": "creating without a slug that slugifies to an existing tiddler's slug disambiguates with -2 instead of overwriting",
       "op": "saveTiddler",
       "beforeTiddlers": [
         { "slug": "foo", "title": "FOO!", "body": "original", "tags": ["Action", "Next"] }
       ],
       "input": { "title": "foo", "body": "new body", "tags": ["Action", "Waiting For"] },
-      "expectTiddlerCount": 1,
+      "expectTiddlerCount": 2,
       "expectTiddlers": [
-        { "slug": "foo", "title": "foo", "body": "new body", "tags": ["Action", "Waiting For"] }
+        { "slug": "foo", "title": "FOO!", "body": "original", "tags": ["Action", "Next"] },
+        { "slug": "foo-2", "title": "foo", "body": "new body", "tags": ["Action", "Waiting For"] }
       ]
     },
     {

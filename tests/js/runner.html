@@ -15,6 +15,7 @@ import * as actions from "/static/js/actions.js";
 import * as persistence from "/static/js/persistence.js";
 import { completedActionsView, tagView } from "/static/js/render/work.js";
 import { cleanupView } from "/static/js/render/dashboards.js";
+import { editCardView } from "/static/js/render/editCard.js";
 import { actionRow, projectRow } from "/static/js/render/macros.js";
 
 const failures = [];
@@ -449,6 +450,42 @@ function runArch008Checks() {
     `${htmlBefore} -> ${htmlAfter}`);
 }
 
+function runFeat008Checks() {
+  // 1. Multiple slug collisions disambiguate (-2, -3) in saveTiddler & saveTiddlers.
+  const baseDoc = {
+    schema: 1, username: "test", config: {}, rev: 0,
+    tiddlers: [
+      { slug: "item", title: "Item", body: "v1", tags: [] },
+      { slug: "item-2", title: "Item!", body: "v2", tags: [] },
+    ],
+  };
+  const third = doc.saveTiddler(baseDoc, { title: "ITEM?", body: "v3", tags: [] });
+  check("saveTiddler disambiguates past existing -2 suffix to -3",
+    third.tiddler.slug === "item-3" && third.doc.tiddlers.length === 3
+    && third.doc.tiddlers[0].body === "v1" && third.doc.tiddlers[1].body === "v2",
+    JSON.stringify({ slug: third.tiddler.slug, len: third.doc.tiddlers.length }));
+
+  const batch = doc.saveTiddlers(baseDoc, [
+    { title: "Item?", body: "b1", tags: [] },
+    { title: "item!!", body: "b2", tags: [] },
+  ]);
+  check("saveTiddlers disambiguates colliding slugs within the same batch",
+    deepEqual(batch.tiddlers.map((t) => t.slug), ["item-3", "item-4"]) && batch.doc.tiddlers.length === 4,
+    JSON.stringify(batch.tiddlers.map((t) => t.slug)));
+
+  // 2. editCardView renders directly into its .river-card.editing container without nesting another.
+  const host = document.createElement("div");
+  host.className = "river-card editing";
+  host.dataset.slug = "item";
+  render(editCardView(
+    { slug: "item", title: "Item", body: "hello", tags: ["Action", "Next"], parent: "", depends_on: "", due: "", repeat: "", starred: false },
+    { onSave: () => {}, onCancel: () => {}, onClose: () => {}, onMoveUp: () => {}, onMoveDown: () => {} },
+  ), host);
+  check("editCardView does not render a nested .river-card wrapper",
+    host.querySelector(".river-card") === null && host.querySelector("form.editor") !== null && host.querySelector(".edit-card-actions") !== null,
+    host.innerHTML.slice(0, 160));
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
@@ -457,6 +494,7 @@ runRowTagFilteringChecks();
 runDraftPersistenceChecks();
 runCleanupAndTagViewChecks();
 runArch008Checks();
+runFeat008Checks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =
