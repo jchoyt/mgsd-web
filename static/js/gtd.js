@@ -110,6 +110,13 @@ export function projectStatus(t) {
   return PROJECT_STATUSES.find((s) => t.tags.includes(s)) ?? null;
 }
 
+export function isClosed(t) {
+  if (isAction(t)) return actionStatus(t) === "Done";
+  if (isProject(t)) return projectStatus(t) === "Complete";
+  if (isTickler(t)) return t.tags.includes("Done");
+  return false;
+}
+
 // Directly set an Action's or Project's status tag, rather than cycling
 // through the sequence. Returns the new tag list, or null if `t` isn't an
 // Action/Project or `newStatus` isn't valid for it.

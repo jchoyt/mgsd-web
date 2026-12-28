@@ -6,15 +6,6 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 
 ---
 
-## Features & Maintenance
-
-- [x] **FEAT-008: Fix post-SPA UI & data bugs (card z-index, nested `.river-card.editing`, slug collision overwrite)** *(Medium)*
-  - Updated `.card-head` z-index selector in `style.css:217` from `.done-form`/`.star-form` to `.done-checkbox`/`.star-btn`; removed duplicate `.river-card.editing` wrapper in `editCard.js`; disambiguated colliding slugs with `-2`, `-3`, … in `doc.saveTiddler` instead of overwriting existing tiddlers. *(Tag URL encoding was completed in FEAT-011.)*
-- [ ] **FEAT-009: Clean up dead CSS/JS, duplicated helpers, and stale UI copy** *(Low)*
-  - Remove ~21 unused CSS classes in `style.css`, dead `.nav-placeholder` handler in `persistence.js`, and stale `"(Export/import is planned)"` copy in `templates/account.html:52`; deduplicate card `↑/↓/×` buttons, `gtd.isClosed(t)`, and `bumpToFutureOnNewDependency`; switch non-form status buttons to `type="button"`.
-
----
-
 ## Documentation & O&M
 
 - [ ] **DOC-001: Reconcile doc-vs-code and doc-vs-doc inconsistencies** *(Medium)*

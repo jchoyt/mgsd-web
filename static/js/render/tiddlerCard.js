@@ -12,7 +12,7 @@ import * as gtd from "../gtd.js";
 import * as doc from "../doc.js";
 import * as wikitext from "../wikitext.js";
 import * as actions from "../actions.js";
-import { closeCheckbox, starToggle, actionRow, tickerRow, projectRow, keyedRows } from "./macros.js";
+import { closeCheckbox, starToggle, actionRow, tickerRow, projectRow, keyedRows, cardControls } from "./macros.js";
 
 // Reads the CURRENT state of every gtd-widgets control from the DOM — same
 // idea as FormData(form) in the original, since these controls no longer
@@ -86,10 +86,7 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
   const currentType = isAction ? "Action" : isProject ? "Project" : isTickler ? "Tickler" : "";
   const otherTypes = gtd.TYPE_TAGS.filter((x) => currentType && x !== currentType);
 
-  const closed = isAction ? gtd.actionStatus(t) === "Done"
-    : isProject ? gtd.projectStatus(t) === "Complete"
-    : isTickler ? t.tags.includes("Done")
-    : false;
+  const closed = gtd.isClosed(t);
 
   const bodyHtml = wikitext.render(t.body, tiddlers);
 
@@ -153,9 +150,7 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
               <button type="button" @click=${() => onConvert(target)}>→ ${target}</button>
             `)}
             <button type="button" @click=${onDelete}>delete</button>
-            <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
-            <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
-            <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
+            ${cardControls(onClose, onMoveUp, onMoveDown)}
           </div>
         </header>
 

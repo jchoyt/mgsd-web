@@ -153,9 +153,7 @@ export function updateFields(slug, fields) {
       if (project && !tags.includes(project)) tags.push(project);
       if (gtd.isAction(t)) {
         const dependsOn = (fields.dependsOn || "").trim();
-        if (dependsOn && dependsOn !== t.depends_on) {
-          tags = [...tags.filter((x) => !gtd.ACTION_STATUSES.includes(x)), "Future"];
-        }
+        tags = doc.bumpToFutureOnNewDependency(tags, dependsOn, t.depends_on);
         changes.depends_on = dependsOn;
       }
       if (gtd.isTickler(t)) {

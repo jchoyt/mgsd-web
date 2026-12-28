@@ -10,15 +10,7 @@ import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
 import * as doc from "../doc.js";
 import * as actions from "../actions.js";
-import { panel, quickAdd, actionRow, projectRow, tickerRow, closeCheckbox, starToggle, keyedRows } from "./macros.js";
-
-export function closeButton(onClose, onMoveUp, onMoveDown) {
-  return html`<div class="tiddler-actions">
-    <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
-    <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
-    <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
-  </div>`;
-}
+import { panel, quickAdd, actionRow, projectRow, tickerRow, closeCheckbox, starToggle, keyedRows, closeButton } from "./macros.js";
 
 export function dashboardView(docObj, { onClose, onContextFilter, onMoveUp, onMoveDown } = {}) {
   const tiddlers = docObj.tiddlers;
@@ -208,9 +200,7 @@ export function tiddlerListView(tiddlers, { activeTag, searchQuery, onClose, onM
 
     <div class="card-grid">
       ${tiddlers.length ? tiddlers.map((t) => {
-        const closed = (gtd.isAction(t) && gtd.actionStatus(t) === "Done")
-          || (gtd.isProject(t) && gtd.projectStatus(t) === "Complete")
-          || (gtd.isTickler(t) && t.tags.includes("Done"));
+        const closed = gtd.isClosed(t);
         const excerpt = t.body.length > 140 ? `${t.body.slice(0, 140)}…` : t.body.slice(0, 140);
         return html`
           <div class="tiddler-card${closed ? " is-done" : ""}">

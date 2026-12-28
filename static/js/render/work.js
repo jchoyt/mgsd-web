@@ -5,8 +5,7 @@ import {
   byMostRecentlyChanged, completionGroups, delegatedTasks, groupByTags, hasActiveProject,
   projectReview, realmIssues, ticklerSections,
 } from "../dashboard-data.js";
-import { closeButton } from "./dashboards.js";
-import { actionRow, keyedRows, panel, projectRow, quickAdd, tickerRow } from "./macros.js";
+import { actionRow, closeButton, keyedRows, panel, projectRow, quickAdd, tickerRow } from "./macros.js";
 
 function card(title, controls, sections, { onClose, onMoveUp, onMoveDown }) {
   return html`

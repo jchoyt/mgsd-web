@@ -8,7 +8,7 @@
 
 import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
-import { panel, projectGroup, tickerRow, keyedRows } from "./macros.js";
+import { panel, projectGroup, tickerRow, keyedRows, closeButton } from "./macros.js";
 
 export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
   const tiddlers = doc.tiddlers;
@@ -30,11 +30,7 @@ export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
       <header class="page-header">
         <div class="page-title-row">
           <h1>home</h1>
-          <div class="tiddler-actions">
-            <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
-            <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
-            <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
-          </div>
+          ${closeButton(onClose, onMoveUp, onMoveDown)}
         </div>
         <p class="subtle">your working view · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>n</kbd>/<kbd>w</kbd>/<kbd>f</kbd> status · <kbd>d</kbd> done · <kbd>c</kbd> capture</p>
       </header>

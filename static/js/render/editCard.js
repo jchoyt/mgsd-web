@@ -5,6 +5,7 @@
 // swapped into this editor for title/tags/body changes.
 
 import { html } from "../../vendor/lit-html/lit-html.js";
+import { closeButton } from "./macros.js";
 
 export function editCardView(t, { onSave, onCancel, onClose, onMoveUp, onMoveDown } = {}) {
   const isProject = t.tags.includes("Project");
@@ -25,11 +26,7 @@ export function editCardView(t, { onSave, onCancel, onClose, onMoveUp, onMoveDow
   // caller (app.js's buildEditCard) already creates <div class="river-card
   // editing" data-slug=...> as the lit-html container.
   return html`
-    <div class="tiddler-actions edit-card-actions">
-      <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
-      <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
-      <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>
-    </div>
+    ${closeButton(onClose, onMoveUp, onMoveDown, "edit-card-actions")}
     <form class="editor" @submit=${submit}>
       <input type="hidden" name="slug" value=${t.slug}>
       <input type="hidden" name="parent" value=${t.parent}>

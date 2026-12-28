@@ -31,6 +31,20 @@ export function keyedRows(items, rowFn) {
   return repeat(items, (t) => t.slug, rowFn);
 }
 
+// River card move-up / move-down / close controls, shared across all card
+// headers (view cards, tiddler cards, and the inline editor).
+export function cardControls(onClose, onMoveUp, onMoveDown) {
+  return html`
+    <button type="button" class="card-move-up" title="move up" aria-label="move up" @click=${onMoveUp}>↑</button>
+    <button type="button" class="card-move-down" title="move down" aria-label="move down" @click=${onMoveDown}>↓</button>
+    <button type="button" class="card-close" title="close" aria-label="close" @click=${onClose}>×</button>`;
+}
+
+export function closeButton(onClose, onMoveUp, onMoveDown, extraClass = "") {
+  const cls = extraClass ? `tiddler-actions ${extraClass}` : "tiddler-actions";
+  return html`<div class=${cls}>${cardControls(onClose, onMoveUp, onMoveDown)}</div>`;
+}
+
 // The "close" control shared by the detail view, listing cards, and tickler
 // rows: one checkbox that marks a GTD item done/complete. Renders nothing for
 // a plain, non-GTD tiddler. `onComplete`, if given, fires only when this
@@ -39,8 +53,8 @@ export function keyedRows(items, rowFn) {
 // reschedules it rather than finishing it) — the tiddler detail view uses
 // this to close its own card once there's nothing left to look at.
 export function closeCheckbox(t, onComplete) {
+  const closed = gtd.isClosed(t);
   if (gtd.isAction(t)) {
-    const closed = gtd.actionStatus(t) === "Done";
     return html`
       <label class="done-checkbox" title=${closed ? "Reopen (mark Next)" : "Close (mark Done)"}>
         <input type="checkbox" .checked=${closed}
@@ -51,7 +65,6 @@ export function closeCheckbox(t, onComplete) {
       </label>`;
   }
   if (gtd.isProject(t)) {
-    const closed = gtd.projectStatus(t) === "Complete";
     return html`
       <label class="done-checkbox" title=${closed ? "Reopen (mark Active)" : "Close (mark Complete)"}>
         <input type="checkbox" .checked=${closed}
@@ -62,7 +75,6 @@ export function closeCheckbox(t, onComplete) {
       </label>`;
   }
   if (gtd.isTickler(t)) {
-    const closed = t.tags.includes("Done");
     const willFinish = !t.repeat || t.repeat === "Once";
     const title = closed ? "Completed" : willFinish ? "Close (mark done)" : "Complete and reschedule";
     return html`
@@ -152,7 +164,7 @@ export function actionRow(t, tiddlers, knownProjects, knownContexts, hideProject
       </label>
       <span class="status-switch">
         ${STATUS_BUTTONS.map(([code, letter, cls]) => html`
-          <button type="submit" class="status-btn ${cls}${status === code ? " active" : ""}"
+          <button type="button" class="status-btn ${cls}${status === code ? " active" : ""}"
                   title="Mark ${code}" @click=${() => actions.setStatus(t.slug, code)}>${letter}</button>
         `)}
       </span>
@@ -190,7 +202,7 @@ export function projectRow(t) {
       </label>
       <span class="status-switch">
         ${PROJECT_STATUS_BUTTONS.map(([code, letter, cls]) => html`
-          <button type="submit" class="status-btn ${cls}${status === code ? " active" : ""}"
+          <button type="button" class="status-btn ${cls}${status === code ? " active" : ""}"
                   title="Mark ${code}" @click=${() => actions.setStatus(t.slug, code)}>${letter}</button>
         `)}
       </span>

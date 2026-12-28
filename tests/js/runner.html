@@ -486,6 +486,31 @@ function runFeat008Checks() {
     host.innerHTML.slice(0, 160));
 }
 
+function runFeat009Checks() {
+  // 1. gtd.isClosed handles Action, Project, Tickler, and plain tiddlers.
+  check("gtd.isClosed classifies closed vs open items across types",
+    gtd.isClosed({ tags: ["Action", "Done"] }) === true
+    && gtd.isClosed({ tags: ["Action", "Next"] }) === false
+    && gtd.isClosed({ tags: ["Project", "Complete"] }) === true
+    && gtd.isClosed({ tags: ["Project", "Active"] }) === false
+    && gtd.isClosed({ tags: ["Tickler", "Done"] }) === true
+    && gtd.isClosed({ tags: ["Tickler"] }) === false
+    && gtd.isClosed({ tags: ["Done"] }) === false,
+    "unexpected gtd.isClosed result");
+
+  // 2. Action and project row status buttons use type="button", not type="submit".
+  const host = document.createElement("ul");
+  const tiddlers = [
+    { slug: "a1", title: "Act", tags: ["Action", "Next"], depends_on: "" },
+    { slug: "p1", title: "Proj", tags: ["Project", "Active"], parent: "" },
+  ];
+  render([actionRow(tiddlers[0], tiddlers, new Set(), new Set()), projectRow(tiddlers[1])], host);
+  const statusBtns = [...host.querySelectorAll(".status-btn")];
+  check("status-btn controls use type='button'",
+    statusBtns.length === 5 && statusBtns.every((b) => b.getAttribute("type") === "button"),
+    JSON.stringify(statusBtns.map((b) => b.getAttribute("type"))));
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
@@ -495,6 +520,7 @@ runDraftPersistenceChecks();
 runCleanupAndTagViewChecks();
 runArch008Checks();
 runFeat008Checks();
+runFeat009Checks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =
