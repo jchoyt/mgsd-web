@@ -14,6 +14,9 @@ def test_index_renders(app_client):
     res = app_client.get("/")
     assert res.status_code == 200
     assert b'href="/gtd/completed-actions"' in res.data
+    assert b'href="/gtd/tags"' in res.data
+    assert b'data-tab="tags"' not in res.data
+    assert b'id="sidebar-tags"' not in res.data
 
 
 def test_account_page_renders(app_client):

@@ -150,16 +150,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .sidebar-panel { display: none; flex-direction: column; gap: 7px; }
 .sidebar-panel.active { display: flex; }
 
-.nav-list, .tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
 .nav-list a { color: rgba(255,255,255,0.88); font-size: 12.5px; padding: 2px 5px; border-radius: 2px; display: block; line-height: 1.4; }
 .nav-list a:hover { background: rgba(255,255,255,0.12); text-decoration: none; }
 
-.tag-list a {
-  display: flex; justify-content: space-between;
-  color: rgba(255,255,255,0.88); font-size: 12px; padding: 2px 5px; border-radius: 2px; line-height: 1.35;
-}
-.tag-list a:hover, .tag-list a.active { background: rgba(255,255,255,0.12); text-decoration: none; }
-.tag-list .count { color: rgba(255,255,255,0.45); font-family: var(--font-mono); font-size: 10.5px; }
 .muted { color: rgba(255,255,255,0.45); font-size: 12px; }
 
 .quick-create { display: flex; gap: 4px; flex-wrap: wrap; }

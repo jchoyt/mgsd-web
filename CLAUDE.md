@@ -145,10 +145,10 @@ PUTting.
 - Dashboards are the "view": the GTD dashboard, next-actions-by-context,
   projects dashboard, ticklers, cleanup — all client-rendered, opened as
   river cards. A project's own card lists its actions grouped by status.
-- Sidebar is tabbed: **Work / Review / Tags** (active tab persisted in
-  sessionStorage). The **Tags** panel is document-derived — rendered
-  client-side (`renderSidebarTags` in app.js) from `doc.allTags`, live-updated
-  on every mutation via `store.onChange`.
+- Sidebar is tabbed: **Work / Review** (active tab persisted in
+  sessionStorage). Custom tag browsing and bulk removal live in **Review →
+  Manage Tags** (`/gtd/tags`), which excludes system tags and Project, Context,
+  Contact, Area, and Realm tags.
 - There is **no no-JS fallback** — that was a deliberate scope cut when the
   migration to full client-side rendering completed (see the history
   section below). `/`+hash addressing is the only way to reach a tiddler or

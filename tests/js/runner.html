@@ -14,7 +14,7 @@ import * as store from "/static/js/store.js";
 import * as actions from "/static/js/actions.js";
 import * as persistence from "/static/js/persistence.js";
 import { completedActionsView, tagView } from "/static/js/render/work.js";
-import { cleanupView } from "/static/js/render/dashboards.js";
+import { cleanupView, manageTagsView } from "/static/js/render/dashboards.js";
 import { editCardView } from "/static/js/render/editCard.js";
 import { actionRow, projectRow } from "/static/js/render/macros.js";
 
@@ -341,15 +341,25 @@ function runCleanupAndTagViewChecks() {
     deepEqual(unusedSlugs, ["ctx-unused", "area-unused"]),
     `got ${JSON.stringify(unusedSlugs)}`);
 
-  // 3. cleanupView renders unknown-date items inside Actions and lists unused/custom tags.
+  // 3. cleanupView renders unknown-date items and unused tag definitions (without Manage tags).
   const cleanupHost = document.createElement("div");
   const baseOpts = { path: "/cleanup", params: new URLSearchParams(), onClose: () => {}, onMoveUp: () => {}, onMoveDown: () => {}, onNavigate: () => {} };
   render(cleanupView({ tiddlers }, baseOpts), cleanupHost);
-  check("cleanupView queues unknown-date items and shows tag management panels",
+  check("cleanupView queues unknown-date items and unused tag definitions without Manage tags",
     cleanupHost.textContent.includes("done (date unknown)")
     && cleanupHost.textContent.includes("@OldOffice")
-    && cleanupHost.textContent.includes("#Urgent"),
-    `cleanup text missing expected sections`);
+    && !cleanupHost.textContent.includes("Manage tags"),
+    `cleanup text unexpected`);
+
+  // 3b. manageTagsView shows custom tags only, excluding system and Project/Context/Contact/Area/Realm tags.
+  const manageHost = document.createElement("div");
+  render(manageTagsView({ tiddlers }, { ...baseOpts, path: "/gtd/tags" }), manageHost);
+  check("manageTagsView lists custom tags and excludes protected relationship/system tags",
+    manageHost.textContent.includes("#Urgent")
+    && !manageHost.textContent.includes("#@Home")
+    && !manageHost.textContent.includes("#Urgent proj")
+    && !manageHost.textContent.includes("#Action"),
+    manageHost.textContent);
 
   // 4. tagView uses Action Dashboard layout + Projects/Other panels + remove tag button.
   const tagHost = document.createElement("div");
@@ -368,6 +378,12 @@ function runCleanupAndTagViewChecks() {
     !sysTagHost.textContent.includes("remove tag"),
     "unexpected remove tag button on system tag");
 
+  const ctxTagHost = document.createElement("div");
+  render(tagView({ tiddlers }, "@Home", { ...baseOpts, path: "/tag/%40Home" }), ctxTagHost);
+  check("tagView hides remove tag button for protected Context tag",
+    !ctxTagHost.textContent.includes("remove tag"),
+    "unexpected remove tag button on Context tag");
+
   // 5. actions.removeTag and actions.cleanupDeleteUnusedTagTiddlers mutate store cleanly.
   const bootEl = document.createElement("script");
   bootEl.type = "application/json";
@@ -383,6 +399,11 @@ function runCleanupAndTagViewChecks() {
     check("removeTag refuses to strip system tags",
       store.getDoc().tiddlers.some((t) => t.tags.includes("Action")),
       "system tag was stripped");
+
+    actions.removeTag("@Home"); // Context tag must be ignored
+    check("removeTag refuses to strip protected relationship tags",
+      store.getDoc().tiddlers.some((t) => t.tags.includes("@Home")),
+      "Context tag was stripped");
 
     actions.removeTag("Urgent");
     check("removeTag strips custom tag from all tiddlers",

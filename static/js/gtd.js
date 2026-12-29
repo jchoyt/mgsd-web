@@ -28,10 +28,23 @@ export const CLEANUP_DAYS = 30;
 export const REPEAT_INTERVALS = ["Once", "Daily", "Weekly", "Fortnightly", "Monthly", "Yearly"];
 export const TYPE_TAGS = ["Action", "Project", "Tickler"];
 export const TAG_DEFINITION_TYPES = ["Context", "Contact", "Area", "Realm"];
+export const PROTECTED_TAG_TYPES = ["Project", ...TAG_DEFINITION_TYPES];
 export const SYSTEM_TAGS = new Set([
   "Action", "Project", "Tickler", "Context", "Contact", "Area", "Realm", "Reference",
   ...ACTION_STATUSES, ...PROJECT_STATUSES,
 ]);
+
+// Tag names excluded from bulk removal in Manage tags and /tag/<tag>:
+// system tags plus titles of any Project, Context, Contact, Area, or Realm.
+export function protectedTags(tiddlers) {
+  const blocked = new Set(SYSTEM_TAGS);
+  for (const t of tiddlers) {
+    if (t.title && PROTECTED_TAG_TYPES.some((type) => t.tags.includes(type))) {
+      blocked.add(t.title);
+    }
+  }
+  return blocked;
+}
 
 // The starting tag set for a quick-create link (?type=Action) that didn't
 // pass an explicit ?tags= list — mirrors app.py's _new_tiddler_context().

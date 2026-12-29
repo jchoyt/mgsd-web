@@ -216,10 +216,11 @@ export function cleanupDeleteUnusedTagTiddlers() {
   });
 }
 
-// Strip a non-system tag from every tiddler that carries it.
+// Strip a custom (non-system, non-relationship) tag from every tiddler that carries it.
 export function removeTag(tag) {
   if (!tag || gtd.SYSTEM_TAGS.has(tag)) return;
   store.mutate((d) => {
+    if (gtd.protectedTags(d.tiddlers).has(tag)) return d;
     const updates = d.tiddlers
       .filter((t) => t.tags.includes(tag) || t.inactive?.tags?.includes(tag))
       .map((t) => ({

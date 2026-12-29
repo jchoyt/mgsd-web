@@ -152,7 +152,7 @@ export function tagView({ tiddlers }, tag, options) {
   if (otherList.length) sections.push(panel("Other Items", rows(otherList, titledRow)));
   if (!sections.length) sections.push(panel("Tagged Items", rows([], titledRow)));
 
-  const canRemove = !gtd.SYSTEM_TAGS.has(tag) && tagged.length > 0;
+  const canRemove = !gtd.protectedTags(tiddlers).has(tag) && tagged.length > 0;
   function onRemoveTag() {
     if (!confirm(`Remove tag “${tag}” from ${tagged.length} item${tagged.length === 1 ? "" : "s"}?`)) return;
     actions.removeTag(tag);

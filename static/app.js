@@ -5,14 +5,13 @@
  * static/js/keyboard.js; this file owns the river card stack, URL routing,
  * context filter, and sidebar wiring.
  */
-import { render, html } from "./vendor/lit-html/lit-html.js";
+import { render } from "./vendor/lit-html/lit-html.js";
 import * as store from "./js/store.js";
-import * as doc from "./js/doc.js";
 import { homeView } from "./js/render/home.js";
 import { tiddlerCardView } from "./js/render/tiddlerCard.js";
 import { editCardView } from "./js/render/editCard.js";
 import {
-  dashboardView, cleanupView, tiddlerListView, settingsView, aboutView,
+  dashboardView, cleanupView, manageTagsView, tiddlerListView, settingsView, aboutView,
 } from "./js/render/dashboards.js";
 import * as work from "./js/render/work.js";
 import * as actions from "./js/actions.js";
@@ -33,6 +32,7 @@ const WORK_VIEWS = new Map([
   ["/gtd/mankoff", work.mankoffView],
   ["/gtd/realms", work.realmsView],
   ["/gtd/quick-add", work.captureView],
+  ["/gtd/tags", manageTagsView],
   ["/cleanup", cleanupView],
 ]);
 
@@ -65,21 +65,6 @@ const WORK_VIEWS = new Map([
         row.classList.toggle("filtered-out", !show);
       });
     });
-  }
-
-  // --- sidebar tag cloud --------------------------------------------------
-
-  function renderSidebarTags() {
-    var list = document.getElementById("sidebar-tags");
-    var d = store.getDoc();
-    if (!list || !d) return;
-    var counts = doc.allTags(d.tiddlers);
-    var tags = Object.keys(counts).sort();
-    render(html`
-      ${tags.length ? tags.map(function (tag) { return html`
-        <li><a href="/tag/${encodeURIComponent(tag)}">${tag} <span class="count">${counts[tag]}</span></a></li>
-      `; }) : html`<li class="muted">no tags yet</li>`}
-    `, list);
   }
 
   // --- story river (SPA) ------------------------------------------------
@@ -499,7 +484,7 @@ const WORK_VIEWS = new Map([
     initLinkInterception();
     initSearchForm();
     if (river) {
-      store.onChange(function () { markDirty(); syncCards(); renderSidebarTags(); scheduleDemoAutosave(); });
+      store.onChange(function () { markDirty(); syncCards(); scheduleDemoAutosave(); });
       reconcile();
       window.addEventListener("popstate", function () { reconcile(); });
     }
@@ -522,7 +507,7 @@ const WORK_VIEWS = new Map([
     });
     var saved;
     try { saved = sessionStorage.getItem("sidebarTab"); } catch (e) {}
-    if (saved) activate(saved);
+    if (saved && Array.prototype.some.call(tabs, function (t) { return t.dataset.tab === saved; })) activate(saved);
   }
 
   store.init();
@@ -534,7 +519,6 @@ const WORK_VIEWS = new Map([
     closeLatestCard: closeLatestCard,
   });
   applyContextFilter();
-  renderSidebarTags();
   initSidebarTabs();
   initRiver();
   initPersistence();

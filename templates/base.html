@@ -36,7 +36,6 @@
       <nav class="sidebar-tabs" role="tablist">
         <button type="button" class="sidebar-tab active" data-tab="work">Work</button>
         <button type="button" class="sidebar-tab" data-tab="review">Review</button>
-        <button type="button" class="sidebar-tab" data-tab="tags">Tags</button>
       </nav>
 
       <div class="sidebar-panel active" data-panel="work">
@@ -70,18 +69,9 @@
           <li><a href="/gtd/review">Project Review</a></li>
           <li><a href="/gtd/completed-actions">Completed Actions</a></li>
           <li><a href="/cleanup">Cleanup</a></li>
+          <li><a href="/gtd/tags">Manage Tags</a></li>
           <li><a href="/gtd/realms">Mismatched Realms</a></li>
         </ul>
-      </div>
-
-      <div class="sidebar-panel" data-panel="tags">
-        <!-- Populated client-side from the store (renderSidebarTags in
-             app.js) — the tag cloud is document-derived, so there's nothing
-             for the server to render here anymore. Left empty (not even a
-             placeholder <li>): lit-html's render() doesn't clear
-             pre-existing markup on its first call, so anything here would
-             end up duplicated alongside the client-rendered list. -->
-        <ul class="tag-list" id="sidebar-tags"></ul>
       </div>
 
       <div class="sidebar-bottom">

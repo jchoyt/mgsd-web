@@ -74,10 +74,6 @@ export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown, params, onN
   const days = params.get("days") === "14" ? 14 : gtd.CLEANUP_DAYS;
   const grouped = gtd.groupOldCompleted(gtd.oldCompleted(tiddlers, days));
   const unusedTagItems = gtd.unusedTagTiddlers(tiddlers);
-  const tagCounts = doc.allTags(tiddlers);
-  const customTags = Object.keys(tagCounts)
-    .filter((tag) => !gtd.SYSTEM_TAGS.has(tag))
-    .sort((a, b) => a.localeCompare(b));
 
   function onDeleteAll(typeName, count) {
     return (e) => {
@@ -100,14 +96,6 @@ export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown, params, onN
       e.preventDefault();
       if (!confirm(`Delete unused tiddler “${t.title}”? This cannot be undone.`)) return;
       actions.deleteTiddler(t.slug);
-    };
-  }
-
-  function onRemoveTag(tag, count) {
-    return (e) => {
-      e.preventDefault();
-      if (!confirm(`Remove tag “${tag}” from ${count} item${count === 1 ? "" : "s"}?`)) return;
-      actions.removeTag(tag);
     };
   }
 
@@ -159,11 +147,35 @@ export function cleanupView(docObj, { onClose, onMoveUp, onMoveDown, params, onN
             </li>`) : html`<li class="muted-inline">None</li>`}
         </ul>
       </section>
+    </div>`;
+}
+
+export function manageTagsView(docObj, { onClose, onMoveUp, onMoveDown } = {}) {
+  const tiddlers = docObj.tiddlers;
+  const tagCounts = doc.allTags(tiddlers);
+  const blocked = gtd.protectedTags(tiddlers);
+  const customTags = Object.keys(tagCounts)
+    .filter((tag) => !blocked.has(tag))
+    .sort((a, b) => a.localeCompare(b));
+
+  function onRemoveTag(tag, count) {
+    return (e) => {
+      e.preventDefault();
+      if (!confirm(`Remove tag “${tag}” from ${count} item${count === 1 ? "" : "s"}?`)) return;
+      actions.removeTag(tag);
+    };
+  }
+
+  return html`
+    <div class="content-box">
+      <header class="page-header">
+        <div class="page-title-row"><h1>Manage Tags</h1>${closeButton(onClose, onMoveUp, onMoveDown)}</div>
+        <p class="subtle">Custom tags only — system tags and Project, Context, Contact, Area, and Realm tags are protected from bulk removal.</p>
+      </header>
 
       <hr class="section-divider">
       <section class="gtd-panel">
-        <h2>Manage tags</h2>
-        <p class="subtle">Remove an unwanted tag from every item that carries it.</p>
+        <h2>Custom tags</h2>
         <ul class="gtd-list">
           ${customTags.length ? customTags.map((tag) => html`
             <li class="gtd-row">
