@@ -12,6 +12,8 @@ Tracked open security, architecture, operational, and UX issues. Completed items
   - Update `.card-head` z-index selector in `style.css:217` from `.done-form`/`.star-form` to `.done-checkbox`/`.star-btn`; remove duplicate `.river-card.editing` wrapper in `editCard.js`; avoid overwriting existing tiddlers on slug collision in `doc.saveTiddler`. *(Tag URL encoding was completed in FEAT-011.)*
 - [ ] **FEAT-009: Clean up dead CSS/JS, duplicated helpers, and stale UI copy** *(Low)*
   - Remove ~21 unused CSS classes in `style.css`, dead `.nav-placeholder` handler in `persistence.js`, and stale `"(Export/import is planned)"` copy in `templates/account.html:52`; deduplicate card `↑/↓/×` buttons, `gtd.isClosed(t)`, and `bumpToFutureOnNewDependency`; switch non-form status buttons to `type="button"`.
+- [ ] **FEAT-012: Preserve metadata when switching between next action, tickler, and project** *(Defect)*
+  - Retain all metadata when an item changes between any of these three types. Show only metadata that applies to the current type, and show the previously saved values again when switching back.
 
 ---
 
