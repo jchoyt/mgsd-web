@@ -176,6 +176,10 @@ const WORK_VIEWS = new Map([
       onClose: function () { closeCard(slug); },
       onMoveUp: function () { moveCard(container, -1); },
       onMoveDown: function () { moveCard(container, 1); },
+      onConvert: function (target) {
+        actions.convertType(slug, target);
+        openTiddler(slug, { focus: true });
+      },
     }), container);
   }
 
@@ -185,6 +189,7 @@ const WORK_VIEWS = new Map([
     var card = document.createElement("div");
     card.className = "river-card";
     card.dataset.slug = slug;
+    card.tabIndex = -1;
     renderTiddlerCardInto(card, t);
     return card;
   }
@@ -413,14 +418,19 @@ const WORK_VIEWS = new Map([
     card.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
-  async function openTiddler(slug) {
+  async function openTiddler(slug, { focus = false } = {}) {
     if (!river) { location.href = "/#" + slug; return; }
-    var existing = riverCard(slug);
-    if (existing) { river.appendChild(existing); existing.scrollIntoView({ block: "start", behavior: "smooth" }); commitState(false); return; }
-    var card = buildTiddlerCard(slug);
-    if (!card) return;
-    insertCard(card);
-    commitState(true);
+    var card = riverCard(slug);
+    if (card) {
+      river.appendChild(card);
+      commitState(false);
+    } else {
+      card = buildTiddlerCard(slug);
+      if (!card) return;
+      insertCard(card);
+      commitState(true);
+    }
+    if (focus) card.focus({ preventScroll: true });
     card.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 

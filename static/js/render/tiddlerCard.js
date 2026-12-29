@@ -58,7 +58,7 @@ function relationField(t, tiddlers, type, label, single = false) {
   </div>`;
 }
 
-export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } = {}) {
+export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown, onConvert } = {}) {
   const isAction = gtd.isAction(t);
   const isProject = gtd.isProject(t);
   const isTickler = gtd.isTickler(t);
@@ -114,10 +114,6 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
     return html`<a class="panel-add" href="/new?tags=${tags}" title=${title}>+</a>`;
   }
 
-  function onConvert(target) {
-    if (!confirm(`Convert this ${currentType} to a ${target}? Saved fields for each type are kept.`)) return;
-    actions.convertType(t.slug, target);
-  }
   function onDelete() {
     if (!confirm("Delete this tiddler?")) return;
     actions.deleteTiddler(t.slug);

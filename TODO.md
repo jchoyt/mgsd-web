@@ -17,6 +17,7 @@ Tracked open security, architecture, operational, and UX issues. Completed items
 - [x] **FEAT-013: Add a quick-create button to dashboard subgroup headers**
   - On Home and all other dashboards, add a `+` beside each subgroup heading when items are grouped by subtype. Match the existing `+` on the section header. Clicking the subgroup button creates a project, next action, or tickler according to the section, with the subgroup's value already set.
   - For example, when Home groups Next Actions by project, clicking `+` beside a project's name creates a next action with that project already selected.
+  - Convert between next actions, ticklers, and projects without a confirmation dialog. Move the converted card to the bottom of the river and focus it.
 
 ---
 

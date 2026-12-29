@@ -20,7 +20,7 @@ import threading
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from pathlib import Path
 from urllib.parse import quote
@@ -135,7 +135,7 @@ def test_type_conversion_restores_metadata_after_save_and_reload(static_server, 
     make_tiddler("Office", tags=["Context"])
     make_tiddler("Sam", tags=["Contact"])
     make_tiddler("Work", tags=["Area"])
-    make_tiddler(project, tags=["Project", "Active"])
+    other = make_tiddler(project, tags=["Project", "Active"])
     make_tiddler("Confirm booking", tags=["Action", "Next"])
     item = make_tiddler("Follow up", tags=["Action", "Waiting For", "Office", "Sam", project, "Urgent", "Note"],
                         depends_on="Confirm booking", starred=True)
@@ -143,14 +143,17 @@ def test_type_conversion_restores_metadata_after_save_and_reload(static_server, 
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page()
-        open_app(page, static_server, auth_client, item.slug)
-        card = page.locator(f'.river-card[data-slug="{item.slug}"] article')
+        open_app(page, static_server, auth_client, f"{item.slug};{other.slug}")
+        river_card = page.locator(f'#river > .river-card[data-slug="{item.slug}"]')
+        card = river_card.locator("article")
         tags = card.locator(".tiddler-tags-line")
 
         def convert(kind):
-            page.once("dialog", lambda dialog: dialog.accept())
             card.get_by_role("button", name=f"→ {kind}", exact=True).click()
+            expect(river_card).to_be_focused()
+            expect(page.locator("#river > .river-card").last).to_have_attribute("data-slug", item.slug)
 
+        expect(page.locator("#river > .river-card").last).to_have_attribute("data-slug", other.slug)
         convert("Tickler")
         assert card.locator('[name="project"]').input_value() == project
         assert card.get_by_role("checkbox", name="Sam").is_checked()
