@@ -29,7 +29,8 @@ the owner account, the demo seed, and the `claude-test` sandbox (see CLAUDE.md).
 helpers), `test_api.py` (the `GET`/`PUT /api/doc` routes and the inlined boot
 doc), `test_app.py` (what's left of the Flask shell — the legacy routes are
 gone, not just locked), `test_auth.py` (login gate, register, account
-deletion, demo, admin), `test_accounts.py`, `test_migrate.py`, and
+deletion, demo, admin), `test_accounts.py`, `test_migrate.py`,
+`test_security.py`, `test_import_tiddlywiki.py`, and
 `test_js.py` — which drives `tests/js/runner.html` in headless Chromium
 (via Playwright) to check `static/js/gtd.js`/`doc.js`/`wikitext.js` against
 the shared fixtures in `tests/cases/*.json`. That's the *only* remaining
@@ -63,8 +64,8 @@ starts from an empty document with nothing on disk.
 ## How it's organized
 
 The server is a thin, stateless-per-request shell now; almost everything that
-used to be a Flask route is a client-side render (see CLAUDE.md's "In progress:
-SPA story river" section for the history of that migration):
+used to be a Flask route is a client-side render (see CLAUDE.md's "How the SPA
+migration went (history)" section for the history of that migration):
 
 - **`storage.py`** — persistence only. All of a user's content lives in **one
   JSON document**, `content/<username>.json`: every tiddler plus a `config`
@@ -111,18 +112,20 @@ creation, and used as the URL key (well, hash key now — see below).
 The whole app is a **story river SPA**: `/` is the only page, and it fills
 itself in client-side from an inlined boot doc plus the URL hash (e.g.
 `/#some-slug` or `/#~%2Fgtd` for a dashboard). Clicking a tiddler or a
-dashboard link opens it as a card at the top of the river; the open set lives
+dashboard link appends it as a card at the bottom of the river; the open set lives
 in the hash so reload/back/forward all work. There's no no-JS fallback and no
-separate view/edit pages — see CLAUDE.md's SPA section for the full
-architecture and the phase-by-phase history of how it got here.
+separate view/edit pages — see CLAUDE.md's "How the SPA migration went (history)"
+section for the full architecture and the phase-by-phase history of how it got here.
 
 ## Conventions & gotchas
 
 - The client store is the sole writer — see `static/js/actions.js`. Don't add
   a new mutation path that bypasses `store.mutate()`.
-- `account.html`/`admin.html` are still real server-rendered pages (opened as
-  river view cards via a fetch-and-lift fallback, or reachable directly) —
-  auth/account/admin are out of scope for the client-side migration.
+- `account.html` and `admin.html` are still real server-rendered pages:
+  `/account` can open as a river view card via an allowlisted same-origin
+  fetch-and-lift fallback (or directly), while `/admin` deliberately navigates
+  full-page outside the river — auth/account/admin are out of scope for the
+  client-side migration.
 - `PUT /api/doc` round-trips every tiddler through `storage.Tiddler` /
   `_tiddler_from_dict`, so a malformed or hand-edited client payload can't
   corrupt the stored document.

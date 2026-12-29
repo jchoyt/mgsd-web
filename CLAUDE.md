@@ -27,11 +27,12 @@ of a completed migration away from an earlier server-rendered design — see
   `FLASK_SECRET_KEY` in the env for any real deployment (a dev fallback keeps
   local runs working).
 - For automated/preview testing, sign in as `claude-test` (a member sandbox) so you
-  never touch real or demo data; or use `/demo` (no login needed).
+  never touch real or demo data; or click **Try the demo** on `/login` (`POST /demo` —
+  no login needed, `GET /demo` returns 405).
 - The server is stateless per request now (no in-memory working copy — see
-  storage.py below), but production still runs **one gunicorn worker** on
-  purpose: the `rev` compare-and-swap is guarded by a process-local
-  `threading.Lock`, so >1 worker can silently lose a save. See DEPLOY.md.
+  storage.py below), but production still runs **one gunicorn worker** (`-w 1 --threads 4`) on
+  purpose: the `rev` compare-and-swap and `accounts.py` registry writes are guarded by
+  process-local `threading.Lock`s, so >1 worker can silently lose a save. See DEPLOY.md.
 
 ## Architecture
 
@@ -76,7 +77,7 @@ of a completed migration away from an earlier server-rendered design — see
   (`static/js/actions.js`) goes straight into `store.mutate()` — no server
   round-trip for the mutation itself. `store.save()` (`PUT /api/doc`) is the
   only thing that touches disk, wired to the sidebar Save button and to
-  logout (`static/app.js`'s `initSaveButton`/`initLogout`).
+  logout (`static/js/persistence.js`'s `initPersistence`).
 - **`static/js/actions.js`** — one function per mutation (`setStatus`,
   `toggleStar`, `convertType`, `deleteTiddler`, `saveTiddler`,
   `updateFields`, `quickAdd`, `cleanupDelete`, `setPalette`), each calling
@@ -131,8 +132,9 @@ PUTting.
 
 - **No standalone view mode.** Clicking any tiddler opens its **view card**
   (`tiddlerCard.js`), which renders the body *and* hosts editable GTD field
-  widgets that autosave on change (`actions.updateFields`) — no separate save
-  step, just a brief "saved ✓" toast.
+  widgets that update the client store immediately on change (`actions.updateFields`,
+  no separate form-submit step; persisted to disk when the user clicks the sidebar
+  Save button, which flashes `"saved ✓"`).
 - **Edit** (`editCard.js`, swapped in place via a card's "edit" link) is a
   **vanilla editor** for existing tiddlers — title, raw tags, body — identical
   for every type, with GTD-only fields preserved as hidden inputs and an
@@ -161,7 +163,8 @@ validation, the account/document lifecycle helpers), `test_api.py` (the
 escaping), `test_app.py` (what's left of the Flask shell — asserts the
 legacy GTD routes are gone, not just locked), `test_auth.py` (login gate,
 register, account deletion, demo, admin), `test_accounts.py`,
-`test_migrate.py`, and `test_js.py` (drives `tests/js/runner.html` in
+`test_migrate.py`, `test_security.py`, `test_import_tiddlywiki.py`, and
+`test_js.py` (drives `tests/js/runner.html` in
 headless Chromium via Playwright, checking `gtd.js`/`doc.js`/`wikitext.js`
 against the shared fixtures in `tests/cases/*.json` — the only coverage left
 for that logic).
@@ -186,8 +189,8 @@ with behavior changes. See [README-DEV.md](README-DEV.md) for more.
 - **`PUT /api/doc` is the only disk write**, and it's a full compare-and-swap
   of the whole document (`rev` must match, or 409 with the server's current
   doc). Wired to the sidebar Save button and to logout
-  (`store.save()`/`attemptSave()` in app.js) — a demo account also
-  autosaves on a debounce (no visible Save button for it).
+  (`store.save()`/`attemptSave()` in `static/js/persistence.js`) — a demo account also
+  autosaves on a 2-second debounce (no visible Save button for it).
 - **Save conflict UX**: a 409 offers three choices via a native `prompt()`
   (this app has no custom modal UI) — `reload` (discard local, take
   theirs), `overwrite` (force local over theirs, via
@@ -217,9 +220,10 @@ with behavior changes. See [README-DEV.md](README-DEV.md) for more.
   automatically; only add to `PUBLIC_ENDPOINTS` if it must be reachable logged-out.
   `before_request` also `touch_doc()`s a demo user's file on every request
   (not just writes) so `sweep_demo`'s idle-TTL doesn't sweep an active-but-
-  reading demo session mid-use. **Demo** accounts are disposable: created by
-  `/demo` from `demo-seed`, autosaved on a debounce (no Save button), deleted
-  on logout or by `sweep_demo`'s idle-TTL on the next `/demo` visit.
+  reading demo session mid-use. **Demo** accounts are disposable: created via
+  `POST /demo` (the **Try the demo** button on `/login`; `GET /demo` returns 405)
+  from `demo-seed`, autosaved on a 2-second debounce (no Save button), deleted
+  on logout or by `sweep_demo`'s idle-TTL on the next `POST /demo` visit.
 - **Admin page** (`/admin` → `/admin/users`): a single full page, deliberately
   outside the SPA river (not in app.js's link-interception list) — the user
   called this out explicitly, it's fine for an infrequent admin screen to just
@@ -244,21 +248,24 @@ with behavior changes. See [README-DEV.md](README-DEV.md) for more.
 
 ## Not built yet / open threads
 
-- Autosave currently only on the tiddler view widgets and the dashboard
-  quick-add boxes; the vanilla editor and settings' account-delete flow keep
+- Immediate client-store updates happen on tiddler view widgets and dashboard
+  quick-add boxes (persisted to disk via the sidebar Save button, with
+  `localStorage` draft backup); the vanilla editor and account-delete flow keep
   explicit buttons.
 - Multi-user auth is **done** (accounts, login/registration, self-service
   account deletion, ephemeral demo, an **admin "manage all users" page** at
   `/admin`). Hosting/deployment still needs a real `FLASK_SECRET_KEY` in any
   real deployment. The server is stateless-per-request, but **gunicorn is
-  pinned to `-w 1`**: `put_doc_for_api`'s rev compare-and-swap is only atomic
-  within one process, so concurrent same-user saves across workers can lose
-  one silently. Raising `-w` needs an `fcntl.flock` on a sidecar lockfile
-  around load-compare-save first; scaling across *hosts* would need a real
-  document store with conditional writes.
+  pinned to `-w 1 --threads 4`**: `put_doc_for_api`'s rev compare-and-swap and
+  `accounts.py`'s user-registry writes are only atomic within one process, so
+  concurrent saves across workers can lose one silently. Raising `-w` needs an
+  `fcntl.flock` on a sidecar lockfile around load-compare-save in both modules
+  first; scaling across *hosts* would need a real document store with conditional
+  writes.
 - **Import of account data** — export is a client-side Blob download of the
-  live store (`account.html`'s "Download my data" button, wired in app.js's
-  `initAccountExport`/`downloadDocBlob`). Re-upload/import is still open.
+  live store (`account.html`'s "Download my data" button, wired in
+  `static/js/persistence.js`'s `initPersistence`/`downloadDocBlob`). Re-upload/import
+  is still open.
 - **Two tabs open at once**: accepted as-is for now — a stale write in one
   tab surfaces as the save-conflict prompt described above; there's no
   `BroadcastChannel` cross-tab warning.

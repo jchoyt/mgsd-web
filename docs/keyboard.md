@@ -13,20 +13,20 @@ highlights the current row.
 | `k` / `↑` | Move the cursor up a row |
 | `n` / `w` / `f` | Set the cursored **action** to Next / Waiting For / Future |
 | `a` / `s` | Set the cursored **project** to Active / Someday/Maybe |
-| `d` | Toggle the cursored item **done** |
+| `d` / `x` | Toggle the cursored item **done** |
 | `o` / `Enter` | **Open** the cursored tiddler as a card in the river |
 | `e` | **Edit** the cursored tiddler |
 | `c` | Jump to the **capture** (quick-add) box |
 | `/` | Jump to **search** |
-| `Esc` | Close the **top** card in the river (or leave a text field) |
+| `Esc` | Close the **most recently opened (bottom)** card in the river (or leave a text field) |
 
 The letter keys are ignored while you're typing in a field, so they never get in
 the way of writing.
 
 ## Working with the river
 
-- **Cards open at the top** of the stack. The most recent thing you opened is
-  always on top.
+- **Cards open at the bottom** of the river (and scroll into view). Use the
+  **↑ / ↓** buttons on any card header to reorder the stack.
 - **Reload** re-opens whatever you had open — your stack survives a refresh.
 - The **back / forward** buttons step through what you opened and closed, so Back
   is a handy "close the last thing" / "undo close."

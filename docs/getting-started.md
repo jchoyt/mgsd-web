@@ -17,20 +17,22 @@ It's a local app you run on your own machine:
 ```
 python -m venv venv
 venv/bin/pip install -r requirements.txt
+venv/bin/python migrate_multiuser.py   # once: creates owner account & demo seed
 venv/bin/python app.py
 ```
 
-Then open **http://localhost:5000** in your browser.
+Then open **http://localhost:5000** in your browser and sign in (or click **Try the demo** on the login page). See [LOCAL.md](../LOCAL.md) for full local setup options.
 
 ## The story river — how the screen works
 
 The app doesn't work like a normal website where every click loads a new page.
 Instead it behaves like a **story river**:
 
-- **Clicking a link opens that tiddler as a card at the top of a stack**, pushing
-  the ones already open down the page. Nothing navigates away.
-- **Each card has a × (top-right) to close it.** Opening something already open
-  just brings it back to the top — no duplicates.
+- **Clicking a link appends that tiddler as a card at the bottom of the river**
+  and scrolls to it. Nothing navigates away.
+- **Each card has ↑ / ↓ buttons to reorder it and a × (top-right) to close it.**
+  Opening something already open moves it to the bottom and scrolls to it — no
+  duplicates.
 - Your open cards live in the browser's address bar, so **reload keeps them**, the
   **back/forward buttons** step through what you opened, and you can **bookmark or
   share** a URL to reopen the same set of cards.
@@ -42,18 +44,25 @@ tiddler, a row on a dashboard, a backlink, or a recent-item on the home screen.
 
 When a tiddler is open as a card you see its **rendered body** (formatted
 Markdown, clickable links) plus, if it's a GTD item, a set of **editable fields**
-(contexts, project, dates, and so on). Those fields **save the instant you change
-them** — a small "saved ✓" appears bottom-right. There is no save button for them.
+(contexts, project, dates, and so on). Changing those fields updates your
+working copy in the browser immediately without an extra form-submit step.
 
 To change the **title, tags, or body text**, click **edit** in the card's top-right.
-The card turns into a plain editor in place; **save** returns it to the rendered
-view, **cancel** discards. (This one *does* have a save button.)
+The card turns into a plain editor in place; **save** applies the edit to your
+working copy (briefly flashing "saved ✓") and returns to the rendered view, and
+**cancel** discards.
+
+To persist your changes to the server, click **save** at the bottom of the
+sidebar (it highlights whenever you have unsaved changes, and flashes "saved ✓"
+once written to disk). Demo accounts autosave to the server automatically after
+a short pause.
 
 ## Creating a tiddler
 
-- **+ new tiddler** in the sidebar (Work tab) opens a blank editor.
-- The **+ action / + project / + tickler** buttons create a GTD item pre-tagged
-  for you.
+- **+ new tiddler** in the sidebar (Work tab) prompts for a title, creates the
+  tiddler immediately, and opens its card in the river.
+- The **+ action / + project / + tickler** buttons (and each dashboard panel's
+  **+** button) work the same way, pre-tagging the new item for you.
 - The **quick-add** box at the top of each dashboard panel: type a title, press
   Enter, and it's created in that panel's category. Keep typing to add several in
   a row.
@@ -68,8 +77,9 @@ The body is **Markdown**, so `**bold**`, `# headings`, `- lists`, and
 
 - **Wikilinks** connect tiddlers: `[[Paint the fence]]` links to the tiddler with
   that title (creating the connection even before that tiddler exists). Use
-  `[[shown text|Actual Title]]` to show different link text. Every tiddler shows a
-  **"linked from"** list of the tiddlers that point at it.
+  `[[shown text|Actual Title]]` to show different link text. Plain (non-GTD)
+  tiddlers show a **"linked from"** list of the tiddlers that point at them
+  (omitted on Action, Project, and Tickler cards to keep GTD cards focused).
 - **Tags** classify a tiddler (comma-separated in the editor). Tags are also how
   the GTD system marks an item's type and status — see [the GTD guide](gtd.md).
 - **Macros** insert dynamic content:

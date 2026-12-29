@@ -13,10 +13,11 @@ It runs locally:
 ```
 python -m venv venv
 venv/bin/pip install -r requirements.txt
+venv/bin/python migrate_multiuser.py   # once: creates owner account & demo seed
 venv/bin/python app.py
 ```
 
-Then open **http://localhost:5000**.
+Then open **http://localhost:5000** and sign in (or click **Try the demo** on the login page). See [LOCAL.md](LOCAL.md) for detailed local setup instructions.
 
 ## What it can do
 

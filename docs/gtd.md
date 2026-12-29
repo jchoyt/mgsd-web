@@ -8,8 +8,9 @@ action; add a `Next` tag and it's a next action. Nothing separate to learn about
 storage — it's all tiddlers and tags.
 
 You rarely have to type these tags by hand. When you open an item as a card, the
-right **dropdowns and checkboxes** appear and set the tags for you (and they save
-the moment you change them).
+right **dropdowns and checkboxes** appear and update the tags in your working
+copy as soon as you change them (click **save** in the sidebar to write changes
+to the server).
 
 ## The four types
 
@@ -40,30 +41,30 @@ A context is a tiddler tagged `Context` — its **title** becomes the context na
 (e.g. a tiddler titled "Home" tagged `Context` creates the **@Home** context).
 
 Once a context exists, every Action's card shows a **checkbox for it**. Tick it to
-file the action under that context. On the [Actions view](dashboards.md) actions
-are **grouped by context**, so you can see everything you can do @Phone in one
-place. On a tiddler's card, contexts show as **@name** chips.
+file the action under that context. On the [Action Dashboard](dashboards.md),
+actions can be **grouped by context**, so you can see everything you can do
+@Phone in one place.
 
 ## Projects and sub-projects
 
 Assign an Action (or Tickler) to a Project with the **project** dropdown on its
-card. The project chip then appears on the item.
+card.
 
 A Project can itself belong to a **parent project** — pick it from the **parent
 project** dropdown on the project's card. Sub-projects display as
 **`Parent::Child`**, so an alphabetical sort keeps them grouped under their parent.
 
-**Opening a Project's card** lists all the actions assigned to it, **grouped by
-status** (Next / Waiting For / Future / Done), so a project is also a mini
-dashboard for its own work.
+**Opening a Project's card** lists its open actions **grouped by status**
+(Next / Waiting For / Future — completed `Done` actions are excluded), along
+with its open sub-projects and open ticklers, so a project is also a mini
+dashboard for its own active work.
 
 ## Dependent actions
 
 An action can wait on another one. On an action's card, set **depends on** to the
 action it follows. Doing so **moves it to Future** once (so it drops out of your
 Next list until you're ready) — but it's *not* enforced afterward: you can move it
-back to Next whenever you like, even if the other action isn't done. On the card,
-the dependency shows as **⊘ after: <that action>**, which you can click to open.
+back to Next whenever you like, even if the other action isn't done.
 
 ## Ticklers
 
