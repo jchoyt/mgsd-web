@@ -441,8 +441,8 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
   color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.03em;
   margin: 0 0 2px; display: flex; align-items: center; gap: 6px;
 }
-.proj-group-head a { color: var(--ink-soft); }
-.proj-group-head a:hover { color: var(--accent); }
+.proj-group-head a:not(.panel-add) { color: var(--ink-soft); }
+.proj-group-head a:not(.panel-add):hover { color: var(--accent); }
 
 /* a dashboard/list's sections — plain sections inside .content-box, separated
    by .section-divider in the template rather than each being its own box */
@@ -594,12 +594,12 @@ a.tag:hover { text-decoration: none; opacity: 0.8; }
 
 .sidebar-bottom { margin-top: auto; padding-top: 8px; }
 
-.sidebar-save {
+.sidebar-save, .sidebar-download {
   display: block; width: 100%; text-align: left; padding: 0; margin: 0 0 4px; cursor: pointer;
   background: none; border: none;
   color: rgba(255,255,255,0.7); font-family: var(--font-mono); font-size: 11px;
 }
-.sidebar-save:hover { color: #fff; }
+.sidebar-save:hover, .sidebar-download:hover { color: #fff; }
 /* Dirty state: unsaved in-memory changes. The dot draws the eye to Save. */
 .sidebar-save.has-changes { color: #fff; }
 .sidebar-save.has-changes::after { content: " ●"; color: var(--rust); font-size: 9px; }

@@ -217,32 +217,41 @@ export function projectRow(t) {
 // A dashboard section: the titled <h2> (optional "+" new-item link and "view
 // all" link) wrapping whatever body is passed. One place owns the panel
 // chrome so a new view just supplies a title and a body.
-export function panel(title, body, { addTags = null, addTitle = null, viewAll = null, alert = false } = {}) {
+export function panel(title, body, { addTags = null, addTitle = null, addOptions, viewAll = null, alert = false } = {}) {
   return html`
     <section class="gtd-panel${alert ? " gtd-panel-alert" : ""}">
       <h2>${title}
-        ${addTags ? html` <a class="panel-add" href="/new?tags=${encodeURIComponent(addTags)}" title=${addTitle || `new ${title}`}>+</a>` : ""}
+        ${addTags ? panelAdd(addTags, addTitle || `new ${title}`, addOptions) : ""}
         ${viewAll ? html` <a class="panel-link" href=${viewAll}>view all</a>` : ""}
       </h2>
       ${body}
     </section>`;
 }
 
-// Render actions bucketed by project (from gtd.groupActionsByProject): a
-// small project subheading over each group's rows. hideProject (passed
-// through to actionRow) drops the row's [P] indicator since the subheading
-// already names the project.
-export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, emptyMsg = "nothing here") {
-  const entries = Object.entries(grouped);
-  if (!entries.length) {
+export function panelAdd(tags, title, { parent, starred } = {}) {
+  const params = new URLSearchParams();
+  if (Array.isArray(tags)) {
+    for (const tag of tags) params.append("tag", tag);
+  } else {
+    params.set("tags", tags);
+  }
+  if (parent) params.set("parent", parent);
+  if (starred) params.set("starred", "1");
+  return html`<a class="panel-add" href=${`/new?${params}`} title=${title} aria-label=${title}>+</a>`;
+}
+
+// Each project gets a subheading, so the action rows can omit the [P] indicator.
+export function projectGroup(grouped, tiddlers, knownProjects, knownContexts, emptyMsg, status) {
+  if (!grouped.length) {
     return html`<ul class="gtd-list"><li class="muted-inline">${emptyMsg}</li></ul>`;
   }
-  return entries.map(([project, items]) => html`
+  return grouped.map(([project, items]) => html`
     <div class="proj-group">
       <h3 class="proj-group-head">
-        ${project !== "No project"
-          ? html`<a href="/tiddler/${doc.slugForTitle(tiddlers, project)}">${project}</a>`
-          : html`<span class="proj-none">${project}</span>`}
+        ${project !== null
+          ? html`<a href="/tiddler/${doc.slugForTitle(tiddlers, project)}">${project}</a>
+              ${panelAdd(["Action", status, project], `New ${status.toLowerCase()} action for ${project}`)}`
+          : html`<span class="proj-none">No project</span>`}
       </h3>
       <ul class="gtd-list">
         ${keyedRows(items, (t) => actionRow(t, tiddlers, knownProjects, knownContexts, true))}

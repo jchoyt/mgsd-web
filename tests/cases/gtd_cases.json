@@ -20,13 +20,13 @@
       "name": "convertType action to project",
       "fn": "convertType",
       "args": [{ "tags": ["Action", "Next", "Home"], "completed": "", "parent": "", "depends_on": "", "due": "", "repeat": "" }, "Project"],
-      "expect": { "tags": ["Home", "Project", "Active"], "completed": "", "parent": "", "depends_on": "", "due": "", "repeat": "" }
+      "expect": { "tags": ["Home", "Project", "Active"], "completed": "", "inactive": { "tags": [], "statuses": { "Action": { "tags": ["Next"], "completed": "" } } } }
     },
     {
-      "name": "convertType project to tickler, was complete so completed clears",
+      "name": "convertType parks the project's completion date while it is a tickler",
       "fn": "convertType",
       "args": [{ "tags": ["Project", "Complete", "Work"], "completed": "2026-01-01", "parent": "Some Parent", "depends_on": "", "due": "", "repeat": "" }, "Tickler"],
-      "expect": { "tags": ["Work", "Tickler"], "completed": "", "parent": "", "depends_on": "", "due": "", "repeat": "" }
+      "expect": { "tags": ["Work", "Tickler"], "completed": "", "inactive": { "tags": [], "statuses": { "Project": { "tags": ["Complete"], "completed": "2026-01-01" } } } }
     },
     {
       "name": "convertType unknown type returns null",

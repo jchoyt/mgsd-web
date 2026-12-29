@@ -1,10 +1,11 @@
 import * as gtd from "./gtd.js";
 
-export function groupByTags(items, names) {
+export function groupByTags(items, names, { firstOnly = false } = {}) {
   const groups = new Map();
   for (const item of items) {
     const tags = item.tags.filter((tag) => names.has(tag));
-    for (const tag of new Set(tags.length ? tags : [null])) {
+    const groupTags = tags.length ? (firstOnly ? tags.slice(0, 1) : tags) : [null];
+    for (const tag of new Set(groupTags)) {
       if (!groups.has(tag)) groups.set(tag, []);
       groups.get(tag).push(item);
     }

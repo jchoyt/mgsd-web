@@ -5,7 +5,7 @@ import {
   byMostRecentlyChanged, completionGroups, delegatedTasks, groupByTags, hasActiveProject,
   projectReview, realmIssues, ticklerSections,
 } from "../dashboard-data.js";
-import { actionRow, closeButton, keyedRows, panel, projectRow, quickAdd, tickerRow } from "./macros.js";
+import { actionRow, closeButton, keyedRows, panel, panelAdd, projectRow, quickAdd, tickerRow } from "./macros.js";
 
 function card(title, controls, sections, { onClose, onMoveUp, onMoveDown }) {
   return html`
@@ -55,22 +55,27 @@ function titledRow(t, detail = "") {
   </li>`;
 }
 
-function groupedRows(items, row, groups, byTitle, unassigned) {
+function groupedRows(items, row, groups, byTitle, unassigned, addItem) {
   if (!groups || !groups.length) return rows(items, row);
   return groups.map(([label, group]) => {
     const target = byTitle?.get(label);
     return html`<div class="proj-group">
-      <h3 class="proj-group-head">${target ? html`<a href="/tiddler/${target.slug}">${label}</a>` : label ?? unassigned}</h3>
+      <h3 class="proj-group-head">
+        ${target ? html`<a href="/tiddler/${target.slug}">${label}</a>` : label ?? unassigned}
+        ${target && addItem ? addItem(label) : ""}
+      </h3>
       ${rows(group, row)}
     </div>`;
   });
 }
 
-function groupFor(tiddlers, items, type, row) {
+function groupFor(tiddlers, items, type, row, addTags, addOptions) {
   if (type === "flat") return rows(items, row);
   const matching = tiddlers.filter((t) => t.tags.includes(type));
   const titles = new Map(matching.map((t) => [t.title, t]));
-  return groupedRows(items, row, groupByTags(items, titles), titles, `No ${type.toLowerCase()}`);
+  const addItem = addTags && ((label) => panelAdd([...addTags, label],
+    `New ${addTags[0].toLowerCase()} for ${label}`, addOptions));
+  return groupedRows(items, row, groupByTags(items, titles), titles, `No ${type.toLowerCase()}`, addItem);
 }
 
 function actionRows(tiddlers) {
@@ -97,13 +102,14 @@ export function actionsView({ tiddlers }, options) {
     const items = actionList.filter((t) => gtd.actionStatus(t) === status);
     const tags = `Action,${status}`;
     const groups = status === "Done" && group === "flat"
-      ? groupedRows(items, action, completionGroups(items)) : groupFor(tiddlers, items, group, action);
+      ? groupedRows(items, action, completionGroups(items))
+      : groupFor(tiddlers, items, group, action, ["Action", status]);
     return panel(labels[status], html`${status === "Done" ? "" : quickAdd(tags, status)}${groups}`,
       { addTags: status === "Done" ? null : tags });
   });
   if (filter === "all") {
     const unclassified = actionList.filter((t) => !gtd.actionStatus(t));
-    if (unclassified.length) sections.push(panel("No status", groupFor(tiddlers, unclassified, group, action)));
+    if (unclassified.length) sections.push(panel("No status", groupFor(tiddlers, unclassified, group, action, ["Action"])));
   }
   return card("Action Dashboard", html`
     ${select(options, "Show", "status", filter, ACTION_FILTERS)}
@@ -132,12 +138,13 @@ export function tagView({ tiddlers }, tag, options) {
       const items = actionList.filter((t) => gtd.actionStatus(t) === status);
       if (!items.length && filter === "all") continue;
       const groups = status === "Done" && group === "flat"
-        ? groupedRows(items, action, completionGroups(items)) : groupFor(tiddlers, items, group, action);
+        ? groupedRows(items, action, completionGroups(items))
+        : groupFor(tiddlers, items, group, action, ["Action", status, tag]);
       sections.push(panel(labels[status], groups));
     }
     if (filter === "all") {
       const unclassified = actionList.filter((t) => !gtd.actionStatus(t));
-      if (unclassified.length) sections.push(panel("No status", groupFor(tiddlers, unclassified, group, action)));
+      if (unclassified.length) sections.push(panel("No status", groupFor(tiddlers, unclassified, group, action, ["Action", tag])));
     }
   }
   if (projectList.length) sections.push(panel("Projects", rows(projectList, projectRow)));
@@ -167,7 +174,8 @@ export function urgentView({ tiddlers }, options) {
   return card("Urgent by Project", null, ["Next", "Waiting For", "Future"].map((status) => {
     const items = urgent.filter((t) => gtd.actionStatus(t) === status);
     const tags = `Action,${status},Urgent`;
-    return panel(status, html`${quickAdd(tags, status)}${groupFor(tiddlers, items, "Project", row)}`, { addTags: tags });
+    return panel(status, html`${quickAdd(tags, status)}${groupFor(tiddlers, items, "Project", row, ["Action", status, "Urgent"])}`,
+      { addTags: tags });
   }), options);
 }
 
@@ -182,7 +190,7 @@ export function starredView({ tiddlers }, options) {
   const activeProjects = new Map(gtd.projects(tiddlers).map((t) => [t.title, t]));
   const sections = mode === "next" ? [
     panel("Starred Next Actions", groupFor(tiddlers, starredActions.filter((t) => gtd.actionStatus(t) === "Next"
-      && hasActiveProject(t, activeProjects)), "Context", action)),
+      && hasActiveProject(t, activeProjects)), "Context", action, ["Action", "Next"], { starred: true })),
     panel("Starred Ticklers Requiring Action", rows(ticklers.due, tickerRow)),
   ] : [
     panel("Starred Actions", rows(starredActions.filter((t) => gtd.actionStatus(t) !== "Done"), action)),
@@ -205,10 +213,14 @@ export function projectsView({ tiddlers }, options) {
   const byProject = new Map(gtd.projects(tiddlers).map((t) => [t.title, t]));
   const sections = group === "subprojects" ? [...byProject].flatMap(([title, project]) => {
     const children = items.filter((t) => t.parent === title);
-    return children.length ? [panel(html`<a href="/tiddler/${project.slug}">${title}</a>`, rows(children, projectRow))] : [];
+    return children.length ? [panel(html`<a href="/tiddler/${project.slug}">${title}</a>`, rows(children, projectRow), {
+      addTags: ["Project", status === "all" ? "Active" : status],
+      addTitle: `New subproject for ${title}`,
+      addOptions: { parent: title },
+    })] : [];
   }) : gtd.PROJECT_STATUSES.filter((kind) => status === "all" || kind === status).map((kind) => {
     const matching = items.filter((t) => gtd.projectStatus(t) === kind);
-    const content = group === "area" ? groupFor(tiddlers, matching, "Area", projectRow)
+    const content = group === "area" ? groupFor(tiddlers, matching, "Area", projectRow, ["Project", kind])
       : kind === "Complete" ? groupedRows(matching, projectRow, completionGroups(matching)) : rows(matching, projectRow);
     const tags = `Project,${kind}`;
     return panel(kind, html`${kind === "Complete" ? "" : quickAdd(tags, kind)}${content}`,
@@ -234,7 +246,7 @@ export function reviewView({ tiddlers }, options) {
       ${rows(review.stalled, projectRow)}
     `),
     panel("Someday/Maybe Projects With No Tickler", rows(review.someday, projectRow)),
-    panel("Future Actions Without a Project", groupFor(tiddlers, review.standalone, "Context", actionRows(tiddlers))),
+    panel("Future Actions Without a Project", groupFor(tiddlers, review.standalone, "Context", actionRows(tiddlers), ["Action", "Future"])),
   ], options);
 }
 
@@ -252,13 +264,14 @@ export function ticklersView({ tiddlers }, options) {
   const ticklers = ticklerSections(tiddlers);
   const sections = [
     ["Due Now", ticklers.due], ["Next 7 Days", ticklers.week], ["Later", ticklers.later],
-    ["Unscheduled", ticklers.unscheduled], ["Completed", ticklers.completed],
+    ["Unscheduled", ticklers.unscheduled], ["Completed", ticklers.completed, "Done"],
   ];
   return card("Ticklers", html`
     ${select(options, "Group by", "group", group, choices)}
     ${createLink("Tickler")}
     ${group === "Contact" ? createLink("Contact") : ""}
-  `, sections.map(([title, items]) => panel(title, groupFor(tiddlers, items, group, tickerRow))),
+  `, sections.map(([title, items, status]) => panel(title,
+    groupFor(tiddlers, items, group, tickerRow, status ? ["Tickler", status] : ["Tickler"]))),
   options);
 }
 
@@ -266,8 +279,9 @@ export function delegatedView({ tiddlers }, options) {
   const { waiting, done } = delegatedTasks(tiddlers);
   const row = actionRows(tiddlers);
   return card("Delegated Tasks", html`${createLink("Contact")}${createLink("Action")}`, [
-    panel("Delegated / Waiting For", groupFor(tiddlers, waiting, "Contact", row), { addTags: "Action,Waiting For" }),
-    panel("Completed Delegated Tasks", groupFor(tiddlers, done, "Contact", row)),
+    panel("Delegated / Waiting For", groupFor(tiddlers, waiting, "Contact", row, ["Action", "Waiting For"]),
+      { addTags: "Action,Waiting For" }),
+    panel("Completed Delegated Tasks", groupFor(tiddlers, done, "Contact", row, ["Action", "Done", "Delegated"])),
   ], options);
 }
 
@@ -288,7 +302,7 @@ export function mankoffView({ tiddlers }, options) {
   const action = actionRows(tiddlers);
   return card("Mankoff Dashboard", html`<p class="subtle">Contributed to the original mGSD by Ken Mankoff.</p>`, [
     ...["Next", "Waiting For"].map((status) => panel(status, groupFor(tiddlers,
-      actionsInProgress.filter((t) => gtd.actionStatus(t) === status), "Project", action))),
+      actionsInProgress.filter((t) => gtd.actionStatus(t) === status), "Project", action, ["Action", status]))),
     panel("Starred Actions", rows(gtd.actions(starred).filter((t) => gtd.actionStatus(t) !== "Done"), action)),
     panel("Starred Projects", rows(gtd.projects(starred).filter((t) => gtd.projectStatus(t) !== "Complete"), projectRow)),
     panel("Other Starred Items", rows(starred.filter((t) => !gtd.isAction(t) && !gtd.isProject(t)),

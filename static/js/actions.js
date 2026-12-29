@@ -84,7 +84,7 @@ export function convertType(slug, newType) {
   store.mutate((d) => {
     const t = d.tiddlers.find((td) => td.slug === slug);
     if (!t) return d;
-    const changes = gtd.convertType(t, newType);
+    const changes = gtd.convertType(t, newType, d.tiddlers);
     if (!changes) return d;
     return doc.updateTiddler(d, t, changes).doc;
   });
@@ -92,6 +92,20 @@ export function convertType(slug, newType) {
 
 export function deleteTiddler(slug) {
   store.mutate((d) => doc.deleteTiddler(d, slug));
+}
+
+function parseEditedTags(rawTags, previous) {
+  if (rawTags === previous.join(", ")) return [...previous];
+  const tags = rawTags.split(",").map((tag) => tag.trim()).filter(Boolean);
+  // A title used as a relationship tag can contain a comma. If the user
+  // kept it while editing other tags, retain it as one tag.
+  for (const tag of previous.filter((tag) => tag.includes(","))) {
+    const parts = tag.split(",").map((part) => part.trim()).filter(Boolean);
+    if (!parts.length) continue;
+    const start = tags.findIndex((_, index) => parts.every((part, i) => tags[index + i] === part));
+    if (start >= 0) tags.splice(start, parts.length, tag);
+  }
+  return tags;
 }
 
 // The vanilla editor's create-or-update (see static/js/render/editCard.js).
@@ -104,29 +118,25 @@ export function saveTiddler(formData) {
   const title = trimmed(formData, "title");
   if (!title) return null;
   const body = formData.get("body") || "";
-  const tags = (formData.get("tags") || "").split(",").map((s) => s.trim()).filter(Boolean);
-  for (const ctx of formData.getAll("context")) if (!tags.includes(ctx)) tags.push(ctx);
-  const project = trimmed(formData, "project");
-  if (project && !tags.includes(project)) tags.push(project);
-  // Only present for a brand-new action (see editCard.js's status radios) —
-  // absent otherwise, so this is a no-op for every other save path.
-  const status = trimmed(formData, "status");
-  if (status && !tags.includes(status)) tags.push(status);
-  const parent = trimmed(formData, "parent");
-  const dependsOn = trimmed(formData, "depends_on");
-  const due = trimmed(formData, "due");
-  const repeat = trimmed(formData, "repeat");
-  const starred = !!formData.get("starred");
-
   let newSlug = null;
   store.mutate((d) => {
     const existing = slug ? d.tiddlers.find((t) => t.slug === slug) : null;
-    const dependencyTags = doc.bumpToFutureOnNewDependency(tags, dependsOn, existing ? existing.depends_on : "");
+    const tags = parseEditedTags(formData.get("tags") || "", existing?.tags ?? []);
+    for (const tag of [...formData.getAll("context"), trimmed(formData, "project"), trimmed(formData, "status")]) {
+      if (tag && !tags.includes(tag)) tags.push(tag);
+    }
+    const newType = gtd.TYPE_TAGS.find((type) => tags.includes(type));
+    const conversion = existing && gtd.convertType(existing, newType, d.tiddlers, tags);
+    const field = (name) => formData.has(name) ? trimmed(formData, name) : existing?.[name];
+    const dependsOn = field("depends_on");
+    const dependencyTags = doc.bumpToFutureOnNewDependency(conversion?.tags ?? tags, dependsOn, existing?.depends_on);
     const finalTags = delegationTags(existing, dependencyTags, d.tiddlers);
-    const completed = gtd.completedDate(existing ? existing.tags : [], finalTags, existing ? existing.completed : "");
+    const completed = conversion?.completed ?? gtd.completedDate(existing?.tags ?? [], finalTags, existing?.completed ?? "");
     const result = doc.saveTiddler(d, {
-      title, body, tags: finalTags, slug, due, repeat, completed,
-      parent, depends_on: dependsOn, starred,
+      title, body, tags: finalTags, slug, completed,
+      parent: field("parent"), depends_on: dependsOn, due: field("due"), repeat: field("repeat"),
+      starred: formData.has("starred") ? !!formData.get("starred") : existing?.starred,
+      inactive: conversion?.inactive ?? existing?.inactive,
     });
     newSlug = result.tiddler.slug;
     return result.doc;
@@ -135,35 +145,36 @@ export function saveTiddler(formData) {
 }
 
 // fields: { contexts?: string[], project?: string, dependsOn?: string,
-// due?: string, repeat?: string, parent?: string } — only the keys relevant
-// to the tiddler's type will actually be present (see
-// static/js/render/tiddlerCard.js's readGtdWidgets), matching how the
-// original form only ever rendered the fields relevant to that type.
+// due?: string, repeat?: string, parent?: string } — the changed widget
+// supplies its value, leaving unrelated fields and relationships intact.
 export function updateFields(slug, fields) {
   store.mutate((d) => {
     const t = d.tiddlers.find((td) => td.slug === slug);
     if (!t) return d;
     const changes = {};
     if (gtd.isAction(t) || gtd.isTickler(t)) {
-      const knownContexts = gtd.contextNames(d.tiddlers);
-      const knownProjects = gtd.projectNames(d.tiddlers);
-      let tags = t.tags.filter((tag) => !knownContexts.has(tag) && !knownProjects.has(tag));
-      for (const c of fields.contexts || []) if (!tags.includes(c)) tags.push(c);
-      const project = (fields.project || "").trim();
-      if (project && !tags.includes(project)) tags.push(project);
-      if (gtd.isAction(t)) {
-        const dependsOn = (fields.dependsOn || "").trim();
-        tags = doc.bumpToFutureOnNewDependency(tags, dependsOn, t.depends_on);
-        changes.depends_on = dependsOn;
+      let tags = t.tags;
+      if (fields.contexts !== undefined && gtd.isAction(t)) {
+        const known = gtd.contextNames(d.tiddlers);
+        tags = [...new Set([...tags.filter((tag) => !known.has(tag)), ...fields.contexts])];
+      }
+      if (fields.project !== undefined) {
+        const known = gtd.projectNames(d.tiddlers);
+        tags = tags.filter((tag) => !known.has(tag));
+        if (fields.project) tags.push(fields.project);
+      }
+      if (fields.dependsOn !== undefined && gtd.isAction(t)) {
+        changes.depends_on = fields.dependsOn;
+        tags = doc.bumpToFutureOnNewDependency(tags, changes.depends_on, t.depends_on);
       }
       if (gtd.isTickler(t)) {
-        changes.due = (fields.due || "").trim();
-        changes.repeat = (fields.repeat || "").trim();
+        changes.due = fields.due;
+        changes.repeat = fields.repeat;
       }
       changes.tags = delegationTags(t, tags, d.tiddlers);
       changes.completed = gtd.completedDate(t.tags, changes.tags, t.completed);
     }
-    if (gtd.isProject(t)) changes.parent = (fields.parent || "").trim();
+    if (gtd.isProject(t)) changes.parent = fields.parent;
     return doc.updateTiddler(d, t, changes).doc;
   });
 }
@@ -172,13 +183,15 @@ export function updateFields(slug, fields) {
 // prompt — see app.js's promptQuickCreate): a title plus a fixed tag set
 // (the panel's status). Returns the new tiddler's slug (null if title was
 // blank) so a caller that wants to open it — the prompt flow does — can.
-export function quickAdd(title, tagsStr) {
+export function quickAdd(title, prefillTags, { parent = "", starred = false } = {}) {
   const t = (title || "").trim();
   if (!t) return null;
-  const tags = (tagsStr || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const tags = Array.isArray(prefillTags) ? [...new Set(prefillTags)]
+    : (prefillTags || "").split(",").map((s) => s.trim()).filter(Boolean);
   let slug = null;
   store.mutate((d) => {
-    const result = doc.saveTiddler(d, { title: t, body: "", tags });
+    const completed = gtd.completedDate([], tags, "");
+    const result = doc.saveTiddler(d, { title: t, body: "", tags, parent, starred, completed });
     slug = result.tiddler.slug;
     return result.doc;
   });
@@ -208,8 +221,12 @@ export function removeTag(tag) {
   if (!tag || gtd.SYSTEM_TAGS.has(tag)) return;
   store.mutate((d) => {
     const updates = d.tiddlers
-      .filter((t) => t.tags.includes(tag))
-      .map((t) => ({ ...t, tags: t.tags.filter((x) => x !== tag) }));
+      .filter((t) => t.tags.includes(tag) || t.inactive?.tags?.includes(tag))
+      .map((t) => ({
+        ...t,
+        tags: t.tags.filter((x) => x !== tag),
+        inactive: t.inactive?.tags ? { ...t.inactive, tags: t.inactive.tags.filter((x) => x !== tag) } : t.inactive,
+      }));
     return doc.saveTiddlers(d, updates).doc;
   });
 }

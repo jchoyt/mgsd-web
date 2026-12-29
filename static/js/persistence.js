@@ -237,10 +237,10 @@ export function initPersistence() {
     });
   });
 
-  // Account export + delegated handlers for server-rendered templates (kept
+  // Document export + delegated handlers for server-rendered templates (kept
   // out of inline HTML attributes so the strict nonce CSP holds).
   document.addEventListener("click", async (e) => {
-    if (!e.target.closest(".account-export-btn")) return;
+    if (!e.target.closest("[data-download-doc]")) return;
     let d = store.getDoc();
     let user = store.getUser();
     if (!d) {

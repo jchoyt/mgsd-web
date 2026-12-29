@@ -132,29 +132,51 @@ export function setStatus(t, newStatus) {
   return [...kept, newStatus];
 }
 
-// Change t's type tag (Action/Project/Tickler) to `newType`. Drops the other
-// types' status tags and type-only fields (parent, depends_on, due, repeat)
-// — they don't apply anymore — and gives the new type its usual starting
-// status (Next for an Action, Active for a Project; a Tickler has no status
-// tag of its own). Returns a changes object to merge into the tiddler, or
-// null if `newType` isn't recognized.
-export function convertType(t, newType) {
-  if (!TYPE_TAGS.includes(newType)) return null;
+const TYPE_STATUS_TAGS = {
+  Action: [...ACTION_STATUSES, "Delegated"],
+  Project: PROJECT_STATUSES,
+  Tickler: ["Done"],
+};
+const ALL_TYPE_STATUS_TAGS = new Set(Object.values(TYPE_STATUS_TAGS).flat());
+const RELATION_TYPES = {
+  Context: ["Action"],
+  Area: ["Project"],
+  Project: ["Action", "Tickler"],
+  Contact: ["Action", "Tickler"],
+  Realm: TYPE_TAGS,
+};
 
-  const tags = t.tags.filter(
-    (tag) => tag !== "Delegated" && !TYPE_TAGS.includes(tag) && !ACTION_STATUSES.includes(tag) && !PROJECT_STATUSES.includes(tag)
-  );
-  tags.push(newType);
-  if (newType === "Action") tags.push("Next");
-  else if (newType === "Project") tags.push("Active");
+// The active tags and completion date drive dashboards and cleanup. Keep the
+// other types' status and relationship tags separately so they can't affect
+// those views. Scalar fields with a single owner stay in their usual fields.
+export function convertType(t, newType, tiddlers = [], editedTags = t.tags) {
+  const oldType = TYPE_TAGS.find((type) => t.tags.includes(type));
+  if (!oldType || !TYPE_TAGS.includes(newType) || oldType === newType) return null;
+
+  const statuses = { ...t.inactive?.statuses };
+  statuses[oldType] = { tags: t.tags.filter((tag) => TYPE_STATUS_TAGS[oldType].includes(tag)), completed: t.completed || "" };
+  const savedStatus = statuses[newType];
+  delete statuses[newType];
+  const defaults = NEW_TIDDLER_PREFILL[newType].slice(1);
+  const enteredStatus = editedTags.filter((tag) => TYPE_STATUS_TAGS[newType].includes(tag) && !t.tags.includes(tag));
+  const statusTags = enteredStatus.length ? enteredStatus
+    : savedStatus?.tags.filter((tag) => TYPE_STATUS_TAGS[newType].includes(tag)) ?? defaults;
+
+  const knownRelations = Object.entries(RELATION_TYPES).map(([relation, types]) => [namesWithTag(tiddlers, relation), types]);
+  const tags = [];
+  const inactiveTags = [];
+  for (const tag of new Set([...editedTags, ...(t.inactive?.tags || [])])) {
+    if (TYPE_TAGS.includes(tag) || ALL_TYPE_STATUS_TAGS.has(tag)) continue;
+    const types = knownRelations.filter(([names]) => names.has(tag)).flatMap(([, types]) => types);
+    if (tag === t.depends_on || tag === "Urgent") types.push("Action");
+    (types.length && !types.includes(newType) ? inactiveTags : tags).push(tag);
+  }
 
   return {
-    tags,
-    completed: completedDate(t.tags, tags, t.completed),
-    parent: "",
-    depends_on: "",
-    due: "",
-    repeat: "",
+    tags: [...tags, newType, ...statusTags],
+    completed: enteredStatus.length
+      ? completedDate(savedStatus?.tags || [], statusTags, savedStatus?.completed || "") : savedStatus?.completed || "",
+    inactive: { tags: inactiveTags, statuses },
   };
 }
 
@@ -355,6 +377,7 @@ export function unusedTagTiddlers(tiddlers) {
   const usedTags = new Set();
   for (const t of tiddlers) {
     for (const tag of t.tags) usedTags.add(tag);
+    for (const tag of t.inactive?.tags || []) usedTags.add(tag);
   }
   return tiddlers
     .filter((t) =>

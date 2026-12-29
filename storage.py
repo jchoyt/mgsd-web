@@ -100,11 +100,33 @@ class Tiddler:
     parent: str = ""   # parent project's title, only meaningful for tiddlers tagged "Project"
     depends_on: str = ""  # antecedent action's title; only meaningful for tiddlers tagged "Action"
     starred: bool = False  # user flag to surface an Action/Project/Tickler
+    inactive: dict = field(default_factory=dict)  # relationship tags and status of previous types
 
 
 def slugify(title: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
     return slug or "untitled"
+
+
+def _inactive_metadata(value) -> dict:
+    if not isinstance(value, dict) or not value:
+        return {}
+
+    def string_tags(tags):
+        return [tag for tag in tags if isinstance(tag, str)] if isinstance(tags, list) else []
+
+    statuses = value.get("statuses")
+    saved_statuses = {}
+    if isinstance(statuses, dict):
+        for kind in ("Action", "Project", "Tickler"):
+            status = statuses.get(kind)
+            if isinstance(status, dict):
+                completed = status.get("completed")
+                saved_statuses[kind] = {
+                    "tags": string_tags(status.get("tags")),
+                    "completed": completed if isinstance(completed, str) else "",
+                }
+    return {"tags": string_tags(value.get("tags")), "statuses": saved_statuses}
 
 
 def _tiddler_from_dict(d: dict) -> Tiddler:
@@ -121,6 +143,7 @@ def _tiddler_from_dict(d: dict) -> Tiddler:
         parent=str(d.get("parent", "") or ""),
         depends_on=str(d.get("depends_on", "") or ""),
         starred=bool(d.get("starred", False)),
+        inactive=_inactive_metadata(d.get("inactive")),
     )
 
 
