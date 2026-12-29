@@ -14,6 +14,9 @@ Tracked open security, architecture, operational, and UX issues. Completed items
   - Remove ~21 unused CSS classes in `style.css`, dead `.nav-placeholder` handler in `persistence.js`, and stale `"(Export/import is planned)"` copy in `templates/account.html:52`; deduplicate card `↑/↓/×` buttons, `gtd.isClosed(t)`, and `bumpToFutureOnNewDependency`; switch non-form status buttons to `type="button"`.
 - [ ] **FEAT-012: Preserve metadata when switching between next action, tickler, and project** *(Defect)*
   - Retain all metadata when an item changes between any of these three types. Show only metadata that applies to the current type, and show the previously saved values again when switching back.
+- [x] **FEAT-013: Add a quick-create button to dashboard subgroup headers**
+  - On Home and all other dashboards, add a `+` beside each subgroup heading when items are grouped by subtype. Match the existing `+` on the section header. Clicking the subgroup button creates a project, next action, or tickler according to the section, with the subgroup's value already set.
+  - For example, when Home groups Next Actions by project, clicking `+` beside a project's name creates a next action with that project already selected.
 
 ---
 

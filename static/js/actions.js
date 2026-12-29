@@ -174,13 +174,15 @@ export function updateFields(slug, fields) {
 // prompt — see app.js's promptQuickCreate): a title plus a fixed tag set
 // (the panel's status). Returns the new tiddler's slug (null if title was
 // blank) so a caller that wants to open it — the prompt flow does — can.
-export function quickAdd(title, tagsStr) {
+export function quickAdd(title, prefillTags, { parent = "", starred = false } = {}) {
   const t = (title || "").trim();
   if (!t) return null;
-  const tags = (tagsStr || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const tags = Array.isArray(prefillTags) ? [...new Set(prefillTags)]
+    : (prefillTags || "").split(",").map((s) => s.trim()).filter(Boolean);
   let slug = null;
   store.mutate((d) => {
-    const result = doc.saveTiddler(d, { title: t, body: "", tags });
+    const completed = gtd.completedDate([], tags, "");
+    const result = doc.saveTiddler(d, { title: t, body: "", tags, parent, starred, completed });
     slug = result.tiddler.slug;
     return result.doc;
   });

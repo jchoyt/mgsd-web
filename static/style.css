@@ -465,8 +465,8 @@ a.gtd-chip:hover { text-decoration: none; opacity: 0.85; }
   color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.03em;
   margin: 0 0 2px; display: flex; align-items: center; gap: 6px;
 }
-.proj-group-head a { color: var(--ink-soft); }
-.proj-group-head a:hover { color: var(--accent); }
+.proj-group-head a:not(.panel-add) { color: var(--ink-soft); }
+.proj-group-head a:not(.panel-add):hover { color: var(--accent); }
 
 /* a dashboard/list's sections — plain sections inside .content-box, separated
    by .section-divider in the template rather than each being its own box */

@@ -8,6 +8,7 @@
 
 import { html } from "../../vendor/lit-html/lit-html.js";
 import * as gtd from "../gtd.js";
+import { groupByTags } from "../dashboard-data.js";
 import { panel, projectGroup, tickerRow, keyedRows } from "./macros.js";
 
 export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
@@ -19,11 +20,10 @@ export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
   const knownContexts = gtd.contextNames(tiddlers);
 
   const ticklersDue = gtd.ticklersDue(tiddlers);
-  const nextGrouped = gtd.groupActionsByProject(tiddlers, gtd.actions(tiddlers, "Next", "Done"));
-  const waitingGrouped = gtd.groupActionsByProject(tiddlers, gtd.actions(tiddlers, "Waiting For", "Done"));
-  const futureGrouped = gtd.groupActionsByProject(tiddlers, gtd.actions(tiddlers, "Future", "Done"));
-
-  const group = (grouped, emptyMsg) => projectGroup(grouped, tiddlers, knownProjects, knownContexts, emptyMsg);
+  const group = (status, emptyMsg) => projectGroup(
+    groupByTags(gtd.actions(tiddlers, status, "Done"), knownProjects, { firstOnly: true }),
+    tiddlers, knownProjects, knownContexts, emptyMsg, status,
+  );
 
   return html`
     <div class="content-box home-view">
@@ -47,15 +47,15 @@ export function homeView(doc, { onClose, onMoveUp, onMoveDown } = {}) {
             <hr class="section-divider">
           ` : ""}
 
-          ${panel("next actions", group(nextGrouped, "nothing next"),
+          ${panel("next actions", group("Next", "nothing next"),
             { addTags: "Action,Next", addTitle: "new next action" })}
         </div>
 
         <div class="home-col">
-          ${panel("future", group(futureGrouped, "nothing on the back burner"),
+          ${panel("future", group("Future", "nothing on the back burner"),
             { addTags: "Action,Future", addTitle: "new future action" })}
           <hr class="section-divider">
-          ${panel("waiting for", group(waitingGrouped, "not waiting on anything"),
+          ${panel("waiting for", group("Waiting For", "not waiting on anything"),
             { addTags: "Action,Waiting For", addTitle: "new waiting-for action" })}
         </div>
       </div>

@@ -431,14 +431,14 @@ const WORK_VIEWS = new Map([
 
   // The "+" quick-create flow (matches MonkeyGTD's newSavedTiddler): a
   // single-field browser prompt() for a title, then create + open its card.
-  function promptQuickCreate(prefillTags) {
+  function promptQuickCreate(prefillTags, fields) {
     var typeTag = gtd.TYPE_TAGS.find(function (tt) { return prefillTags.includes(tt); });
     var label = typeTag ? typeTag.toLowerCase() : "tiddler";
     var title = window.prompt("Enter name for new " + label + ":", "");
     if (!title) return;
     title = title.trim();
     if (!title) return;
-    var slug = actions.quickAdd(title, prefillTags.join(","));
+    var slug = actions.quickAdd(title, prefillTags, fields);
     if (slug) openTiddler(slug);
   }
 
@@ -457,7 +457,12 @@ const WORK_VIEWS = new Map([
       if (/^\/new(\/|\?|$)/.test(href)) {
         e.preventDefault();
         var newParams = new URL(href, location.origin).searchParams;
-        promptQuickCreate(gtd.prefillTagsForNew(newParams.get("type") || "", newParams.get("tags") || ""));
+        var prefillTags = newParams.has("tag") ? newParams.getAll("tag")
+          : gtd.prefillTagsForNew(newParams.get("type") || "", newParams.get("tags") || "");
+        promptQuickCreate(prefillTags, {
+          parent: prefillTags.includes("Project") ? newParams.get("parent") || "" : "",
+          starred: newParams.get("starred") === "1",
+        });
         return;
       }
       if (!a.getAttribute("target") && /^\/(gtd|cleanup|tag|search|all|settings|account|about)(\/|\?|$)/.test(href)) {
