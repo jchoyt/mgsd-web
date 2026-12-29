@@ -88,6 +88,9 @@
         {% if not (current_user.is_authenticated and current_user.is_demo) %}
         <button type="button" class="sidebar-save">save</button>
         {% endif %}
+        {% if current_user.is_authenticated %}
+        <button type="button" class="sidebar-download" data-download-doc>download</button>
+        {% endif %}
         <a class="sidebar-settings" href="/settings">settings</a>
         {% if current_user.is_authenticated and current_user.is_admin %}
         <a class="sidebar-settings" href="{{ url_for('admin_users') }}">admin</a>

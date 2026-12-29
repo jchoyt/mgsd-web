@@ -15,6 +15,7 @@ assets. Dashboard tests load the app shell through Flask's test client.
 
 import functools
 import http.server
+import json
 import threading
 
 import pytest
@@ -78,6 +79,26 @@ def open_app(page, static_server, auth_client, tokens):
     page.route(f"{static_server}/", serve_shell)
     page.route(f"{static_server}/api/doc", save_doc)
     page.goto(f"{static_server}/#{tokens}")
+
+
+def test_sidebar_download_includes_unsaved_changes(static_server, auth_client):
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        open_app(page, static_server, auth_client, "")
+        page.evaluate("""async () => {
+            const { quickAdd } = await import('/static/js/actions.js');
+            quickAdd('Unsaved action', ['Action', 'Next']);
+        }""")
+        download_button = page.locator(".sidebar-save + button:has(+ .sidebar-settings)")
+        expect(download_button).to_have_text("download")
+        with page.expect_download() as result:
+            download_button.click()
+        download = result.value
+        document = json.loads(download.path().read_text())
+        assert download.suggested_filename == f"{document['username']}-mgsd.json"
+        assert any(t["title"] == "Unsaved action" for t in document["tiddlers"])
+        browser.close()
 
 
 def test_dashboard_subgroup_quick_create(static_server, auth_client, make_tiddler):
