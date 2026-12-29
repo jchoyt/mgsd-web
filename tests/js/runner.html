@@ -449,6 +449,28 @@ function runArch008Checks() {
     `${htmlBefore} -> ${htmlAfter}`);
 }
 
+function runTypeConversionChecks() {
+  const context = { slug: "desk", title: "Desk", tags: ["Context"] };
+  const action = { slug: "task", title: "Task", tags: ["Action", "Done", "Delegated", "Desk"], completed: "2026-01-01" };
+  const before = { tiddlers: [context, action] };
+  const converted = doc.updateTiddler(before, action, gtd.convertType(action, "Tickler", before.tiddlers)).doc;
+  check("an action's Done status doesn't complete a new tickler", !converted.tiddlers[1].tags.includes("Done"));
+  check("cleanup keeps tag definitions used by another type", gtd.unusedTagTiddlers(converted.tiddlers).length === 0);
+
+  const renamed = doc.updateTiddler(converted, converted.tiddlers[0], { title: "Home Office" }).doc;
+  const tickler = renamed.tiddlers[1];
+  const finished = { ...tickler, tags: [...tickler.tags, "Done"], completed: "2026-02-01" };
+  const restored = { ...finished, ...gtd.convertType(finished, "Action", renamed.tiddlers) };
+  check("restored actions use their own completion date and updated relationship names",
+    restored.completed === "2026-01-01" && restored.tags.includes("Delegated") && restored.tags.includes("Home Office"));
+  const restoredTickler = gtd.convertType(restored, "Tickler", renamed.tiddlers);
+  check("completed ticklers retain their own completion date", restoredTickler.completed === "2026-02-01");
+
+  const deleted = doc.deleteTiddler(renamed, context.slug);
+  const afterDelete = gtd.convertType(deleted.tiddlers[0], "Action", deleted.tiddlers);
+  check("converting back doesn't resurrect a deleted tag definition", !afterDelete.tags.includes("Home Office"));
+}
+
 await runGtdCases();
 await runDocCases();
 await runWikitextCases();
@@ -457,6 +479,7 @@ runRowTagFilteringChecks();
 runDraftPersistenceChecks();
 runCleanupAndTagViewChecks();
 runArch008Checks();
+runTypeConversionChecks();
 
 window.__jsTestResults = { total, failures };
 document.getElementById("out").textContent =

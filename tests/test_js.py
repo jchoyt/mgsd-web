@@ -57,12 +57,30 @@ def test_js_logic_matches_python_reference(static_server):
     )
 
 
-def test_dashboard_subgroup_quick_create(static_server, auth_client, make_tiddler):
+def open_app(page, static_server, auth_client, tokens):
     import accounts
     import storage
 
     username = storage.DEFAULT_USER
     accounts.create_user(username, "test-password", display_name="Test User", role="member")
+    assert auth_client.post("/login", data={"username": username, "password": "test-password"}).status_code == 302
+
+    def serve_shell(route):
+        shell = auth_client.get("/")
+        assert b'id="boot-doc"' in shell.data
+        route.fulfill(content_type="text/html", body=shell.data)
+
+    def save_doc(route):
+        response = auth_client.put("/api/doc", json=route.request.post_data_json)
+        route.fulfill(status=response.status_code, content_type="application/json", body=response.data)
+
+    page.route("https://fonts.googleapis.com/**", lambda route: route.abort())
+    page.route(f"{static_server}/", serve_shell)
+    page.route(f"{static_server}/api/doc", save_doc)
+    page.goto(f"{static_server}/#{tokens}")
+
+
+def test_dashboard_subgroup_quick_create(static_server, auth_client, make_tiddler):
     project = "Kitchen, Bath & Beyond"
     area = "Household"
     contact = "Sam, Jr."
@@ -85,17 +103,12 @@ def test_dashboard_subgroup_quick_create(static_server, auth_client, make_tiddle
         ("/gtd/projects?group=subprojects", f"New subproject for {project}", "Child project", ["Project", "Active"], project, False),
         ("/gtd/ticklers?group=Contact", f"New tickler for {contact}", "Contact tickler", ["Tickler", contact], "", False),
     ]
-    assert auth_client.post("/login", data={"username": username, "password": "test-password"}).status_code == 302
-    shell = auth_client.get("/").get_data(as_text=True)
-    assert 'id="boot-doc"' in shell
     tokens = ";".join(f"~{quote(path, safe='')}" for path, *_ in cases)
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page()
-        page.route("https://fonts.googleapis.com/**", lambda route: route.abort())
-        page.route(f"{static_server}/", lambda route: route.fulfill(content_type="text/html", body=shell))
-        page.goto(f"{static_server}/#{tokens}")
+        open_app(page, static_server, auth_client, tokens)
 
         unassigned_heading = page.locator(".home-view .proj-group-head").filter(has_text="No project")
         unassigned_heading.wait_for()
@@ -114,4 +127,81 @@ def test_dashboard_subgroup_quick_create(static_server, auth_client, make_tiddle
             assert item["parent"] == parent
             assert item["starred"] is starred
 
+        browser.close()
+
+
+def test_type_conversion_restores_metadata_after_save_and_reload(static_server, auth_client, make_tiddler):
+    project = "Office Move, Phase 1"
+    make_tiddler("Office", tags=["Context"])
+    make_tiddler("Sam", tags=["Contact"])
+    make_tiddler("Work", tags=["Area"])
+    make_tiddler(project, tags=["Project", "Active"])
+    make_tiddler("Confirm booking", tags=["Action", "Next"])
+    item = make_tiddler("Follow up", tags=["Action", "Waiting For", "Office", "Sam", project, "Urgent", "Note"],
+                        depends_on="Confirm booking", starred=True)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        open_app(page, static_server, auth_client, item.slug)
+        card = page.locator(f'.river-card[data-slug="{item.slug}"] article')
+        tags = card.locator(".tiddler-tags-line")
+
+        def convert(kind):
+            page.once("dialog", lambda dialog: dialog.accept())
+            card.get_by_role("button", name=f"→ {kind}", exact=True).click()
+
+        convert("Tickler")
+        assert card.locator('[name="project"]').input_value() == project
+        assert card.get_by_role("checkbox", name="Sam").is_checked()
+        assert card.locator('[name="depends_on"], [name="context"], [name="status"]').count() == 0
+        assert tags.inner_text() == f"Tags: Sam, {project}, Note, Tickler"
+        card.locator('[name="due"]').fill("2030-04-22")
+        card.locator('[name="repeat"]').select_option("Monthly")
+
+        convert("Project")
+        assert card.locator('[name="due"], [name="repeat"], [name="project"]').count() == 0
+        assert set(tags.inner_text().removeprefix("Tags: ").split(", ")) == {"Project", "Active", "Note"}
+        card.locator('[name="parent"]').select_option(project)
+        card.get_by_role("checkbox", name="Work").check()
+        card.get_by_role("link", name="edit").click()
+        editor = page.locator("form.editor")
+        editor.locator('[name="tags"]').fill("Project, Complete, Work, Note")
+        editor.locator('[name="body"]').fill("Keep this note")
+        editor.get_by_role("button", name="save").click()
+
+        with page.expect_response(lambda response: response.url.endswith("/api/doc") and response.ok):
+            page.locator(".sidebar-save").click()
+        page.locator(".sidebar-save.has-changes").wait_for(state="hidden")
+        saved_doc = auth_client.get("/api/doc").get_json()["doc"]
+        saved_item = next(t for t in saved_doc["tiddlers"] if t["slug"] == item.slug)
+        assert saved_item["completed"]
+        page.reload()
+
+        convert("Action")
+        assert card.get_by_role("radio", name="Waiting For").is_checked()
+        assert card.get_by_role("checkbox", name="Office", exact=True).is_checked()
+        assert card.locator('[name="depends_on"]').input_value() == "Confirm booking"
+        assert card.locator('[name="project"]').input_value() == project
+        assert card.locator('[name="parent"], [name="due"], [name="repeat"]').count() == 0
+        assert "Work" not in tags.inner_text()
+        assert "Urgent" in tags.inner_text()
+        assert card.locator(".star-btn").get_attribute("aria-pressed") == "true"
+
+        convert("Tickler")
+        assert card.locator('[name="due"]').input_value() == "2030-04-22"
+        assert card.locator('[name="repeat"]').input_value() == "Monthly"
+        card.get_by_role("link", name="edit").click()
+        editor.locator('[name="tags"]').fill(f"Project, {project}, Sam, Note")
+        editor.get_by_role("button", name="save").click()
+        assert card.locator('[name="parent"]').input_value() == project
+        assert card.get_by_role("checkbox", name="Work").is_checked()
+        assert "Complete" in tags.inner_text()
+        assert card.locator(".tiddler-body").inner_text() == "Keep this note"
+        restored = page.evaluate("""async (slug) => {
+            const { getTiddlers } = await import('/static/js/store.js');
+            return getTiddlers().find((t) => t.slug === slug);
+        }""", item.slug)
+        assert restored["completed"] == saved_item["completed"]
+        assert project in restored["inactive"]["tags"]
         browser.close()

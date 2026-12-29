@@ -14,25 +14,15 @@ import * as wikitext from "../wikitext.js";
 import * as actions from "../actions.js";
 import { closeCheckbox, starToggle, actionRow, tickerRow, projectRow, keyedRows } from "./macros.js";
 
-// Reads the CURRENT state of every gtd-widgets control from the DOM — same
-// idea as FormData(form) in the original, since these controls no longer
-// live inside a real <form>. Any one field's @change handler calls this to
-// gather its siblings' current values too (matching the original's "submit
-// the whole form on any single change" behavior).
-function readGtdWidgets(root) {
-  return {
-    contexts: [...root.querySelectorAll('input[name="context"]:checked')].map((el) => el.value),
-    project: root.querySelector('select[name="project"]')?.value,
-    dependsOn: root.querySelector('select[name="depends_on"]')?.value,
-    due: root.querySelector('input[name="due"]')?.value,
-    repeat: root.querySelector('select[name="repeat"]')?.value,
-    parent: root.querySelector('select[name="parent"]')?.value,
-  };
-}
-
 function onWidgetChange(slug, e) {
-  const root = e.target.closest(".gtd-widgets");
-  actions.updateFields(slug, readGtdWidgets(root));
+  const { name, value } = e.target;
+  if (name === "context") {
+    const root = e.target.closest(".gtd-widgets");
+    const contexts = [...root.querySelectorAll('input[name="context"]:checked')].map((el) => el.value);
+    actions.updateFields(slug, { contexts });
+  } else {
+    actions.updateFields(slug, { [name === "depends_on" ? "dependsOn" : name]: value });
+  }
 }
 
 // Also the statuses worth a quick-add "+" on a project's own action groups —
@@ -125,7 +115,7 @@ export function tiddlerCardView(t, tiddlers, { onClose, onMoveUp, onMoveDown } =
   }
 
   function onConvert(target) {
-    if (!confirm(`Convert this ${currentType} to a ${target}? Clears status, due date, dependency and parent fields specific to ${currentType}.`)) return;
+    if (!confirm(`Convert this ${currentType} to a ${target}? Saved fields for each type are kept.`)) return;
     actions.convertType(t.slug, target);
   }
   function onDelete() {

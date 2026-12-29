@@ -69,19 +69,9 @@ function nowLocalISO() {
 function renameReferences(tiddlers, oldTitle, newTitle, skipSlug) {
   for (const td of tiddlers) {
     if (td.slug === skipSlug) continue;
-    const tags = td.tags;
-    if (tags && tags.includes(oldTitle)) {
-      const renamed = [];
-      const seen = new Set();
-      for (let tag of tags) {
-        if (tag === oldTitle) tag = newTitle;
-        if (!seen.has(tag)) { // drop a dup if newTitle was already a tag
-          seen.add(tag);
-          renamed.push(tag);
-        }
-      }
-      td.tags = renamed;
-    }
+    const renameTag = (tag) => tag === oldTitle ? newTitle : tag;
+    if (td.tags?.includes(oldTitle)) td.tags = [...new Set(td.tags.map(renameTag))];
+    if (td.inactive?.tags?.includes(oldTitle)) td.inactive.tags = [...new Set(td.inactive.tags.map(renameTag))];
     if (td.parent === oldTitle) td.parent = newTitle;
     if (td.depends_on === oldTitle) td.depends_on = newTitle;
   }
@@ -91,7 +81,7 @@ function _applySaveTiddler(tiddlers, fields, now) {
   const {
     title, body = "", tags = [],
     slug: inputSlug = null,
-    due = "", repeat = "", completed = "", parent = "", depends_on = "", starred = false,
+    due = "", repeat = "", completed = "", parent = "", depends_on = "", starred = false, inactive,
   } = fields;
 
   let slug = inputSlug;
@@ -120,6 +110,7 @@ function _applySaveTiddler(tiddlers, fields, now) {
     created, modified: now,
     due, repeat, completed, parent, depends_on, starred,
   };
+  if (inactive) record.inactive = structuredClone(inactive);
 
   if (pos !== null) tiddlers[pos] = record;
   else tiddlers.push(record);
@@ -160,6 +151,7 @@ export function updateTiddler(doc, t, changes = {}) {
     parent: changes.parent ?? t.parent,
     depends_on: changes.depends_on ?? t.depends_on,
     starred: changes.starred ?? t.starred,
+    inactive: changes.inactive ?? t.inactive,
   });
 }
 
@@ -189,6 +181,9 @@ export function deleteTiddlers(doc, slugs) {
     for (const td of newDoc.tiddlers) {
       if (td.tags && td.tags.some((tag) => removedTitles.has(tag))) {
         td.tags = td.tags.filter((tag) => !removedTitles.has(tag));
+      }
+      if (td.inactive?.tags?.some((tag) => removedTitles.has(tag))) {
+        td.inactive.tags = td.inactive.tags.filter((tag) => !removedTitles.has(tag));
       }
       if (removedTitles.has(td.parent)) td.parent = "";
       if (removedTitles.has(td.depends_on)) td.depends_on = "";

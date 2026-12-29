@@ -30,11 +30,6 @@ export function editCardView(t, { onSave, onCancel, onClose, onMoveUp, onMoveDow
       </div>
       <form class="editor" @submit=${submit}>
         <input type="hidden" name="slug" value=${t.slug}>
-        <input type="hidden" name="parent" value=${t.parent}>
-        <input type="hidden" name="depends_on" value=${t.depends_on}>
-        <input type="hidden" name="due" value=${t.due}>
-        <input type="hidden" name="repeat" value=${t.repeat}>
-        <input type="hidden" name="starred" value=${t.starred ? "1" : ""}>
 
         <input class="title-input" type="text" name="title" placeholder=${placeholder}
                .value=${t.title} required autofocus>
