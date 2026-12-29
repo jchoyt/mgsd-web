@@ -87,4 +87,37 @@ The body is **Markdown**, so `**bold**`, `# headings`, `- lists`, and
   - `<<count tag:"idea">>` — how many there are
   - `<<today>>` — today's date
 
+## Saving, drafts, and save conflicts
+
+All edits live in your browser's working copy until you persist them:
+
+- **Sidebar Save button:** Whenever you have unsaved changes, the **save**
+  button at the bottom of the sidebar highlights. Click it to save your whole
+  document to the server (a brief `"saved ✓"` appears bottom-right). Signing out
+  with unsaved changes saves automatically first (or asks before discarding if
+  the save fails).
+- **Local draft backup:** For regular accounts, unsaved changes are mirrored to
+  your browser's `localStorage` so an accidental navigation or tab close won't
+  lose your work. When you return, the app prompts you to restore or discard the
+  draft (or download a JSON backup if the server version moved ahead).
+- **Save conflicts (`409`):** If your document was saved from another tab or
+  device since you loaded it, clicking **save** prompts you with three choices:
+  - `download` — download your local version as a JSON backup first, then decide
+  - `reload` — discard your local changes and load the newer server version
+  - `overwrite` — save your local version over the server's version
+- **Demo accounts:** Ephemeral demo sessions have no Save button; they autosave
+  on a 2-second pause and are deleted when you sign out or after idle expiry.
+
+## Account & settings
+
+- **Account (`/account`):** Click your display name at the bottom of the sidebar
+  to view your username/role, **Download my data (JSON)** (a full export of your
+  tiddlers and settings, including any unsaved edits), **Change password**
+  (invalidates other active sessions), or **Delete account** (permanent,
+  password-confirmed).
+- **Settings (`/settings`):** Click **settings** in the sidebar to choose a
+  color palette (**Green**, **Blue**, **Dark gray**, **Orange**, **Purple**,
+  **Red**, or **Rose**). The theme applies immediately — click **save** in the
+  sidebar to persist it to your account.
+
 Next: **[the GTD system →](gtd.md)**

@@ -35,6 +35,10 @@ Open it from **Work → dashboard**. It's your at-a-glance review:
 
 ## Working views
 
+- **Home** (`Work → home`, the default landing card) — a two-column working
+  view showing **ticklers** due now, **next actions**, **future**, and
+  **waiting for** actions grouped by project, each with a `+` quick-create
+  button.
 - **Action Dashboard** — show all statuses, a single status, or Next and Waiting
   together. Group by context, project, or contact, or choose no grouping.
 - **Urgent by Project** — open actions tagged `Urgent` on active projects or
@@ -69,17 +73,34 @@ the page or using the browser's Back button restores the corresponding view.
 
 ## Bulk Quick Add
 
-Open **Work → quick add** and paste an outline. A plain title starts a project
-and a line starting with a dot adds an action. A blank line ends the project
-block. Add tags after `|`, name an existing project to link an action to it,
-or use `|W` for Waiting For and `|F` for Future.
+Open **Work → quick add** and paste an outline to create projects and actions in
+one batch:
+
+- A plain line starts (or resumes) a **Project** (`Active` if new; if a Project
+  with that title already exists, subsequent actions attach to it).
+- A line starting with a dot (`.`) adds an **Action** under the current project
+  block (defaults to `Next`).
+- A **blank line** ends the current project block so later `.Action` lines are
+  created without a project.
+- Append `|`-separated options after any title:
+  - `|N`, `|W`, or `|F` — set an action's status to `Next`, `Waiting For`, or
+    `Future` (case-insensitive; pick at most one).
+  - `|Existing Project` — link a standalone action to an existing project by
+    title (pick at most one).
+  - `|Tag` — attach contexts, contacts, realms, or any custom tag (actions
+    assigned to a project automatically inherit its `Realm` tags unless you
+    specify one).
+- Duplicate titles (other than resuming an existing Project) and reserved GTD
+  type/status tags after `|` are rejected with a line-numbered validation error
+  before anything is created.
 
 ```text
-Paint the shed
+Paint the shed|Home
 .Buy paint|Errands
-.Choose a color|W
+.Choose a color|W|Alex
 
 .Check the forecast|F
+.Order brushes|Paint the shed|Errands
 ```
 
 ## Cleanup

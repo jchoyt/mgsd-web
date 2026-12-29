@@ -72,9 +72,30 @@ A tickler is a dated reminder. Tag a tiddler `Tickler`, then on its card set a
 **due** date and, optionally, a **repeat** interval (Daily, Weekly, Fortnightly,
 Monthly, Yearly, or Once).
 
-- Due (and overdue) ticklers surface in the **due now** panel on the dashboard.
+- Due (and overdue) ticklers surface in the **due now** panel on the dashboard
+  and in the **ticklers** panel on Home.
+- **Inline date picker:** In any tickler list, click a tickler's due date (or
+  `set date`) right on the row to open a native date picker and reschedule it
+  without opening the card.
 - Completing a **repeating** tickler rolls its due date **forward** to the next
-  occurrence instead of finishing it. A one-off (`Once`) tickler is marked Done.
+  occurrence instead of finishing it (`Daily` reschedules to tomorrow; other
+  intervals step forward from the due date). A one-off (`Once`) tickler is
+  marked `Done`.
+
+## Additional GTD types & markers
+
+Beyond the four core types, mGSD web supports optional taxonomy and priority
+tags — each managed through widgets on the tiddler's card once you create a
+tiddler with that type tag:
+
+| Type / marker | Tag | How it works |
+|---|---|---|
+| **Contact** | `Contact` | Assign people to Actions and Ticklers via the **contacts** checkboxes on their card. Completing a `Waiting For` action that has a Contact automatically adds the **`Delegated`** tag so it remains visible under completed delegations in [Delegated Tasks](dashboards.md#working-views). |
+| **Area** | `Area` | Group Projects under high-level areas of responsibility (assigned via **areas** on a Project's card, viewable in [Projects Dashboard](dashboards.md#working-views)). |
+| **Realm** | `Realm` | Scope Actions, Projects, Ticklers, and Areas (e.g. Work vs. Personal) via the **realm** dropdown. Use [Mismatched Realms](dashboards.md#review-views) to audit missing or conflicting realms across related items. |
+| **Reference** | `Reference` | Non-actionable notes that can be linked to one or more Projects and browsed in [Reference Items](dashboards.md#working-views). |
+| **Urgent** | `Urgent` | Marks high-priority open actions so they surface in [Urgent by Project](dashboards.md#working-views). |
+| **Starred** | *(star toggle)* | Click the **★** button on any Action, Project, or Tickler row or card to pin it to the [Starred](dashboards.md#working-views) and [Mankoff Dashboard](dashboards.md#working-views) views. |
 
 ## Completing and cleaning up
 

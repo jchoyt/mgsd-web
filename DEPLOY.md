@@ -124,9 +124,11 @@ The VM's disk is the only copy of everyone's data. `deploy/backup.sh` tars
 `content/`, encrypts it (gpg, symmetric), and pushes it off-host via
 `rclone` — e.g. to Backblaze B2's free 10GB tier.
 
-One-time setup:
+One-time setup (install `gnupg` and `rclone` first):
 
 ```
+sudo apt update && sudo apt install -y gnupg rclone
+
 sudo -u mgsd rclone config   # add a remote named "backup-remote"
 
 # a strong passphrase, nothing else, in this file:
@@ -170,3 +172,10 @@ sudo systemctl restart mgsd-web
 - `Caddyfile` — reverse proxy + automatic HTTPS config.
 - `backup.sh`, `mgsd-backup.service`, `mgsd-backup.timer` — daily encrypted
   off-host backup of `content/`.
+
+## Day-2 operations
+
+For restore drills, health checks and `journalctl` monitoring, CLI password
+resets, `FLASK_SECRET_KEY` rotation, upgrade/rollback, `ProxyFix`/rate-limit
+troubleshooting, and the TiddlyWiki Classic import runbook, see
+**[docs/operations.md](docs/operations.md)**.

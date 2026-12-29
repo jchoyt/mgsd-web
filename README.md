@@ -42,10 +42,12 @@ Then open **http://localhost:5000** and sign in (or click **Try the demo** on th
   search, quick-add, and cleanup.
 - **[Keyboard & tips](docs/keyboard.md)** — shortcuts and workflow habits.
 
-## For developers
+## For developers & operators
 
 Building on or hacking the code? See **[README-DEV.md](README-DEV.md)** for the
-architecture and conventions.
+architecture and conventions. Running a public instance? See
+**[DEPLOY.md](DEPLOY.md)** and the day-2 runbook in
+**[docs/operations.md](docs/operations.md)**.
 
 ## Acknowledgments
 
